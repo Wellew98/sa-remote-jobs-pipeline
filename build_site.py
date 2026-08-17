@@ -1,0 +1,710 @@
+"""
+SA Remote Jobs Site Builder v7
+Restructured: directory-based URLs (/companies/slug/, /jobs/slug/, /categories/slug/).
+Companies lead. City pages removed. Categories from DB column. Stale files cleaned.
+"""
+import sqlite3, os, re, shutil, json, ssl, html as _html
+from datetime import datetime, timedelta
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError
+from concurrent.futures import ThreadPoolExecutor, as_completed
+
+import guides_content
+
+DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "jobs.db")
+OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "site-output")
+SITE = {
+    "name": "SA Remote Jobs",
+    "domain": "https://saremotejobs.co.za",
+    "brand": "#533afd",
+    "brand_dark": "#4434d4",
+    "brand_deep": "#1c1e54",
+    "year": 2026,
+}
+CATEGORY_LABELS = {
+    "ai-data-training": "AI & Data Training",
+    "admin-virtual-assistance": "Admin & Virtual Assistance",
+    "customer-support": "Customer Support",
+    "sales-business-development": "Sales & Business Development",
+    "marketing-content": "Marketing & Content",
+    "finance-accounting": "Finance & Accounting",
+    "software-it": "Software & IT",
+    "design-creative": "Design & Creative",
+}
+CATEGORY_SLUGS = list(CATEGORY_LABELS.keys())
+
+# ── helpers ──
+def esc(s):
+    if s is None: return ''
+    return str(s).replace('&','&amp;').replace('<','&lt;').replace('>','&gt;').replace('"','&quot;')
+
+LOGO_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 32" width="140" height="32">
+  <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#533afd"/><stop offset="50%" stop-color="#7c3aed"/><stop offset="100%" stop-color="#a855f7"/></linearGradient></defs>
+  <rect x="0" y="2" width="26" height="26" rx="6" fill="url(#lg)"/>
+  <text x="13" y="21" text-anchor="middle" font-family="Source Sans 3, sans-serif" font-weight="600" font-size="15" fill="#fff">SA</text>
+  <text x="33" y="22" font-family="Source Sans 3, sans-serif" font-weight="300" font-size="17" fill="#061b31" letter-spacing="-0.5">Remote<tspan font-weight="600">Jobs</tspan></text>
+</svg>"""
+
+# ── navigation and layout ──
+def nav(current_slug=""):
+    links = [
+        ("/", "Home"), ("/companies/", "Companies"),
+        ("/categories/", "Categories"), ("/guides/", "Guides"), ("/about/", "About"),
+    ]
+    lis = '\n'.join(
+        f'<li><a href="{h}" class="{"active" if current_slug.rstrip("/") == h.rstrip("/") else ""}">{l}</a></li>'
+        for h, l in links
+    )
+    return f"""<header class="header"><div class="header__inner">
+<a href="/" class="header__logo">{LOGO_SVG}</a>
+<button class="header__toggle" id="navtoggle" aria-label="Menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+<ul class="header__nav" id="navlinks">{lis}</ul>
+</div></header>"""
+
+def footer():
+    return f"""<footer class="footer"><div class="container"><div class="footer__grid">
+<div><h4>SA Remote Jobs</h4><p>Connecting South Africans with remote work that pays in foreign currency. Every apply link checked before publishing.</p></div>
+<div><h4>Browse</h4><ul><li><a href="/companies/">Companies</a></li><li><a href="/categories/">Categories</a></li><li><a href="/guides/">Guides</a></li><li><a href="/about/">About</a></li><li><a href="/faq/">FAQ</a></li></ul></div>
+<div><h4>Contact</h4><p><a href="mailto:hello@saremotejobs.co.za">hello@saremotejobs.co.za</a></p></div>
+</div><div class="footer__bottom">&copy; {SITE['year']} SA Remote Jobs.</div></div></footer>"""
+
+BUILD_TS = datetime.now().strftime("%Y%m%d%H%M")
+
+def page(title, desc, canonical_path, body, extra=""):
+    return f"""<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>{esc(title)}</title><meta name="description" content="{esc(desc)}">
+<link rel="canonical" href="{SITE['domain']}{canonical_path}"><meta name="theme-color" content="{SITE['brand']}">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/style.css?v={BUILD_TS}">{extra}</head><body>{nav(canonical_path)}{body}{footer()}<script src="/assets/main.js?v={BUILD_TS}"></script></body></html>"""
+
+def load_logo_map():
+    """Read logos.json written by fetch_logos.py. Returns {slug: {file,w,h}}."""
+    path = os.path.join(OUT_DIR, "assets", "logos", "logos.json")
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+LOGO_MAP = load_logo_map()
+
+def logo_img_html(slug, name, size=44):
+    """Local company logo with initials fallback. Small native logos render at native size (crisp)."""
+    initials = esc((name or "?")[:2].upper())
+    entry = LOGO_MAP.get(slug) if slug else None
+    if entry:
+        fname = entry["file"]
+        native_w = entry.get("w", size)
+        # If the native image is small, show it at native size to stay crisp
+        display = f' style="max-width:{native_w}px;max-height:{native_w}px"' if native_w < size else ""
+        return (f'<img class="clogo" src="/assets/logos/{fname}?v={BUILD_TS}" alt="{initials}" '
+                f'loading="lazy" width="{size}" height="{size}"{display}>'
+                f'<div class="clogo-fallback" style="display:none">{initials}</div>')
+    return f'<div class="clogo-fallback" style="display:flex">{initials}</div>'
+
+def fmt_date(posted):
+    """Normalise to ISO date. Legacy values like 'Aug 8, 2026' stay readable."""
+    if not posted:
+        return ""
+    posted = str(posted).strip()
+    m = re.match(r"(\d{4})-(\d{2})-(\d{2})", posted)
+    if m:
+        return f"{m.group(1)}-{m.group(2)}-{m.group(3)}"
+    # Legacy format "Aug 8, 2026" — keep as-is, no truncation
+    return posted
+
+def fmt_loc(evidence):
+    """Clean raw sa_evidence for display. Evidence strings leak structured
+    text like 'LOCATION: , South Africa (Remote)' or 'LOCATION: None, ...'.
+    Returns a tidy location label."""
+    if not evidence:
+        return "Remote"
+    s = str(evidence).strip()
+    # Strip the structured field prefix the LLM sometimes quotes
+    s = re.sub(r'^location\s*:\s*', '', s, flags=re.IGNORECASE)
+    # Fix empty-city artifacts: ', South Africa' → 'South Africa'
+    s = re.sub(r'^\s*,\s*', '', s)
+    # Strip 'None' city tokens
+    s = re.sub(r'^none\s*,\s*', '', s, flags=re.IGNORECASE)
+    s = re.sub(r'^\s*,\s*', '', s)
+    s = re.sub(r'\s+', ' ', s).strip(' ,')
+    return s or "Remote"
+
+def job_card(j, company_link=False):
+    title = esc((j["title"] or "")[:80])
+    company = esc((j["company_name"] or "")[:40])
+    loc = esc(fmt_loc(j["sa_evidence"]))
+    emp_type = esc(j["employment_type"] or "Contract")
+    slug = j["slug"] or ""
+    # Descriptions may be double-encoded (entities stored as text). Unescape first,
+    # strip tags, unescape again, strip again, then truncate and escape.
+    desc = j["description"] or ""
+    for _ in range(2):
+        desc = _html.unescape(desc)
+        desc = re.sub(r'<[^>]+>', ' ', desc)
+    desc = re.sub(r'\s+', ' ', desc).strip()[:150]
+    desc = esc(desc)
+    posted = fmt_date(j["posted_at"])
+
+    logo = logo_img_html(j["company_slug"], j["company_name"], 44)
+
+    return f"""<a href="/jobs/{slug}/" class="job-card">
+<div class="job-card__top"><div class="job-card__logo">{logo}</div><div class="job-card__head"><div class="job-card__title">{title}</div><div class="job-card__company">{company}</div></div></div>
+<div class="job-card__meta"><span>{loc}</span><span>{emp_type}</span></div>
+<div class="job-card__desc">{desc}</div>
+<div class="job-card__footer"><span class="job-card__source">{posted}</span><span class="job-card__view">View &rarr;</span></div>
+</a>"""
+
+def job_ld_json(j):
+    desc = j["description"] or ""
+    if len(desc) < 300:
+        return ""
+    title = esc(j["title"])
+    org = esc(j["company_name"])
+    loc = esc(fmt_loc(j["sa_evidence"]))
+    emp_type = j["employment_type"] or ""
+    posted = (j["posted_at"] or "")[:10]
+    apply_url = esc(j["apply_url"] or "")
+    ld = {
+        "@context": "https://schema.org",
+        "@type": "JobPosting",
+        "title": title,
+        "description": desc[:5000],
+        "datePosted": posted,
+        "hiringOrganization": {"@type": "Organization", "name": org},
+        "jobLocation": {"@type": "Place", "address": {"@type": "PostalAddress", "addressLocality": loc}},
+        "employmentType": emp_type,
+    }
+    if j["salary_min"]:
+        ld["baseSalary"] = {
+            "@type": "MonetaryAmount",
+            "currency": j["salary_currency"] or "USD",
+            "value": {"@type": "QuantitativeValue", "minValue": j["salary_min"],
+                       "maxValue": j["salary_max"] or j["salary_min"],
+                       "unitText": j["salary_period"] or "HOUR"}
+        }
+    return f'\n<script type="application/ld+json">\n{json.dumps(ld, ensure_ascii=False)}\n</script>'
+
+# ── LINK HEALTH ──
+def check_links(jobs):
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
+    alive, dead = [], []
+    def check(j):
+        url = j["apply_url"]
+        # HEAD first; some servers (jobs.workable.com/view, t.mercor.com) 404
+        # on HEAD while serving GET fine. Fall back to GET before declaring dead.
+        try:
+            req = Request(url, method='HEAD', headers={'User-Agent': 'Mozilla/5.0'})
+            resp = urlopen(req, timeout=12, context=ctx)
+            return j, resp.status
+        except HTTPError as e:
+            if e.code in (404, 410, 405, 501):
+                try:
+                    req2 = Request(url, method='GET', headers={'User-Agent': 'Mozilla/5.0'})
+                    resp2 = urlopen(req2, timeout=15, context=ctx)
+                    return j, resp2.status
+                except HTTPError as e2:
+                    return j, e2.code
+                except Exception:
+                    return j, 0
+            return j, e.code
+        except Exception:
+            return j, 0
+    print(f"Checking {len(jobs)} apply URLs...")
+    with ThreadPoolExecutor(max_workers=20) as pool:
+        futures = {pool.submit(check, j): j for j in jobs}
+        for f in as_completed(futures):
+            j, status = f.result()
+            if status in (404, 410, 0): dead.append(j)
+            else: alive.append(j)
+    print(f"  Alive: {len(alive)} | Dead: {len(dead)}")
+    for j in dead:
+        print(f"  DEAD: {j['title'][:60]} | {j['apply_url'][:80]}")
+    if len(alive) < 40:
+        print(f"FATAL: Only {len(alive)} survive (min 40). Aborting.")
+        raise SystemExit(1)
+    return alive
+
+def company_card(c):
+    """Company card with real logo. Shared by homepage and /companies/."""
+    name = esc(c["name"])
+    slug = c["slug"]
+    kind = c["kind"] or ""
+    count = c["job_count"]
+    domain = c["domain"] or ""
+    kind_badge = {"agency": "Agency", "platform": "Platform", "employer": "Employer"}.get(kind, "")
+    logo = logo_img_html(slug, name, 48)
+    return f"""<a href="/companies/{slug}/" class="company-card">
+<div class="company-card__logo-wrap">{logo}</div>
+<div class="company-card__body">
+<div class="company-card__name">{name}</div>
+<div class="company-card__meta"><span class="company-card__badge">{kind_badge}</span></div>
+</div>
+<div class="company-card__count">{count} <span class="company-card__count-label">jobs</span></div>
+</a>"""
+
+# ── PAGE BUILDERS ──
+
+def build_home(jobs, companies, categories):
+    # Recent jobs: posted within the last 30 days, diversified across companies.
+    # Round-robin: take the newest job per company in turns, so one company
+    # (e.g. a big recent scrape) can't dominate the preview.
+    cutoff = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
+    recent_jobs = [j for j in jobs if j["posted_at"] and j["posted_at"] >= cutoff]
+
+    by_company = {}
+    for j in recent_jobs:
+        by_company.setdefault(j["company_slug"], []).append(j)
+    # Each company list is already sorted newest-first (global ORDER BY)
+    latest = []
+    while by_company and len(latest) < 12:
+        progressed = False
+        for slug in list(by_company.keys()):
+            if len(latest) >= 12:
+                break
+            if by_company[slug]:
+                latest.append(by_company[slug].pop(0))
+                progressed = True
+            else:
+                del by_company[slug]
+        if not progressed:
+            break
+    latest_html = ''.join(job_card(j) for j in latest)
+    total = len(jobs)
+    company_count = len(companies)
+    recent_count = len(recent_jobs)
+
+    top_companies = ''.join(company_card(c) for c in companies[:8])
+
+    # Recent guides
+    posts = guides_content.get_posts()
+    recent_posts = posts[:3]
+    blog_html = ''.join(f"""<a href="/guides/{p['slug']}/" class="guide-card">
+<div class="guide-card__date">{p['date']}</div>
+<h3 class="guide-card__title">{esc(p['title'])}</h3>
+<p class="guide-card__excerpt">{esc(p['excerpt'])}</p>
+<div class="guide-card__more">Read &rarr;</div>
+</a>""" for p in recent_posts)
+
+    body = f"""<section class="hero"><div class="container">
+<div class="hero__badge">Filtered for SA Access</div>
+<h1>Remote Jobs in South Africa</h1><p>Find work-from-home jobs from companies that hire South Africans and pay in foreign currency.</p>
+<div class="hero__stats"><div><strong>{total}+</strong> remote jobs</div><div><strong>{company_count}+</strong> companies</div><div><strong>Link-checked</strong> on each build</div></div>
+</div></section>
+
+<section class="section"><div class="container"><div class="section__head"><h2>Companies Hiring South Africans</h2><p>Browse by company — listings stay accurate because companies don't expire like job postings.</p></div>
+<div class="company-grid company-grid--4">{top_companies}</div>
+<div style="text-align:center;margin-top:20px"><a href="/companies/" class="btn btn--primary">All {company_count} Companies &rarr;</a></div></div></section>
+
+<section class="section section--alt"><div class="container"><div class="section__head"><h2>Latest Remote Jobs</h2><p>Posted in the last 30 days. Filtered for SA accessibility. Links checked on each build.</p></div>
+<div class="job-grid">{latest_html or '<p style="text-align:center;color:var(--body)">No new postings in the last 30 days. Check the company pages for open roles.</p>'}</div>
+{recent_count > 12 and f'<div style="text-align:center;margin-top:28px"><a href="/categories/" class="btn btn--primary">Browse by Category &rarr;</a></div>' or ''}</div></section>
+
+<section class="section"><div class="container"><div class="section__head"><h2>Recent Guides</h2><p>How remote work actually works for South Africans.</p></div>
+<div class="guide-grid">{blog_html}</div>
+<div style="text-align:center;margin-top:24px"><a href="/guides/" class="btn btn--primary">All Guides &rarr;</a></div></div></section>
+
+<section class="section section--alt"><div class="container"><div class="section__head"><h2>Browse by Category</h2></div>
+<div class="cat-grid">{''.join(f'<a href="/categories/{s}/" class="cat-card"><h3>{CATEGORY_LABELS[s]}</h3><div class="cat-card__count">{categories.get(s, 0)} jobs</div></a>' for s in CATEGORY_SLUGS if categories.get(s, 0) >= 3)}</div></div></section>
+
+<section class="section section--dark" style="text-align:center"><div class="container">
+<h2 style="font-size:2rem;margin-bottom:12px">Ready to Find Your Next Job?</h2>
+<p style="color:rgba(255,255,255,0.7);font-size:1.05rem;margin-bottom:24px">Browse {total}+ positions from {company_count}+ companies hiring South Africans.</p>
+<a href="/companies/" class="btn btn--primary btn--lg">Browse Companies &rarr;</a></div></section>"""
+    return page(f"Remote Jobs South Africa | SA Remote Jobs",
+                f"Find {total}+ remote jobs in South Africa from {company_count}+ companies. IT, AI training, marketing & more. Foreign currency pay.",
+                "/", body)
+
+def build_job_page(j):
+    ld = job_ld_json(j)
+    title = esc(j["title"])
+    company = esc(j["company_name"])
+    company_slug = j["company_slug"] or ""
+    desc = j["description"] or "No description available."
+    # Descriptions may be double-encoded; unescape/strip twice, then format
+    for _ in range(2):
+        desc = _html.unescape(desc)
+        desc = re.sub(r'<[^>]+>', '\n', desc)
+    desc_clean = re.sub(r'\n{3,}', '\n\n', desc).strip()
+    loc = esc(fmt_loc(j["sa_evidence"]))
+    emp_type = esc(j["employment_type"] or "")
+    posted = (j["posted_at"] or "")[:10]
+    apply_url = esc(j["apply_url"] or "#")
+    sa_elig = j["sa_eligibility"] or "global"
+    category = j["category"] or ""
+    cat_label = CATEGORY_LABELS.get(category, "")
+
+    eligibility_badge = ""
+    if sa_elig == "explicit":
+        eligibility_badge = '<span style="background:#dcfce7;color:#166534;padding:4px 10px;border-radius:4px;font-size:0.85rem">Open to South Africa</span>'
+    elif sa_elig == "global":
+        eligibility_badge = '<span style="background:#fef3c7;color:#92400e;padding:4px 10px;border-radius:4px;font-size:0.85rem">Global remote — confirm eligibility</span>'
+
+    report_link = f'<p style="margin-top:16px;font-size:0.85rem;color:#94a3b8"><a href="mailto:hello@saremotejobs.co.za?subject=Expired%20job%3A%20{esc(title)}">Report this job as expired</a></p>'
+
+    body = f"""<section class="section"><div class="container" style="max-width:800px">
+<p style="margin-bottom:8px"><a href="/companies/{company_slug}/" style="color:var(--brand);font-size:0.9rem">&larr; Back to {esc(company)}</a></p>
+<h1 style="font-size:2rem;margin-bottom:8px">{title}</h1>
+<div style="display:flex;gap:12px;align-items:center;margin-bottom:16px;flex-wrap:wrap">
+<a href="/companies/{company_slug}/" style="font-weight:500;color:var(--brand);text-decoration:none">{company}</a>
+<span style="color:var(--body)">{loc}</span>
+<span style="color:var(--body)">{emp_type}</span>
+{cat_label and f'<a href="/categories/{category}/" style="font-size:0.85rem;color:var(--body);background:var(--bg-alt);padding:2px 8px;border-radius:4px">{cat_label}</a>' or ''}
+{eligibility_badge}
+</div>
+<div style="margin-bottom:24px"><a href="{apply_url}" class="btn btn--primary btn--lg" target="_blank" rel="noopener">Apply on Employer Site &rarr;</a></div>
+<div class="prose" style="max-width:100%"><p style="white-space:pre-wrap;line-height:1.7">{esc(desc_clean)}</p></div>
+<div style="margin-top:32px;padding:16px;background:var(--bg-alt);border-radius:var(--radius);border:1px solid var(--line)">
+<p style="font-size:0.88rem;color:var(--body);margin:0"><strong>Disclaimer:</strong> SA Remote Jobs is a job aggregator, not the employer. Always confirm requirements and eligibility directly on the employer's career page before applying. We check apply links before publishing but cannot guarantee a listing remains active.</p>
+</div>
+{report_link}
+</div></section>"""
+    return page(f"{title} at {company} | SA Remote Jobs",
+                f"Apply for {title} at {company}. {desc_clean[:150]}...",
+                f"/jobs/{j['slug']}/", body, extra=ld)
+
+def build_category_page(slug, jobs):
+    label = CATEGORY_LABELS.get(slug, slug)
+    all_html = ''.join(job_card(j, company_link=True) for j in jobs)
+    body = f"""<section class="section"><div class="container">
+<h1 style="font-size:2rem;margin-bottom:6px">{label}</h1>
+<p style="color:var(--body);margin-bottom:20px">{len(jobs)} remote positions for South Africans in {label.lower()}.</p>
+<div class="job-grid">{all_html}</div>
+</div></section>"""
+    return page(f"{label} Remote Jobs — South Africa | SA Remote Jobs",
+                f"Browse {len(jobs)}+ {label.lower()} remote jobs for South Africans. Foreign currency pay.",
+                f"/categories/{slug}/", body)
+
+def build_company_page(comp, jobs):
+    """Build company page. Only if company has description (the §4a floor)."""
+    name = esc(comp["name"])
+    desc = comp["description"] or ""
+    kind = comp["kind"] or "employer"
+    evidence_urls = comp["evidence_urls"] or "[]"
+    sa_acc = comp["sa_accepted"]
+    payment = comp["payment_methods"] or ""
+    referral = comp["referral_url"] or ""
+    domain = comp["domain"] or ""
+
+    # Aggregated stats from jobs
+    salaries = []
+    categories_seen = set()
+    for j in jobs:
+        if j["salary_currency"]:
+            s = f'{j["salary_currency"]} {j["salary_min"] or "" or ""}'
+            if s not in salaries and j["salary_min"]:
+                salaries.append(s)
+        if j["category"]:
+            categories_seen.add(j["category"])
+
+    kind_badge = {"agency": "Agency", "platform": "Platform", "employer": "Employer"}.get(kind, kind.title())
+
+    # Determine if this company meets the page floor
+    has_page = bool(desc and len(desc) > 50)
+
+    # If no page-floor, redirect to jobs listing
+    if not has_page:
+        jobs_html = ''.join(job_card(j) for j in jobs)
+        body = f"""<section class="section"><div class="container">
+<h1 style="font-size:2rem;margin-bottom:4px">{name}</h1>
+<span style="background:var(--bg-alt);color:var(--body);padding:2px 10px;border-radius:4px;font-size:0.85rem">{kind_badge}</span>
+{domain and f'<span style="color:var(--body);margin-left:8px">{domain}</span>' or ''}
+{referral and f'<div style="margin-top:16px"><a href="{esc(referral)}" class="btn btn--primary" target="_blank" rel="noopener">View on {name} &rarr;</a></div>' or ''}
+<h2 style="font-size:1.3rem;margin-top:24px">Open Roles ({len(jobs)})</h2>
+<div class="job-grid">{jobs_html}</div>
+</div></section>"""
+    else:
+        evidence_html = ""
+        try:
+            urls = json.loads(evidence_urls)
+            if urls:
+                evidence_html = '<ul style="list-style:disc;padding-left:20px">' + ''.join(f'<li><a href="{esc(u)}" target="_blank" rel="noopener">{esc(u)}</a></li>' for u in urls) + '</ul>'
+        except: pass
+
+        jobs_html = ''.join(job_card(j) for j in jobs)
+        body = f"""<section class="section"><div class="container" style="max-width:800px">
+<h1 style="font-size:2rem;margin-bottom:4px">{name}</h1>
+<span style="background:var(--bg-alt);color:var(--body);padding:2px 10px;border-radius:4px;font-size:0.85rem">{kind_badge}</span>
+{domain and f'<span style="color:var(--body);margin-left:8px">{domain}</span>' or ''}
+<div class="prose" style="margin-top:16px"><p>{esc(desc)}</p></div>
+
+<h2 style="font-size:1.3rem;margin-top:24px">Evidence They Hire South Africans</h2>
+{evidence_html or '<p style="color:var(--body)">Evidence pending verification.</p>'}
+
+{payment and f'<div style="margin-top:20px"><h2 style="font-size:1.3rem">How You Get Paid</h2><p style="color:var(--body)">{esc(payment)}</p></div>' or ''}
+{salaries and f'<div style="margin-top:20px"><h2 style="font-size:1.3rem">Observed Pay Ranges</h2><p style="color:var(--body)">{", ".join(salaries[:10])}</p></div>' or ''}
+
+{referral and f'<div style="margin-top:24px"><a href="{esc(referral)}" class="btn btn--primary btn--lg" target="_blank" rel="noopener">Apply / Sign Up on {name} &rarr;</a></div>' or ''}
+
+<h2 style="font-size:1.3rem;margin-top:32px">Open Roles ({len(jobs)})</h2>
+<div class="job-grid">{jobs_html}</div>
+</div></section>"""
+
+    return page(f"{name} — Remote Jobs for South Africans | SA Remote Jobs",
+                f"{name} hires South Africans for remote work. {len(jobs)} open roles. {'Foreign currency pay.' if salaries else ''}",
+                f"/companies/{comp['slug']}/", body)
+
+def build_companies_index(companies):
+    cards = ''.join(company_card(c) for c in companies)
+    body = f"""<section class="section"><div class="container">
+<h1 style="font-size:2rem;margin-bottom:6px">Companies Hiring South Africans</h1>
+<p style="color:var(--body);margin-bottom:28px">{len(companies)} companies that hire South Africans for remote work, paying in foreign currency.</p>
+<div class="company-grid">{cards}</div>
+</div></section>"""
+    return page(f"Companies Hiring Remote Workers in South Africa | SA Remote Jobs",
+                f"Browse {len(companies)} companies that hire South Africans for remote work. Foreign currency pay, remote positions.",
+                "/companies/", body)
+
+def build_categories_index(categories):
+    items = ''.join(
+        f'<a href="/categories/{s}/" class="cat-card"><h3>{CATEGORY_LABELS[s]}</h3><div class="cat-card__count">{categories.get(s, 0)} jobs</div></a>'
+        for s in CATEGORY_SLUGS if categories.get(s, 0) >= 3
+    )
+    body = f"""<section class="section"><div class="container">
+<h1 style="font-size:2rem;margin-bottom:6px">Browse by Category</h1>
+<p style="color:var(--body);margin-bottom:20px">Find remote jobs for South Africans by role type.</p>
+<div class="cat-grid">{items}</div>
+</div></section>"""
+    return page(f"Remote Job Categories — South Africa | SA Remote Jobs",
+                f"Browse remote jobs by category: AI training, software, marketing, finance, design & more.",
+                "/categories/", body)
+
+def build_about():
+    body = """<section class="section"><div class="container"><div class="prose" style="max-width:800px">
+<h1 style="font-size:2rem">About SA Remote Jobs</h1>
+<p>We built SA Remote Jobs because finding legitimate remote work as a South African is frustrating. Most global job boards are flooded with positions restricted to the US or EU — even when they say "remote."</p>
+<p>We curate listings from companies that demonstrably hire in South Africa and pay in foreign currency. We check every apply link before publishing and use AI-assisted research to verify SA eligibility.</p>
+<h2>How We Make Money</h2>
+<p>SA Remote Jobs is free for job seekers. Some apply links carry referral codes from AI training platforms. Employers can also contact us to feature their positions.</p>
+<p>Contact: <a href="mailto:hello@saremotejobs.co.za">hello@saremotejobs.co.za</a></p>
+</div></div></section>"""
+    return page("About SA Remote Jobs", "SA Remote Jobs connects South Africans with verified remote work paying foreign currency. No paywall, no sign-up.", "/about/", body)
+
+def build_static(slug, title, content):
+    body = f'<section class="section"><div class="container"><div class="prose" style="max-width:800px">{content}</div></div></section>'
+    return page(f"{title} | SA Remote Jobs", f"{title} — SA Remote Jobs", f"/{slug}/", body)
+
+def build_guides_index():
+    posts = guides_content.get_posts()
+    cards = ''.join(f"""<a href="/guides/{p['slug']}/" class="guide-card">
+<div class="guide-card__date">{p['date']}</div>
+<h3 class="guide-card__title">{esc(p['title'])}</h3>
+<p class="guide-card__excerpt">{esc(p['excerpt'])}</p>
+<div class="guide-card__more">Read &rarr;</div>
+</a>""" for p in posts)
+    body = f"""<section class="section"><div class="container">
+<h1 style="font-size:2rem;margin-bottom:6px">Guides</h1>
+<p style="color:var(--body);margin-bottom:28px">How remote work actually works for South Africans — eligibility, pay and platforms, verified.</p>
+<div class="guide-grid">{cards}</div>
+</div></section>"""
+    return page("Guides — Remote Work for South Africans | SA Remote Jobs",
+                "Practical guides on remote work for South Africans: which platforms accept SA applicants, what pay is real, and how it works.",
+                "/guides/", body)
+
+def build_guide_page(post):
+    body = f"""<section class="section"><div class="container" style="max-width:800px">
+<p style="margin-bottom:8px"><a href="/guides/" style="color:var(--brand);font-size:0.9rem">&larr; All guides</a></p>
+<h1 style="font-size:2rem;margin-bottom:4px">{esc(post['title'])}</h1>
+<p style="color:#94a3b8;font-size:0.9rem;margin-bottom:24px">{post['date']}</p>
+<div class="prose" style="max-width:100%">{post['body']}</div>
+</div></section>"""
+    return page(f"{esc(post['title'])} | SA Remote Jobs Guides",
+                post['excerpt'],
+                f"/guides/{post['slug']}/", body)
+
+def build_sitemap(slugs):
+    today = datetime.now().strftime("%Y-%m-%d")
+    lines = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+    for slug, prio in slugs:
+        lines.append(f'  <url><loc>{SITE["domain"]}{slug}</loc><lastmod>{today}</lastmod><priority>{prio}</priority></url>')
+    lines.append('</urlset>')
+    return '\n'.join(lines)
+
+def build_redirects(job_slugs, old_categories, old_cities):
+    """Generate _redirects for Cloudflare Pages — all 301 permanent."""
+    lines = [
+        "# RESTRUCTURE: old flat URLs → new directory URLs (301 permanent)",
+        "/jobs.html                    /categories/",
+        "/jobs/                        /categories/",
+        "/jobs                         /categories/",
+        "/categories.html              /categories/",
+        "/cities.html                  /categories/",
+        "/guides.html                  /guides/",
+        "/blog.html                    /guides/",
+        "/about.html                   /about/",
+        "/contact.html                 /contact/",
+        "/faq.html                     /faq/",
+        "/disclaimer.html              /disclaimer/",
+        "/privacy-policy.html          /privacy/",
+        "/terms-conditions.html        /terms/",
+    ]
+    # Old category redirects
+    for old_slug, new_slug in [
+        ("ai-data-training", "ai-data-training"),
+        ("customer-service", "customer-support"),
+        ("design-creative", "design-creative"),
+        ("finance-accounting", "finance-accounting"),
+        ("it-development", "software-it"),
+        ("marketing-sales", "marketing-content"),
+        ("remote-jobs", None),
+    ]:
+        if new_slug:
+            lines.append(f"/category-{old_slug}.html       /categories/{new_slug}/")
+        else:
+            lines.append(f"/category-{old_slug}.html       /categories/")
+    # City redirects
+    for city_slug in old_cities:
+        lines.append(f"/city-{city_slug}.html          /categories/")
+    # Individual job redirects (old .html → new /)
+    for slug in job_slugs:
+        lines.append(f"/jobs/{slug}.html           /jobs/{slug}/")
+    # Doorway pages
+    for page in [
+        "customer-service", "data-entry-and-admin", "design-and-creative",
+        "it-and-development", "marketing-and-sales", "finance-and-accounting",
+        "services", "service-areas",
+    ]:
+        lines.append(f"/{page}.html                  /jobs/")
+    return '\n'.join(lines) + '\n'
+
+# ═══════════════════════ MAIN ═══════════════════════
+def main():
+    # ── Load data ──
+    db = sqlite3.connect(DB)
+    db.row_factory = sqlite3.Row
+
+    jobs = db.execute("""
+        SELECT j.*, c.name as company_name, c.slug as company_slug, c.kind as company_kind,
+               c.domain as company_domain, c.referral_url, c.description as company_desc
+        FROM jobs j
+        JOIN companies c ON c.id = j.company_id
+        WHERE j.is_published = 1
+          AND (j.workplace_type IS NULL OR j.workplace_type = 'remote')
+        ORDER BY j.posted_at DESC
+    """).fetchall()
+    print(f"Loaded {len(jobs)} jobs from DB")
+
+    companies = db.execute("""
+        SELECT c.*, COUNT(j.id) as job_count
+        FROM companies c
+        LEFT JOIN jobs j ON j.company_id = c.id AND j.is_published = 1
+        GROUP BY c.id
+        HAVING job_count > 0
+        ORDER BY job_count DESC
+    """).fetchall()
+
+    # Category distribution
+    cat_dist = {}
+    for j in jobs:
+        cat = j["category"]
+        if cat and cat in CATEGORY_SLUGS:
+            cat_dist[cat] = cat_dist.get(cat, 0) + 1
+
+    db.close()
+
+    # ── Link health gate ──
+    jobs = check_links(jobs)
+
+    # ── Clear output directory (fix stale-file bug) ──
+    if os.path.exists(OUT_DIR):
+        # Remove all HTML files but keep .git
+        for root, dirs, files in os.walk(OUT_DIR):
+            if '.git' in dirs:
+                dirs.remove('.git')
+            for f in files:
+                if f.endswith('.html') or f.endswith('.xml') or f == '_redirects' or f == 'robots.txt':
+                    os.remove(os.path.join(root, f))
+    print("Cleared old output files")
+
+    os.makedirs(OUT_DIR, exist_ok=True)
+
+    # ── Build pages ──
+    pages = {}
+    sitemap_slugs = [("/", "1.0"), ("/companies/", "0.9"), ("/categories/", "0.8"),
+                     ("/guides/", "0.8"), ("/about/", "0.6"), ("/faq/", "0.5"), ("/contact/", "0.5")]
+
+    # Home
+    pages["index.html"] = build_home(jobs, companies, cat_dist)
+
+    # Individual job pages (no /jobs/ index — replaced by company/category browsing)
+    for j in jobs:
+        slug = j["slug"] or ""
+        if slug:
+            os.makedirs(os.path.join(OUT_DIR, "jobs", slug), exist_ok=True)
+            pages[f"jobs/{slug}/index.html"] = build_job_page(j)
+            sitemap_slugs.append((f"/jobs/{slug}/", "0.7"))
+
+    # Company pages
+    os.makedirs(os.path.join(OUT_DIR, "companies"), exist_ok=True)
+    pages["companies/index.html"] = build_companies_index(companies)
+    for comp in companies:
+        comp_jobs = [j for j in jobs if j["company_slug"] == comp["slug"]]
+        os.makedirs(os.path.join(OUT_DIR, "companies", comp["slug"]), exist_ok=True)
+        pages[f"companies/{comp['slug']}/index.html"] = build_company_page(comp, comp_jobs)
+        sitemap_slugs.append((f"/companies/{comp['slug']}/", "0.7"))
+
+    # Category pages
+    os.makedirs(os.path.join(OUT_DIR, "categories"), exist_ok=True)
+    pages["categories/index.html"] = build_categories_index(cat_dist)
+    for slug in CATEGORY_SLUGS:
+        cat_jobs = [j for j in jobs if j["category"] == slug]
+        if cat_jobs:
+            os.makedirs(os.path.join(OUT_DIR, "categories", slug), exist_ok=True)
+            pages[f"categories/{slug}/index.html"] = build_category_page(slug, cat_jobs)
+            sitemap_slugs.append((f"/categories/{slug}/", "0.7"))
+
+    # Guides (blog)
+    os.makedirs(os.path.join(OUT_DIR, "guides"), exist_ok=True)
+    pages["guides/index.html"] = build_guides_index()
+    for post in guides_content.get_posts():
+        os.makedirs(os.path.join(OUT_DIR, "guides", post["slug"]), exist_ok=True)
+        pages[f"guides/{post['slug']}/index.html"] = build_guide_page(post)
+        sitemap_slugs.append((f"/guides/{post['slug']}/", "0.7"))
+
+    # Static pages
+    for s, t in [("about","About"),("faq","FAQ"),("contact","Contact"),
+                  ("privacy","Privacy Policy"),("terms","Terms & Conditions"),("disclaimer","Disclaimer")]:
+        os.makedirs(os.path.join(OUT_DIR, s), exist_ok=True)
+        pages[f"{s}/index.html"] = build_static(s, t, f"<h1>{t}</h1><p>Contact us at <a href=\"mailto:hello@saremotejobs.co.za\">hello@saremotejobs.co.za</a></p>")
+
+    # About page (more detailed)
+    pages["about/index.html"] = build_about()
+
+    # Sitemap
+    pages["sitemap.xml"] = build_sitemap(sitemap_slugs)
+
+    # _redirects
+    job_slugs = [j["slug"] for j in jobs if j["slug"]]
+    old_cities = ["cape-town", "johannesburg", "pretoria", "durban", "stellenbosch", "remote-anywhere"]
+    old_cats = CATEGORY_SLUGS
+    pages["_redirects"] = build_redirects(job_slugs, old_cats, old_cities)
+
+    # robots.txt
+    pages["robots.txt"] = f"User-agent: *\nAllow: /\nSitemap: {SITE['domain']}/sitemap.xml\n"
+
+    # 404
+    pages["404.html"] = page("Page Not Found | SA Remote Jobs", "Page not found", "/404.html",
+        '<section class="section" style="text-align:center"><div class="container"><h1>404</h1><p>Page not found.</p><a href="/" class="btn btn--primary">Go Home</a></div></section>')
+
+    # Write all pages
+    for path, content in pages.items():
+        full = os.path.join(OUT_DIR, path)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, 'w', encoding='utf-8') as f:
+            f.write(content)
+
+    # Stats
+    html_count = sum(1 for p in pages if p.endswith('.html'))
+    job_page_count = sum(1 for p in pages if 'jobs/' in p and p.endswith('.html'))
+    company_page_count = sum(1 for p in pages if 'companies/' in p and p.endswith('.html'))
+    cat_page_count = sum(1 for p in pages if 'categories/' in p and p.endswith('.html'))
+    guide_page_count = sum(1 for p in pages if 'guides/' in p and p.endswith('.html'))
+
+    print(f"Built {len(pages)} files ({html_count} HTML pages)")
+    print(f"  Home: 1 | Job pages: {job_page_count} | Companies: {company_page_count} | Categories: {cat_page_count} | Guides: {guide_page_count}")
+    print(f"  Sitemap: {len(sitemap_slugs)} URLs | _redirects: written | robots.txt: written")
+    print(f"Jobs: {len(jobs)} | Companies: {len(companies)} | Categories: {len([s for s in CATEGORY_SLUGS if cat_dist.get(s,0)])}")
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,1133 @@
+{
+  "version": "0.1.20260730",
+  "status_code": 20000,
+  "status_message": "Ok.",
+  "time": "9.2561 sec.",
+  "cost": 0.09,
+  "tasks_count": 1,
+  "tasks_error": 0,
+  "tasks": [
+    {
+      "id": "07302241-2194-0093-0000-a20978a68c06",
+      "status_code": 20000,
+      "status_message": "Ok.",
+      "time": "9.0992 sec.",
+      "cost": 0.09,
+      "result_count": 15,
+      "path": [
+        "v3",
+        "keywords_data",
+        "google",
+        "search_volume",
+        "live"
+      ],
+      "data": {
+        "api": "keywords_data",
+        "function": "search_volume",
+        "se": "google",
+        "keywords": [
+          "remote jobs south africa",
+          "online jobs south africa",
+          "work from home jobs south africa",
+          "remote work south africa",
+          "job board south africa",
+          "vacancies south africa",
+          "remote jobs cape town",
+          "remote jobs johannesburg",
+          "online work south africa",
+          "sa remote jobs",
+          "work from home jobs sa",
+          "remote job board",
+          "find remote jobs",
+          "online vacancies south africa",
+          "home based jobs south africa"
+        ],
+        "language_code": "en",
+        "location_code": 2710,
+        "search_partners": false
+      },
+      "result": [
+        {
+          "keyword": "remote jobs south africa",
+          "location_code": 2710,
+          "language_code": "en",
+          "search_partners": false,
+          "competition": 0.43,
+          "cpc": 0.28,
+          "search_volume": 14800,
+          "categories": null,
+          "monthly_searches": [
+            {
+              "year": 2026,
+              "month": 6,
+              "search_volume": 14800
+            },
+            {
+              "year": 2026,
+              "month": 5,
+              "search_volume": 18100
+            },
+            {
+              "year": 2026,
+              "month": 4,
+              "search_volume": 14800
+            },
+            {
+              "year": 2026,
+              "month": 3,
+              "search_volume": 18100
+            },
+            {
+              "year": 2026,
+              "month": 2,
+              "search_volume": 14800
+            },
+            {
+              "year": 2026,
+              "month": 1,
+              "search_volume": 18100
+            },
+            {
+              "year": 2025,
+              "month": 12,
+              "search_volume": 9900
+            },
+            {
+              "year": 2025,
+              "month": 11,
+              "search_volume": 12100
+            },
+            {
+              "year": 2025,
+              "month": 10,
+              "search_volume": 14800
+            },
+            {
+              "year": 2025,
+              "month": 9,
+              "search_volume": 18100
+            },
+            {
+              "year": 2025,
+              "month": 8,
+              "search_volume": 18100
+            },
+            {
+              "year": 2025,
+              "month": 7,
+              "search_volume": 18100
+            }
+          ]
+        },
+        {
+          "keyword": "online jobs south africa",
+          "location_code": 2710,
+          "language_code": "en",
+          "search_partners": false,
+          "competition": 0.47,
+          "cpc": 0.27,
+          "search_volume": 6600,
+          "categories": null,
+          "monthly_searches": [
+            {
+              "year": 2026,
+              "month": 6,
+              "search_volume": 4400
+            },
+            {
+              "year": 2026,
+              "month": 5,
+              "search_volume": 5400
+            },
+            {
+              "year": 2026,
+              "month": 4,
+              "search_volume": 5400
+            },
+            {
+              "year": 2026,
+              "month": 3,
+              "search_volume": 5400
+            },
+            {
+              "year": 2026,
+              "month": 2,
+              "search_volume": 6600
+            },
+            {
+              "year": 2026,
+              "month": 1,
+              "search_volume": 8100
+            },
+            {
+              "year": 2025,
+              "month": 12,
+              "search_volume": 4400
+            },
+            {
+              "year": 2025,
+              "month": 11,
+              "search_volume": 5400
+            },
+            {
+              "year": 2025,
+              "month": 10,
+              "search_volume": 6600
+            },
+            {
+              "year": 2025,
+              "month": 9,
+              "search_volume": 6600
+            },
+            {
+              "year": 2025,
+              "month": 8,
+              "search_volume": 6600
+            },
+            {
+              "year": 2025,
+              "month": 7,
+              "search_volume": 8100
+            }
+          ]
+        },
+        {
+          "keyword": "work from home jobs south africa",
+          "location_code": 2710,
+          "language_code": "en",
+          "search_partners": false,
+          "competition": 0.42,
+          "cpc": 0.23,
+          "search_volume": 2900,
+          "categories": null,
+          "monthly_searches": [
+            {
+              "year": 2026,
+              "month": 6,
+              "search_volume": 2900
+            },
+            {
+              "year": 2026,
+              "month": 5,
+              "search_volume": 2900
+            },
+            {
+              "year": 2026,
+              "month": 4,
+              "search_volume": 2900
+            },
+            {
+              "year": 2026,
+              "month": 3,
+              "search_volume": 3600
+            },
+            {
+              "year": 2026,
+              "month": 2,
+              "search_volume": 2900
+            },
+            {
+              "year": 2026,
+              "month": 1,
+              "search_volume": 3600
+            },
+            {
+              "year": 2025,
+              "month": 12,
+              "search_volume": 1600
+            },
+            {
+              "year": 2025,
+              "month": 11,
+              "search_volume": 2400
+            },
+            {
+              "year": 2025,
+              "month": 10,
+              "search_volume": 2900
+            },
+            {
+              "year": 2025,
+              "month": 9,
+              "search_volume": 2900
+            },
+            {
+              "year": 2025,
+              "month": 8,
+              "search_volume": 2900
+            },
+            {
+              "year": 2025,
+              "month": 7,
+              "search_volume": 3600
+            }
+          ]
+        },
+        {
+          "keyword": "remote work south africa",
+          "location_code": 2710,
+          "language_code": "en",
+          "search_partners": false,
+          "competition": 0.48,
+          "cpc": 0.47,
+          "search_volume": 1900,
+          "categories": null,
+          "monthly_searches": [
+            {
+              "year": 2026,
+              "month": 6,
+              "search_volume": 1900
+            },
+            {
+              "year": 2026,
+              "month": 5,
+              "search_volume": 1900
+            },
+            {
+              "year": 2026,
+              "month": 4,
+              "search_volume": 1900
+            },
+            {
+              "year": 2026,
+              "month": 3,
+              "search_volume": 1900
+            },
+            {
+              "year": 2026,
+              "month": 2,
+              "search_volume": 1900
+            },
+            {
+              "year": 2026,
+              "month": 1,
+              "search_volume": 2400
+            },
+            {
+              "year": 2025,
+              "month": 12,
+              "search_volume": 1000
+            },
+            {
+              "year": 2025,
+              "month": 11,
+              "search_volume": 1600
+            },
+            {
+              "year": 2025,
+              "month": 10,
+              "search_volume": 1900
+            },
+            {
+              "year": 2025,
+              "month": 9,
+              "search_volume": 1900
+            },
+            {
+              "year": 2025,
+              "month": 8,
+              "search_volume": 1900
+            },
+            {
+              "year": 2025,
+              "month": 7,
+              "search_volume": 1900
+            }
+          ]
+        },
+        {
+          "keyword": "job board south africa",
+          "location_code": 2710,
+          "language_code": "en",
+          "search_partners": false,
+          "competition": 0.39,
+          "cpc": 0.2,
+          "search_volume": 1300,
+          "categories": null,
+          "monthly_searches": [
+            {
+              "year": 2026,
+              "month": 6,
+              "search_volume": 720
+            },
+            {
+              "year": 2026,
+              "month": 5,
+              "search_volume": 880
+            },
+            {
+              "year": 2026,
+              "month": 4,
+              "search_volume": 720
+            },
+            {
+              "year": 2026,
+              "month": 3,
+              "search_volume": 1000
+            },
+            {
+              "year": 2026,
+              "month": 2,
+              "search_volume": 1600
+            },
+            {
+              "year": 2026,
+              "month": 1,
+              "search_volume": 1900
+            },
+            {
+              "year": 2025,
+              "month": 12,
+              "search_volume": 880
+            },
+            {
+              "year": 2025,
+              "month": 11,
+              "search_volume": 1300
+            },
+            {
+              "year": 2025,
+              "month": 10,
+              "search_volume": 1300
+            },
+            {
+              "year": 2025,
+              "month": 9,
+              "search_volume": 1600
+            },
+            {
+              "year": 2025,
+              "month": 8,
+              "search_volume": 1300
+            },
+            {
+              "year": 2025,
+              "month": 7,
+              "search_volume": 1300
+            }
+          ]
+        },
+        {
+          "keyword": "vacancies south africa",
+          "location_code": 2710,
+          "language_code": "en",
+          "search_partners": false,
+          "competition": 0.19,
+          "cpc": 0.2,
+          "search_volume": 4400,
+          "categories": null,
+          "monthly_searches": [
+            {
+              "year": 2026,
+              "month": 6,
+              "search_volume": 3600
+            },
+            {
+              "year": 2026,
+              "month": 5,
+              "search_volume": 4400
+            },
+            {
+              "year": 2026,
+              "month": 4,
+              "search_volume": 3600
+            },
+            {
+              "year": 2026,
+              "month": 3,
+              "search_volume": 4400
+            },
+            {
+              "year": 2026,
+              "month": 2,
+              "search_volume": 4400
+            },
+            {
+              "year": 2026,
+              "month": 1,
+              "search_volume": 5400
+            },
+            {
+              "year": 2025,
+              "month": 12,
+              "search_volume": 3600
+            },
+            {
+              "year": 2025,
+              "month": 11,
+              "search_volume": 3600
+            },
+            {
+              "year": 2025,
+              "month": 10,
+              "search_volume": 4400
+            },
+            {
+              "year": 2025,
+              "month": 9,
+              "search_volume": 4400
+            },
+            {
+              "year": 2025,
+              "month": 8,
+              "search_volume": 4400
+            },
+            {
+              "year": 2025,
+              "month": 7,
+              "search_volume": 5400
+            }
+          ]
+        },
+        {
+          "keyword": "remote jobs cape town",
+          "location_code": 2710,
+          "language_code": "en",
+          "search_partners": false,
+          "competition": 0.41,
+          "cpc": 0.33,
+          "search_volume": 3600,
+          "categories": null,
+          "monthly_searches": [
+            {
+              "year": 2026,
+              "month": 6,
+              "search_volume": 3600
+            },
+            {
+              "year": 2026,
+              "month": 5,
+              "search_volume": 3600
+            },
+            {
+              "year": 2026,
+              "month": 4,
+              "search_volume": 3600
+            },
+            {
+              "year": 2026,
+              "month": 3,
+              "search_volume": 3600
+            },
+            {
+              "year": 2026,
+              "month": 2,
+              "search_volume": 4400
+            },
+            {
+              "year": 2026,
+              "month": 1,
+              "search_volume": 5400
+            },
+            {
+              "year": 2025,
+              "month": 12,
+              "search_volume": 2400
+            },
+            {
+              "year": 2025,
+              "month": 11,
+              "search_volume": 2900
+            },
+            {
+              "year": 2025,
+              "month": 10,
+              "search_volume": 3600
+            },
+            {
+              "year": 2025,
+              "month": 9,
+              "search_volume": 3600
+            },
+            {
+              "year": 2025,
+              "month": 8,
+              "search_volume": 3600
+            },
+            {
+              "year": 2025,
+              "month": 7,
+              "search_volume": 4400
+            }
+          ]
+        },
+        {
+          "keyword": "remote jobs johannesburg",
+          "location_code": 2710,
+          "language_code": "en",
+          "search_partners": false,
+          "competition": 0.46,
+          "cpc": 0.23,
+          "search_volume": 1300,
+          "categories": null,
+          "monthly_searches": [
+            {
+              "year": 2026,
+              "month": 6,
+              "search_volume": 1300
+            },
+            {
+              "year": 2026,
+              "month": 5,
+              "search_volume": 1300
+            },
+            {
+              "year": 2026,
+              "month": 4,
+              "search_volume": 1300
+            },
+            {
+              "year": 2026,
+              "month": 3,
+              "search_volume": 1600
+            },
+            {
+              "year": 2026,
+              "month": 2,
+              "search_volume": 1600
+            },
+            {
+              "year": 2026,
+              "month": 1,
+              "search_volume": 1900
+            },
+            {
+              "year": 2025,
+              "month": 12,
+              "search_volume": 880
+            },
+            {
+              "year": 2025,
+              "month": 11,
+              "search_volume": 1000
+            },
+            {
+              "year": 2025,
+              "month": 10,
+              "search_volume": 1300
+            },
+            {
+              "year": 2025,
+              "month": 9,
+              "search_volume": 1300
+            },
+            {
+              "year": 2025,
+              "month": 8,
+              "search_volume": 1300
+            },
+            {
+              "year": 2025,
+              "month": 7,
+              "search_volume": 1300
+            }
+          ]
+        },
+        {
+          "keyword": "online work south africa",
+          "location_code": 2710,
+          "language_code": "en",
+          "search_partners": false,
+          "competition": 0.53,
+          "cpc": 0.44,
+          "search_volume": 590,
+          "categories": null,
+          "monthly_searches": [
+            {
+              "year": 2026,
+              "month": 6,
+              "search_volume": 390
+            },
+            {
+              "year": 2026,
+              "month": 5,
+              "search_volume": 390
+            },
+            {
+              "year": 2026,
+              "month": 4,
+              "search_volume": 480
+            },
+            {
+              "year": 2026,
+              "month": 3,
+              "search_volume": 590
+            },
+            {
+              "year": 2026,
+              "month": 2,
+              "search_volume": 590
+            },
+            {
+              "year": 2026,
+              "month": 1,
+              "search_volume": 720
+            },
+            {
+              "year": 2025,
+              "month": 12,
+              "search_volume": 480
+            },
+            {
+              "year": 2025,
+              "month": 11,
+              "search_volume": 480
+            },
+            {
+              "year": 2025,
+              "month": 10,
+              "search_volume": 720
+            },
+            {
+              "year": 2025,
+              "month": 9,
+              "search_volume": 590
+            },
+            {
+              "year": 2025,
+              "month": 8,
+              "search_volume": 590
+            },
+            {
+              "year": 2025,
+              "month": 7,
+              "search_volume": 880
+            }
+          ]
+        },
+        {
+          "keyword": "sa remote jobs",
+          "location_code": 2710,
+          "language_code": "en",
+          "search_partners": false,
+          "competition": 0.41,
+          "cpc": 0.17,
+          "search_volume": 40,
+          "categories": null,
+          "monthly_searches": [
+            {
+              "year": 2026,
+              "month": 6,
+              "search_volume": 50
+            },
+            {
+              "year": 2026,
+              "month": 5,
+              "search_volume": 40
+            },
+            {
+              "year": 2026,
+              "month": 4,
+              "search_volume": 50
+            },
+            {
+              "year": 2026,
+              "month": 3,
+              "search_volume": 30
+            },
+            {
+              "year": 2026,
+              "month": 2,
+              "search_volume": 40
+            },
+            {
+              "year": 2026,
+              "month": 1,
+              "search_volume": 20
+            },
+            {
+              "year": 2025,
+              "month": 12,
+              "search_volume": 20
+            },
+            {
+              "year": 2025,
+              "month": 11,
+              "search_volume": 20
+            },
+            {
+              "year": 2025,
+              "month": 10,
+              "search_volume": 30
+            },
+            {
+              "year": 2025,
+              "month": 9,
+              "search_volume": 40
+            },
+            {
+              "year": 2025,
+              "month": 8,
+              "search_volume": 40
+            },
+            {
+              "year": 2025,
+              "month": 7,
+              "search_volume": 50
+            }
+          ]
+        },
+        {
+          "keyword": "work from home jobs sa",
+          "location_code": 2710,
+          "language_code": "en",
+          "search_partners": false,
+          "competition": 0.38,
+          "cpc": 0.19,
+          "search_volume": 40,
+          "categories": null,
+          "monthly_searches": [
+            {
+              "year": 2026,
+              "month": 6,
+              "search_volume": 30
+            },
+            {
+              "year": 2026,
+              "month": 5,
+              "search_volume": 40
+            },
+            {
+              "year": 2026,
+              "month": 4,
+              "search_volume": 30
+            },
+            {
+              "year": 2026,
+              "month": 3,
+              "search_volume": 30
+            },
+            {
+              "year": 2026,
+              "month": 2,
+              "search_volume": 30
+            },
+            {
+              "year": 2026,
+              "month": 1,
+              "search_volume": 50
+            },
+            {
+              "year": 2025,
+              "month": 12,
+              "search_volume": 30
+            },
+            {
+              "year": 2025,
+              "month": 11,
+              "search_volume": 30
+            },
+            {
+              "year": 2025,
+              "month": 10,
+              "search_volume": 40
+            },
+            {
+              "year": 2025,
+              "month": 9,
+              "search_volume": 70
+            },
+            {
+              "year": 2025,
+              "month": 8,
+              "search_volume": 40
+            },
+            {
+              "year": 2025,
+              "month": 7,
+              "search_volume": 40
+            }
+          ]
+        },
+        {
+          "keyword": "remote job board",
+          "location_code": 2710,
+          "language_code": "en",
+          "search_partners": false,
+          "competition": 0.4,
+          "cpc": 0.68,
+          "search_volume": 170,
+          "categories": null,
+          "monthly_searches": [
+            {
+              "year": 2026,
+              "month": 6,
+              "search_volume": 170
+            },
+            {
+              "year": 2026,
+              "month": 5,
+              "search_volume": 110
+            },
+            {
+              "year": 2026,
+              "month": 4,
+              "search_volume": 170
+            },
+            {
+              "year": 2026,
+              "month": 3,
+              "search_volume": 170
+            },
+            {
+              "year": 2026,
+              "month": 2,
+              "search_volume": 170
+            },
+            {
+              "year": 2026,
+              "month": 1,
+              "search_volume": 320
+            },
+            {
+              "year": 2025,
+              "month": 12,
+              "search_volume": 110
+            },
+            {
+              "year": 2025,
+              "month": 11,
+              "search_volume": 90
+            },
+            {
+              "year": 2025,
+              "month": 10,
+              "search_volume": 170
+            },
+            {
+              "year": 2025,
+              "month": 9,
+              "search_volume": 110
+            },
+            {
+              "year": 2025,
+              "month": 8,
+              "search_volume": 140
+            },
+            {
+              "year": 2025,
+              "month": 7,
+              "search_volume": 110
+            }
+          ]
+        },
+        {
+          "keyword": "find remote jobs",
+          "location_code": 2710,
+          "language_code": "en",
+          "search_partners": false,
+          "competition": 0.45,
+          "cpc": 0.7,
+          "search_volume": 140,
+          "categories": null,
+          "monthly_searches": [
+            {
+              "year": 2026,
+              "month": 6,
+              "search_volume": 260
+            },
+            {
+              "year": 2026,
+              "month": 5,
+              "search_volume": 590
+            },
+            {
+              "year": 2026,
+              "month": 4,
+              "search_volume": 40
+            },
+            {
+              "year": 2026,
+              "month": 3,
+              "search_volume": 110
+            },
+            {
+              "year": 2026,
+              "month": 2,
+              "search_volume": 50
+            },
+            {
+              "year": 2026,
+              "month": 1,
+              "search_volume": 50
+            },
+            {
+              "year": 2025,
+              "month": 12,
+              "search_volume": 40
+            },
+            {
+              "year": 2025,
+              "month": 11,
+              "search_volume": 50
+            },
+            {
+              "year": 2025,
+              "month": 10,
+              "search_volume": 70
+            },
+            {
+              "year": 2025,
+              "month": 9,
+              "search_volume": 50
+            },
+            {
+              "year": 2025,
+              "month": 8,
+              "search_volume": 50
+            },
+            {
+              "year": 2025,
+              "month": 7,
+              "search_volume": 70
+            }
+          ]
+        },
+        {
+          "keyword": "online vacancies south africa",
+          "location_code": 2710,
+          "language_code": "en",
+          "search_partners": false,
+          "competition": 0.42,
+          "cpc": 0.15,
+          "search_volume": 90,
+          "categories": null,
+          "monthly_searches": [
+            {
+              "year": 2026,
+              "month": 6,
+              "search_volume": 90
+            },
+            {
+              "year": 2026,
+              "month": 5,
+              "search_volume": 90
+            },
+            {
+              "year": 2026,
+              "month": 4,
+              "search_volume": 70
+            },
+            {
+              "year": 2026,
+              "month": 3,
+              "search_volume": 70
+            },
+            {
+              "year": 2026,
+              "month": 2,
+              "search_volume": 50
+            },
+            {
+              "year": 2026,
+              "month": 1,
+              "search_volume": 90
+            },
+            {
+              "year": 2025,
+              "month": 12,
+              "search_volume": 30
+            },
+            {
+              "year": 2025,
+              "month": 11,
+              "search_volume": 50
+            },
+            {
+              "year": 2025,
+              "month": 10,
+              "search_volume": 50
+            },
+            {
+              "year": 2025,
+              "month": 9,
+              "search_volume": 90
+            },
+            {
+              "year": 2025,
+              "month": 8,
+              "search_volume": 170
+            },
+            {
+              "year": 2025,
+              "month": 7,
+              "search_volume": 210
+            }
+          ]
+        },
+        {
+          "keyword": "home based jobs south africa",
+          "location_code": 2710,
+          "language_code": "en",
+          "search_partners": false,
+          "competition": 0.22,
+          "cpc": 0.19,
+          "search_volume": 50,
+          "categories": null,
+          "monthly_searches": [
+            {
+              "year": 2026,
+              "month": 6,
+              "search_volume": 40
+            },
+            {
+              "year": 2026,
+              "month": 5,
+              "search_volume": 40
+            },
+            {
+              "year": 2026,
+              "month": 4,
+              "search_volume": 10
+            },
+            {
+              "year": 2026,
+              "month": 3,
+              "search_volume": 20
+            },
+            {
+              "year": 2026,
+              "month": 2,
+              "search_volume": 70
+            },
+            {
+              "year": 2026,
+              "month": 1,
+              "search_volume": 90
+            },
+            {
+              "year": 2025,
+              "month": 12,
+              "search_volume": 30
+            },
+            {
+              "year": 2025,
+              "month": 11,
+              "search_volume": 70
+            },
+            {
+              "year": 2025,
+              "month": 10,
+              "search_volume": 70
+            },
+            {
+              "year": 2025,
+              "month": 9,
+              "search_volume": 50
+            },
+            {
+              "year": 2025,
+              "month": 8,
+              "search_volume": 50
+            },
+            {
+              "year": 2025,
+              "month": 7,
+              "search_volume": 70
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

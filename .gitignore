@@ -1,0 +1,29 @@
+# Secrets — never commit
+.env
+recovery-codes.txt
+
+# site-output/ is its own git repo (pushes to Wellew98/sa-remote-jobs).
+# Committing it here would create an embedded-repo mess.
+site-output/
+
+# Binary SQLite. The curated tables are preserved as data/schema.sql +
+# data/curated.sql instead — text, diffable, restorable. See RESTORE below.
+data/jobs.db
+data/*.bak
+data/*.db-journal
+data/*.db-wal
+
+# A clone of a public third-party repo, and legacy per CLAUDE.md. It carries its
+# own .git, so committing it would store a broken gitlink that clones cannot fetch.
+remoteintech-companies/
+
+# OneDrive/WSL sync artefacts
+data/.fuse_hidden*
+**/.fuse_hidden*
+
+# Python
+__pycache__/
+*.pyc
+
+# Runtime logs
+logs/*.log
