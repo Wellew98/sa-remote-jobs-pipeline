@@ -33,6 +33,39 @@ CATEGORY_LABELS = {
 }
 CATEGORY_SLUGS = list(CATEGORY_LABELS.keys())
 
+
+# ── analytics ──
+def load_env():
+    """Read .env without third-party deps. Same pattern as update_pipeline.py."""
+    env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
+    if os.path.exists(env_path):
+        for line in open(env_path, encoding="utf-8"):
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
+load_env()
+
+# Cloudflare Web Analytics. Two ways to turn it on, and only ONE may be used or
+# every pageview is counted twice:
+#   (a) Cloudflare dashboard > Pages > sa-remote-jobs > Settings > Web Analytics
+#       > Enable. Cloudflare injects the beacon itself. Leave CF_ANALYTICS_TOKEN
+#       unset in that case. This is the default and needs no key here.
+#   (b) Put CF_ANALYTICS_TOKEN=<beacon token> in .env and the build injects it.
+#       Only needed if the site is ever served from somewhere other than Pages.
+# With neither set, the build is unchanged and no beacon ships.
+CF_ANALYTICS_TOKEN = os.environ.get("CF_ANALYTICS_TOKEN", "").strip()
+
+
+def analytics_tag():
+    if not CF_ANALYTICS_TOKEN:
+        return ""
+    return ('<script defer src="https://static.cloudflareinsights.com/beacon.min.js" '
+            f"data-cf-beacon='{json.dumps({'token': CF_ANALYTICS_TOKEN})}'></script>")
+
+
 # ── helpers ──
 def esc(s):
     if s is None: return ''
@@ -75,7 +108,7 @@ def page(title, desc, canonical_path, body, extra=""):
 <title>{esc(title)}</title><meta name="description" content="{esc(desc)}">
 <link rel="canonical" href="{SITE['domain']}{canonical_path}"><meta name="theme-color" content="{SITE['brand']}">
 <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/style.css?v={BUILD_TS}">{extra}</head><body>{nav(canonical_path)}{body}{footer()}<script src="/assets/main.js?v={BUILD_TS}"></script></body></html>"""
+<link rel="stylesheet" href="/assets/style.css?v={BUILD_TS}">{extra}</head><body>{nav(canonical_path)}{body}{footer()}<script src="/assets/main.js?v={BUILD_TS}"></script>{analytics_tag()}</body></html>"""
 
 def load_logo_map():
     """Read logos.json written by fetch_logos.py. Returns {slug: {file,w,h}}."""
@@ -184,6 +217,50 @@ def job_ld_json(j):
                        "unitText": j["salary_period"] or "HOUR"}
         }
     return f'\n<script type="application/ld+json">\n{json.dumps(ld, ensure_ascii=False)}\n</script>'
+
+# ── APPLY-CLICK TRACKING ──
+# Cloudflare Web Analytics counts pageviews and has no custom-event API, so an
+# outbound apply click is invisible to it. Routing apply buttons through
+# /go/{slug}/ turns each click into a pageview we can read per job and per
+# company — which is the only way to answer whether anyone actually clicks
+# through to Micro1 or Mercor, and therefore whether referral revenue is
+# possible at all. These pages are noindex and Disallow'd in robots.txt, and
+# they are never added to the sitemap.
+GO_DELAY_MS = 600  # long enough for the deferred beacon to fire before we leave
+
+
+def build_go_page(j):
+    """Interstitial that records the click, then hands off to the employer."""
+    target = j["apply_url"] or "/"
+    title = esc(j["title"])
+    company = esc(j["company_name"])
+    href = esc(target)
+    js_target = json.dumps(target)
+    return f"""<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>Opening {company} &mdash; SA Remote Jobs</title>
+<noscript><meta http-equiv="refresh" content="0;url={href}"></noscript>
+<style>
+body{{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+background:#f8fafc;font-family:'Source Sans 3',-apple-system,Segoe UI,sans-serif;color:#1c1e54}}
+.go{{max-width:420px;padding:32px;text-align:center}}
+.go h1{{font-size:1.05rem;font-weight:500;margin:0 0 6px}}
+.go p{{color:#64748b;font-size:0.9rem;margin:0 0 20px}}
+.go a{{color:#533afd}}
+.sp{{width:26px;height:26px;margin:0 auto 20px;border:3px solid #e2e8f0;
+border-top-color:#533afd;border-radius:50%;animation:s 0.7s linear infinite}}
+@keyframes s{{to{{transform:rotate(360deg)}}}}
+</style></head><body>
+<div class="go"><div class="sp"></div>
+<h1>Taking you to {company}</h1>
+<p>{title}</p>
+<p style="font-size:0.85rem">Not moving? <a href="{href}" rel="noopener nofollow">Open the application page</a>.</p>
+</div>
+<script>setTimeout(function(){{location.replace({js_target});}},{GO_DELAY_MS});</script>
+{analytics_tag()}
+</body></html>"""
+
 
 # ── LINK HEALTH ──
 def check_links(jobs):
@@ -353,7 +430,7 @@ def build_job_page(j):
 {cat_label and f'<a href="/categories/{category}/" style="font-size:0.85rem;color:var(--body);background:var(--bg-alt);padding:2px 8px;border-radius:4px">{cat_label}</a>' or ''}
 {eligibility_badge}
 </div>
-<div style="margin-bottom:24px"><a href="{apply_url}" class="btn btn--primary btn--lg" target="_blank" rel="noopener">Apply on Employer Site &rarr;</a></div>
+<div style="margin-bottom:24px"><a href="/go/{esc(j['slug'])}/" class="btn btn--primary btn--lg" target="_blank" rel="noopener nofollow">Apply on Employer Site &rarr;</a></div>
 <div class="prose" style="max-width:100%"><p style="white-space:pre-wrap;line-height:1.7">{esc(desc_clean)}</p></div>
 <div style="margin-top:32px;padding:16px;background:var(--bg-alt);border-radius:var(--radius);border:1px solid var(--line)">
 <p style="font-size:0.88rem;color:var(--body);margin:0"><strong>Disclaimer:</strong> SA Remote Jobs is a job aggregator, not the employer. Always confirm requirements and eligibility directly on the employer's career page before applying. We check apply links before publishing but cannot guarantee a listing remains active.</p>
@@ -634,6 +711,9 @@ def main():
             os.makedirs(os.path.join(OUT_DIR, "jobs", slug), exist_ok=True)
             pages[f"jobs/{slug}/index.html"] = build_job_page(j)
             sitemap_slugs.append((f"/jobs/{slug}/", "0.7"))
+            # Tracked apply redirect. Deliberately absent from the sitemap.
+            os.makedirs(os.path.join(OUT_DIR, "go", slug), exist_ok=True)
+            pages[f"go/{slug}/index.html"] = build_go_page(j)
 
     # Company pages
     os.makedirs(os.path.join(OUT_DIR, "companies"), exist_ok=True)
@@ -681,7 +761,10 @@ def main():
     pages["_redirects"] = build_redirects(job_slugs, old_cats, old_cities)
 
     # robots.txt
-    pages["robots.txt"] = f"User-agent: *\nAllow: /\nSitemap: {SITE['domain']}/sitemap.xml\n"
+    # /go/ is the tracked apply redirect. Crawling it would inflate click counts
+    # and hand crawlers a pile of thin redirect pages.
+    pages["robots.txt"] = (f"User-agent: *\nAllow: /\nDisallow: /go/\n"
+                           f"Sitemap: {SITE['domain']}/sitemap.xml\n")
 
     # 404
     pages["404.html"] = page("Page Not Found | SA Remote Jobs", "Page not found", "/404.html",
