@@ -6,7 +6,7 @@ import json, sqlite3, os, re, time
 from urllib.request import Request, urlopen
 
 API_KEY = os.environ.get("DEEPSEEK_API_KEY")
-DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "jobs.db")
+DB_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "jobs.db")
 
 CATEGORIES = [
     "ai-data-training",

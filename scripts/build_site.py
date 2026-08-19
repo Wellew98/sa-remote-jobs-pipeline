@@ -11,8 +11,9 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import guides_content
 
-DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "jobs.db")
-OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "site-output")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # scripts/ -> project root
+DB = os.path.join(ROOT, "data", "jobs.db")
+OUT_DIR = os.path.join(ROOT, "site-output")
 SITE = {
     "name": "SA Remote Jobs",
     "domain": "https://saremotejobs.co.za",
@@ -37,7 +38,7 @@ CATEGORY_SLUGS = list(CATEGORY_LABELS.keys())
 # ── analytics ──
 def load_env():
     """Read .env without third-party deps. Same pattern as update_pipeline.py."""
-    env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
+    env_path = os.path.join(ROOT, ".env")
     if os.path.exists(env_path):
         for line in open(env_path, encoding="utf-8"):
             line = line.strip()
@@ -107,7 +108,7 @@ def page(title, desc, canonical_path, body, extra=""):
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>{esc(title)}</title><meta name="description" content="{esc(desc)}">
 <link rel="canonical" href="{SITE['domain']}{canonical_path}"><meta name="theme-color" content="{SITE['brand']}">
-<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800;900&family=Source+Sans+3:wght@300;400;500;600&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/style.css?v={BUILD_TS}">{extra}</head><body>{nav(canonical_path)}{body}{footer()}<script src="/assets/main.js?v={BUILD_TS}"></script>{analytics_tag()}</body></html>"""
 
 def load_logo_map():
@@ -163,11 +164,18 @@ def fmt_loc(evidence):
     s = re.sub(r'\s+', ' ', s).strip(' ,')
     return s or "Remote"
 
+def seniority_badge_html(seniority):
+    if not seniority:
+        return ""
+    css = " seniority-badge--entry" if seniority == "Entry" else ""
+    return f'<span class="seniority-badge{css}">{esc(seniority)}</span>'
+
 def job_card(j, company_link=False):
     title = esc((j["title"] or "")[:80])
     company = esc((j["company_name"] or "")[:40])
     loc = esc(fmt_loc(j["sa_evidence"]))
     emp_type = esc(j["employment_type"] or "Contract")
+    seniority = j["seniority"] if "seniority" in j.keys() else None
     slug = j["slug"] or ""
     # Descriptions may be double-encoded (entities stored as text). Unescape first,
     # strip tags, unescape again, strip again, then truncate and escape.
@@ -183,7 +191,7 @@ def job_card(j, company_link=False):
 
     return f"""<a href="/jobs/{slug}/" class="job-card">
 <div class="job-card__top"><div class="job-card__logo">{logo}</div><div class="job-card__head"><div class="job-card__title">{title}</div><div class="job-card__company">{company}</div></div></div>
-<div class="job-card__meta"><span>{loc}</span><span>{emp_type}</span></div>
+<div class="job-card__meta"><span>{loc}</span><span>{emp_type}</span>{seniority_badge_html(seniority)}</div>
 <div class="job-card__desc">{desc}</div>
 <div class="job-card__footer"><span class="job-card__source">{posted}</span><span class="job-card__view">View &rarr;</span></div>
 </a>"""
@@ -303,15 +311,39 @@ def check_links(jobs):
         raise SystemExit(1)
     return alive
 
+STAMP_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
+
+def is_verified(c_or_tier):
+    """Accepts either a company row or a raw tier string."""
+    tier = c_or_tier
+    if hasattr(c_or_tier, "keys"):
+        tier = c_or_tier["tier"] if "tier" in c_or_tier.keys() else None
+    return (tier or "").upper() == "A"
+
+def verified_badge_html(tier):
+    """The stamp — public label for what used to render as 'Tier A'.
+    Tier B/C never get a badge at all; there is nothing to claim about them."""
+    if not is_verified(tier):
+        return ""
+    return f'<span class="stamp">{STAMP_SVG}Verified</span>'
+
+def excerpt(text, length=100):
+    text = (text or "").strip()
+    if len(text) <= length:
+        return text
+    cut = text[:length].rsplit(" ", 1)[0]
+    return cut.rstrip(",.;:") + "…"
+
 def company_card(c):
-    """Company card with real logo. Shared by homepage and /companies/."""
+    """Compact row card — used for the Platforms and All Other Companies
+    sections, where there's no verification claim to make and often no
+    description to show."""
     name = esc(c["name"])
     slug = c["slug"]
     kind = c["kind"] or ""
     count = c["job_count"]
-    domain = c["domain"] or ""
     kind_badge = {"agency": "Agency", "platform": "Platform", "employer": "Employer"}.get(kind, "")
-    logo = logo_img_html(slug, name, 48)
+    logo = logo_img_html(slug, name, 44)
     return f"""<a href="/companies/{slug}/" class="company-card">
 <div class="company-card__logo-wrap">{logo}</div>
 <div class="company-card__body">
@@ -319,6 +351,27 @@ def company_card(c):
 <div class="company-card__meta"><span class="company-card__badge">{kind_badge}</span></div>
 </div>
 <div class="company-card__count">{count} <span class="company-card__count-label">jobs</span></div>
+</a>"""
+
+def company_card_featured(c, entry_count=0):
+    """Spotlight card for Verified companies — homepage + directory top
+    section. Carries the stamp, a description excerpt, and an entry-level
+    chip when this company has entry-level roles live."""
+    name = esc(c["name"])
+    slug = c["slug"]
+    kind = c["kind"] or ""
+    count = c["job_count"]
+    kind_badge = {"agency": "Agency", "platform": "Platform", "employer": "Employer"}.get(kind, "")
+    logo = logo_img_html(slug, name, 52)
+    desc = excerpt(c["description"] if "description" in c.keys() else "", 110)
+    chip = f'<span class="chip">{entry_count} entry-level</span>' if entry_count else ""
+    return f"""<a href="/companies/{slug}/" class="company-card company-card--featured">
+<span class="stamp">{STAMP_SVG}Verified</span>
+<div class="company-card__logo-wrap">{logo}</div>
+<div class="company-card__name">{name}</div>
+<div class="company-card__meta"><span class="company-card__badge">{kind_badge}</span></div>
+{desc and f'<p class="company-card__excerpt">{esc(desc)}</p>' or '<p class="company-card__excerpt">&nbsp;</p>'}
+<div class="company-card__footer-row"><span class="company-card__count">{count} <span class="company-card__count-label">jobs</span></span>{chip}</div>
 </a>"""
 
 # ── PAGE BUILDERS ──
@@ -352,7 +405,27 @@ def build_home(jobs, companies, categories):
     company_count = len(companies)
     recent_count = len(recent_jobs)
 
-    top_companies = ''.join(company_card(c) for c in companies[:8])
+    # Verified spotlight — sourced from tier=='A' only, never the raw
+    # job-count ranking (that used to mix an unresearched company in with
+    # hand-verified ones). Entry-level count per company drives each card's chip.
+    verified = [c for c in companies if is_verified(c)]
+    entry_counts = {}
+    for j in jobs:
+        if j["seniority"] == "Entry":
+            entry_counts[j["company_slug"]] = entry_counts.get(j["company_slug"], 0) + 1
+    verified_count = len(verified)
+    top_companies = ''.join(company_card_featured(c, entry_counts.get(c["slug"], 0)) for c in verified[:8])
+
+    # Entry-level roles at Verified companies — additive, does not touch the
+    # round-robin selection or ordering above.
+    verified_slugs = {c["slug"] for c in verified}
+    entry_verified = [j for j in jobs if j["seniority"] == "Entry" and j["company_slug"] in verified_slugs][:8]
+    entry_html = ''.join(job_card(j) for j in entry_verified)
+    entry_section = ""
+    if entry_verified:
+        entry_section = f"""<section class="section"><div class="container"><div class="section__head"><span class="eyebrow">No Experience Required</span><h2>Entry-Level Roles at Verified Companies</h2><p>No experience required, at companies individually verified to hire South Africans.</p></div>
+<div class="job-grid">{entry_html}</div>
+<div style="text-align:center;margin-top:20px"><a href="/companies/#verified" class="btn btn--primary">See Verified Companies &rarr;</a></div></div></section>"""
 
     # Recent guides
     posts = guides_content.get_posts()
@@ -365,24 +438,27 @@ def build_home(jobs, companies, categories):
 </a>""" for p in recent_posts)
 
     body = f"""<section class="hero"><div class="container">
-<div class="hero__badge">Filtered for SA Access</div>
-<h1>Remote Jobs in South Africa</h1><p>Find work-from-home jobs from companies that hire South Africans and pay in foreign currency.</p>
-<div class="hero__stats"><div><strong>{total}+</strong> remote jobs</div><div><strong>{company_count}+</strong> companies</div><div><strong>Link-checked</strong> on each build</div></div>
+<div class="hero__badge"><span class="eyebrow">Checked Against Primary Sources</span></div>
+<h1>Remote Jobs, Actually Open to South Africans</h1><p>Find work-from-home jobs from companies that hire South Africans and pay in foreign currency.</p>
+<div class="hero__stats"><div class="is-verified"><strong>{verified_count}</strong><span>Verified companies</span></div><div><strong>{total}+</strong><span>remote jobs</span></div><div><strong>{company_count}+</strong><span>companies total</span></div></div>
+<div class="hero__actions"><a href="/companies/#verified" class="btn btn--primary btn--lg">Browse Verified Companies &rarr;</a><a href="/companies/" class="btn btn--ghost btn--lg">See All Companies</a></div>
 </div></section>
 
-<section class="section"><div class="container"><div class="section__head"><h2>Companies Hiring South Africans</h2><p>Browse by company — listings stay accurate because companies don't expire like job postings.</p></div>
-<div class="company-grid company-grid--4">{top_companies}</div>
-<div style="text-align:center;margin-top:20px"><a href="/companies/" class="btn btn--primary">All {company_count} Companies &rarr;</a></div></div></section>
+<section class="section"><div class="container"><div class="section__head"><span class="eyebrow">{verified_count} Companies, Individually Checked</span><h2>Verified Companies</h2><p>Real evidence they hire South Africans, how pay works, and a genuine application route — checked by hand, not scraped.</p></div>
+<div class="company-spotlight">{top_companies}</div>
+<div style="text-align:center;margin-top:24px"><a href="/companies/" class="btn btn--primary">Browse All {company_count} Companies &rarr;</a></div></div></section>
 
-<section class="section section--alt"><div class="container"><div class="section__head"><h2>Latest Remote Jobs</h2><p>Posted in the last 30 days. Filtered for SA accessibility. Links checked on each build.</p></div>
+{entry_section}
+
+<section class="section section--alt"><div class="container"><div class="section__head"><span class="eyebrow eyebrow--brand">Last 30 Days</span><h2>Latest Remote Jobs</h2><p>Posted in the last 30 days. Filtered for SA accessibility. Links checked on each build.</p></div>
 <div class="job-grid">{latest_html or '<p style="text-align:center;color:var(--body)">No new postings in the last 30 days. Check the company pages for open roles.</p>'}</div>
 {recent_count > 12 and f'<div style="text-align:center;margin-top:28px"><a href="/categories/" class="btn btn--primary">Browse by Category &rarr;</a></div>' or ''}</div></section>
 
-<section class="section"><div class="container"><div class="section__head"><h2>Recent Guides</h2><p>How remote work actually works for South Africans.</p></div>
+<section class="section"><div class="container"><div class="section__head"><span class="eyebrow eyebrow--brand">Guides</span><h2>Recent Guides</h2><p>How remote work actually works for South Africans.</p></div>
 <div class="guide-grid">{blog_html}</div>
 <div style="text-align:center;margin-top:24px"><a href="/guides/" class="btn btn--primary">All Guides &rarr;</a></div></div></section>
 
-<section class="section section--alt"><div class="container"><div class="section__head"><h2>Browse by Category</h2></div>
+<section class="section section--alt"><div class="container"><div class="section__head"><span class="eyebrow eyebrow--brand">Categories</span><h2>Browse by Category</h2></div>
 <div class="cat-grid">{''.join(f'<a href="/categories/{s}/" class="cat-card"><h3>{CATEGORY_LABELS[s]}</h3><div class="cat-card__count">{categories.get(s, 0)} jobs</div></a>' for s in CATEGORY_SLUGS if categories.get(s, 0) >= 3)}</div></div></section>
 
 <section class="section section--dark" style="text-align:center"><div class="container">
@@ -453,11 +529,18 @@ def build_category_page(slug, jobs):
                 f"Browse {len(jobs)}+ {label.lower()} remote jobs for South Africans. Foreign currency pay.",
                 f"/categories/{slug}/", body)
 
+def sort_entry_first(jobs):
+    """Tier A pages surface entry-level roles first, not raw date order."""
+    entry = [j for j in jobs if j["seniority"] == "Entry"]
+    rest = [j for j in jobs if j["seniority"] != "Entry"]
+    return entry, rest
+
 def build_company_page(comp, jobs):
     """Build company page. Only if company has description (the §4a floor)."""
     name = esc(comp["name"])
     desc = comp["description"] or ""
     kind = comp["kind"] or "employer"
+    tier = comp["tier"] if "tier" in comp.keys() else None
     evidence_urls = comp["evidence_urls"] or "[]"
     sa_acc = comp["sa_accepted"]
     payment = comp["payment_methods"] or ""
@@ -480,16 +563,35 @@ def build_company_page(comp, jobs):
     # Determine if this company meets the page floor
     has_page = bool(desc and len(desc) > 50)
 
+    verified_html = verified_badge_html(tier)
+    is_tier_a = is_verified(tier)
+
+    def roles_section_html():
+        """Verified companies surface entry-level roles in their own
+        subsection, above the rest, instead of raw date order."""
+        if not is_tier_a:
+            return f'<div class="job-grid">{"".join(job_card(j) for j in jobs)}</div>'
+        entry, rest = sort_entry_first(jobs)
+        if not entry:
+            return f'<div class="job-grid">{"".join(job_card(j) for j in jobs)}</div>'
+        html = (f'<h3 style="font-size:1.05rem;margin-bottom:10px;color:var(--body)">'
+                f'Entry-Level Roles ({len(entry)})</h3>'
+                f'<div class="job-grid">{"".join(job_card(j) for j in entry)}</div>')
+        if rest:
+            html += (f'<h3 style="font-size:1.05rem;margin:28px 0 10px;color:var(--body)">'
+                      f'Other Open Roles ({len(rest)})</h3>'
+                      f'<div class="job-grid">{"".join(job_card(j) for j in rest)}</div>')
+        return html
+
     # If no page-floor, redirect to jobs listing
     if not has_page:
-        jobs_html = ''.join(job_card(j) for j in jobs)
         body = f"""<section class="section"><div class="container">
 <h1 style="font-size:2rem;margin-bottom:4px">{name}</h1>
-<span style="background:var(--bg-alt);color:var(--body);padding:2px 10px;border-radius:4px;font-size:0.85rem">{kind_badge}</span>
-{domain and f'<span style="color:var(--body);margin-left:8px">{domain}</span>' or ''}
+<span style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">{verified_html}<span class="company-card__badge">{kind_badge}</span>
+{domain and f'<span style="color:var(--body);font-family:var(--font-mono);font-size:0.85rem">{domain}</span>' or ''}</span>
 {referral and f'<div style="margin-top:16px"><a href="{esc(referral)}" class="btn btn--primary" target="_blank" rel="noopener">View on {name} &rarr;</a></div>' or ''}
 <h2 style="font-size:1.3rem;margin-top:24px">Open Roles ({len(jobs)})</h2>
-<div class="job-grid">{jobs_html}</div>
+{roles_section_html()}
 </div></section>"""
     else:
         evidence_html = ""
@@ -499,11 +601,10 @@ def build_company_page(comp, jobs):
                 evidence_html = '<ul style="list-style:disc;padding-left:20px">' + ''.join(f'<li><a href="{esc(u)}" target="_blank" rel="noopener">{esc(u)}</a></li>' for u in urls) + '</ul>'
         except: pass
 
-        jobs_html = ''.join(job_card(j) for j in jobs)
         body = f"""<section class="section"><div class="container" style="max-width:800px">
 <h1 style="font-size:2rem;margin-bottom:4px">{name}</h1>
-<span style="background:var(--bg-alt);color:var(--body);padding:2px 10px;border-radius:4px;font-size:0.85rem">{kind_badge}</span>
-{domain and f'<span style="color:var(--body);margin-left:8px">{domain}</span>' or ''}
+<span style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">{verified_html}<span class="company-card__badge">{kind_badge}</span>
+{domain and f'<span style="color:var(--body);font-family:var(--font-mono);font-size:0.85rem">{domain}</span>' or ''}</span>
 <div class="prose" style="margin-top:16px"><p>{esc(desc)}</p></div>
 
 <h2 style="font-size:1.3rem;margin-top:24px">Evidence They Hire South Africans</h2>
@@ -515,19 +616,55 @@ def build_company_page(comp, jobs):
 {referral and f'<div style="margin-top:24px"><a href="{esc(referral)}" class="btn btn--primary btn--lg" target="_blank" rel="noopener">Apply / Sign Up on {name} &rarr;</a></div>' or ''}
 
 <h2 style="font-size:1.3rem;margin-top:32px">Open Roles ({len(jobs)})</h2>
-<div class="job-grid">{jobs_html}</div>
+{roles_section_html()}
 </div></section>"""
 
     return page(f"{name} — Remote Jobs for South Africans | SA Remote Jobs",
                 f"{name} hires South Africans for remote work. {len(jobs)} open roles. {'Foreign currency pay.' if salaries else ''}",
                 f"/companies/{comp['slug']}/", body)
 
+# Three sections, named for what they actually are to a visitor — not a
+# trust ranking. "Verified" is the only one that makes a claim; the other
+# two are honest about being unresearched groupings (a platform category,
+# and everything else).
+DIR_SECTIONS = [
+    ("A", "verified", "Verified Companies",
+     "Individually researched — real evidence they hire South Africans, how pay works, and a genuine application route."),
+    ("B", "platforms", "AI Training & Freelance Platforms",
+     "Global AI-training and freelance platforms open to South African signups."),
+    ("C", "all-other", "All Other Companies",
+     "Every other company with at least one live South Africa-eligible role, sourced automatically and not yet individually checked."),
+]
+
 def build_companies_index(companies):
-    cards = ''.join(company_card(c) for c in companies)
+    by_tier = {"A": [], "B": [], "C": []}
+    for c in companies:
+        t = c["tier"] if "tier" in c.keys() else None
+        by_tier.setdefault((t or "C").upper() if (t or "C").upper() in by_tier else "C", []).append(c)
+
+    sections_html = ""
+    for tier, anchor, heading, blurb in DIR_SECTIONS:
+        group = by_tier.get(tier) or []
+        if not group:
+            continue
+        if tier == "A":
+            # Entry-level chip omitted here — this index has no per-job data,
+            # just company_row.job_count. The homepage spotlight (which has
+            # the full jobs list) shows the chip; this listing doesn't need it.
+            cards = ''.join(company_card_featured(c) for c in group)
+            grid_class = "company-spotlight"
+        else:
+            cards = ''.join(company_card(c) for c in group)
+            grid_class = "company-grid"
+        sections_html += f"""<div class="dir-section" id="{anchor}">
+<div class="dir-section__head"><h2>{heading} <span style="font-family:var(--font-mono);font-weight:400;color:var(--body);font-size:1rem">({len(group)})</span></h2><p>{blurb}</p></div>
+<div class="{grid_class}">{cards}</div>
+</div>"""
+
     body = f"""<section class="section"><div class="container">
 <h1 style="font-size:2rem;margin-bottom:6px">Companies Hiring South Africans</h1>
-<p style="color:var(--body);margin-bottom:28px">{len(companies)} companies that hire South Africans for remote work, paying in foreign currency.</p>
-<div class="company-grid">{cards}</div>
+<p style="color:var(--body);margin-bottom:28px;max-width:680px">{len(companies)} companies that hire South Africans for remote work, paying in foreign currency. Companies we've individually verified sit up top; everything else is sourced automatically and grouped by what kind of listing it is.</p>
+{sections_html}
 </div></section>"""
     return page(f"Companies Hiring Remote Workers in South Africa | SA Remote Jobs",
                 f"Browse {len(companies)} companies that hire South Africans for remote work. Foreign currency pay, remote positions.",
@@ -657,17 +794,25 @@ def main():
         FROM jobs j
         JOIN companies c ON c.id = j.company_id
         WHERE j.is_published = 1
-          AND (j.workplace_type IS NULL OR j.workplace_type = 'remote')
+          AND j.workplace_type = 'remote'
+          AND COALESCE(c.blocked, 0) = 0
         ORDER BY j.posted_at DESC
     """).fetchall()
     print(f"Loaded {len(jobs)} jobs from DB")
 
+    # Tier A companies show even at zero live jobs - Decision 4 ("companies
+    # lead, jobs are the freshness layer") applies most to exactly the
+    # companies researched carefully enough to be Tier A in the first place
+    # (Somewhere has no scrapeable board at all; RAY AI, Globaltize etc. are
+    # profile-only until a board/live req appears). Tier B/C stay gated on
+    # job_count>0 so the directory doesn't fill with zero-job noise.
     companies = db.execute("""
         SELECT c.*, COUNT(j.id) as job_count
         FROM companies c
         LEFT JOIN jobs j ON j.company_id = c.id AND j.is_published = 1
+        WHERE COALESCE(c.blocked, 0) = 0
         GROUP BY c.id
-        HAVING job_count > 0
+        HAVING job_count > 0 OR c.tier = 'A'
         ORDER BY job_count DESC
     """).fetchall()
 

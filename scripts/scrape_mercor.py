@@ -1,4 +1,10 @@
 """
+SUPERSEDED 2026-08-19 by scrape_mercor_v2.py — do not run. This script
+hand-transcribed a handful of listings with one boilerplate sa_evidence
+sentence and a generated description, bypassing RULE 1-3 entirely (14 of
+its 16 rows were unpublished 2026-08-19 for failing RULE 3). Kept in place
+for audit history only, per CLAUDE.md ("archive/ is DEAD, don't act on it").
+
 Scrape Mercor contract roles from work.mercor.com/explore.
 Extracts visible listings and stores in raw_jobs with Wellington's referral.
 """
@@ -7,7 +13,7 @@ from datetime import datetime, timezone
 from urllib.request import Request, urlopen
 
 REFERRAL = "https://t.mercor.com/xBfhK"
-DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "jobs.db")
+DB_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "jobs.db")
 SOURCE = "mercor.com"
 
 # Mercor listings extracted manually from web_extract output

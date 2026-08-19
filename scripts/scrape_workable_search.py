@@ -41,7 +41,7 @@ from urllib.parse import quote
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.path.join(ROOT, "data", "jobs.db")
 # Cursor pagination, NOT page numbers. Verified 2026-08-13: &page=, &offset=,
 # &per_page=, &size= and &from= are all silently IGNORED (identical 20 results

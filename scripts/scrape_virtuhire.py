@@ -10,7 +10,7 @@ from urllib.error import HTTPError
 
 WIDGET_URL = "https://apply.workable.com/api/v1/widget/accounts/virtuhire"
 DETAIL_URL = "https://apply.workable.com/api/v1/accounts/virtuhire/jobs/{}"
-DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "jobs.db")
+DB_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "jobs.db")
 
 def fetch(url, retries=2):
     req = Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
@@ -164,6 +164,25 @@ def main():
         time.sleep(0.5)  # polite pacing — Workable 429s on rapid fire
 
     db.commit()
+
+    # Step 2b: unpublish jobs whose shortcode has disappeared from the live
+    # listing (filled/closed at source). Don't wait for the apply URL to
+    # eventually 404 at build time - know directly from the listing diff.
+    live_codes = set(j["shortcode"] for j in jobs_list)
+    removed = db.execute("""
+        SELECT j.id, j.title, r.source_uid FROM jobs j
+        JOIN raw_jobs r ON r.id = j.raw_job_id
+        WHERE r.source = ? AND j.is_published = 1
+    """, (source,)).fetchall()
+    unpublished_count = 0
+    for job_id, title, shortcode in removed:
+        if shortcode not in live_codes:
+            db.execute("UPDATE jobs SET is_published = 0 WHERE id = ?", (job_id,))
+            print(f"  REMOVED FROM SOURCE: unpublishing '{title}' ({shortcode})")
+            unpublished_count += 1
+    db.commit()
+    if unpublished_count:
+        print(f"  Unpublished {unpublished_count} jobs no longer in VirtuHire's live listing")
 
     # Stats
     desc_lengths.sort()

@@ -10,7 +10,7 @@ ssl_ctx = ssl.create_default_context()
 ssl_ctx.check_hostname = False
 ssl_ctx.verify_mode = ssl.CERT_NONE
 
-BASE = os.path.dirname(os.path.abspath(__file__))
+BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # scripts/ -> project root
 DB = os.path.join(BASE, "data", "jobs.db")
 LOGOS_DIR = os.path.join(BASE, "site-output", "assets", "logos")
 

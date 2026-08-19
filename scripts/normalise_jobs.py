@@ -24,7 +24,7 @@ from scrape_workable_search import slugify as company_slugify  # never drift
 API_KEY = os.environ.get("DEEPSEEK_API_KEY")
 BASE_URL = "https://api.deepseek.com"
 MODEL = "deepseek-v4-flash"
-DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "jobs.db")
+DB_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "jobs.db")
 
 SYSTEM_PROMPT = """You extract structured data from job postings. Return ONLY valid JSON matching
 the schema. No markdown, no commentary.
@@ -203,7 +203,7 @@ def normalise_one(row, db):
 
 
 def _normalise_one(row, db):
-    raw_id, source_uid, payload, content_hash = row
+    raw_id, source_uid, payload, content_hash, raw_url = row
     raw_data = json.loads(payload)
 
     title = raw_data.get("title", "")
@@ -271,9 +271,13 @@ REQUIREMENTS:
     cslug = None
     if cname:
         cslug = company_slugify(cname) or "unknown"
-        cid_row = db.execute("SELECT id FROM companies WHERE slug=?", (cslug,)).fetchone()
+        cid_row = db.execute("SELECT id, blocked FROM companies WHERE slug=?", (cslug,)).fetchone()
         if cid_row:
             cid = cid_row[0]
+            if cid_row[1]:
+                # Company is blocked (e.g. rand-paying / SA-domestic — Decision 3).
+                # Never publish, no matter what the LLM decided on eligibility.
+                publishable = False
         else:
             website = comp.get("website") or ""
             image = comp.get("image") or ""
@@ -324,7 +328,12 @@ REQUIREMENTS:
         "sa_eligibility": parsed["sa_eligibility"],
         "sa_evidence": parsed["sa_evidence"],
         "workplace_type": workplace_type,
-        "apply_url": raw_data.get("url") or "",
+        # The two-step Workable per-company detail endpoint (VirtuHire,
+        # scrape_workable_company.py) carries no "url" key in its own JSON -
+        # only the scraper-supplied raw_jobs.url column has the real apply
+        # link. workable_search's payload DOES carry "url" inline. Prefer
+        # the payload key when present, fall back to the DB column.
+        "apply_url": raw_data.get("url") or raw_url or "",
         "posted_at": published_date,
         "first_seen_at": now_iso,
         "last_seen_at": now_iso,
@@ -359,7 +368,7 @@ def main():
         pass
 
     raw_rows = db.execute(
-        "SELECT id, source_uid, payload, content_hash FROM raw_jobs "
+        "SELECT id, source_uid, payload, content_hash, url FROM raw_jobs "
         "WHERE source=? AND (normalised_hash IS NULL OR normalised_hash != content_hash)",
         (args.source,)).fetchall()
 

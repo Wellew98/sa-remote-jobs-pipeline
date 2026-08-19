@@ -6,5 +6,7 @@ if not exist logs mkdir logs
 set PYTHONIOENCODING=utf-8
 set PYTHONUTF8=1
 echo === UPDATE %date% %time% === >> logs\update.log
-"C:\Users\DELL\AppData\Local\hermes\hermes-agent\venv\Scripts\python.exe" update_pipeline.py >> logs\update.log 2>&1
-echo Exit code: %errorlevel% >> logs\update.log
+"C:\Users\DELL\AppData\Local\hermes\hermes-agent\venv\Scripts\python.exe" scripts\update_pipeline.py >> logs\update.log 2>&1
+set PIPELINE_EXIT=%errorlevel%
+echo Exit code: %PIPELINE_EXIT% >> logs\update.log
+exit /b %PIPELINE_EXIT%

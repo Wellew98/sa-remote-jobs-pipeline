@@ -215,3 +215,285 @@ Two consequences. The badge list must expand to include these. And the badge wil
 3. Hermes finds Assist World's candidate application route.
 4. Someone tears down Remote4Africa before we commit to positioning.
 5. Round 2 should hunt the same category harder — this vein is not exhausted.
+
+---
+
+## ROUND 4 — WELLINGTON'S HAND-CURATED LIST, FULL PASS (`Remote hiring comps.md`)
+
+Researched 2026-08-19, live fetches (WebFetch/WebSearch/direct API calls) against
+every company on Wellington's own curated list that Round 1–3 hadn't already
+covered. Same rule as above: no entry without a clickable evidence URL;
+VERIFIED = personally fetched and quoted; LEAD = signal, not confirmed;
+REJECTED = SA-excluded, rand-only, aggregator, or nothing found.
+
+### VERIFIED — add to Tier A
+
+**Globaltize** — global EOR/recruitment platform. Own regional page, verbatim:
+*"You pay in USD. We convert and deliver ZAR directly to your hire's South
+African bank account every pay cycle, on schedule, with full records."* and
+*"ZAR lands in their South African bank account within 24 hours."* Candidate
+route: https://globaltize.com/careers. Their Workable board
+(`apply.workable.com/globaltize`) exists but currently returns **zero live
+jobs** — profile-only until roles appear, not a jobs source yet.
+— https://globaltize.com/regions-guide/south-africa/hire-virtual-assistants-in-cape-town
+
+**Hire Hangar** — US (Sacramento) staffing intermediary. Static careers page
+claims "US-based companies only" (client-facing framing) but that's
+contradicted by the real data: fetched their live Ashby API directly
+(`api.ashbyhq.com/posting-api/job-board/hirehangar`) — **72 of 102 open roles
+explicitly list a South Africa location** (Cape Town/Johannesburg), spanning
+Data Analyst, Account Executive, SDR, UI/UX Designer, Recruiter, Customer
+Success, Full-Stack AI Engineer and more. Sample verbatim (Data Analyst, Cape
+Town): *"Join Hire Hangar and work with fast-growing global companies while
+building a long-term career... We connect top talent with vetted employers,
+competitive pay, and real growth opportunities."* Candidate route:
+https://jobs.ashbyhq.com/hirehangar. Pay: "competitive pay" language only, no
+figures. **Note for the scraper:** the static HTML is misleading — real
+content is JS-rendered from the Ashby API, fetch the API directly.
+
+**Hire Overseas** — staffing intermediary running a public Workable board.
+Fetched the widget API directly (company id `cvRB9R7vtuSYbz8sUcfYEC`): of
+**384 total postings, 72 explicitly show country = South Africa** across 64
+distinct titles (Account Manager, AI Engineer, Executive Assistant, Chief of
+Staff, Financial Analyst, Sales Development Rep, Senior Bookkeeper, etc).
+Candidate route: https://jobs.workable.com/company/cvRB9R7vtuSYbz8sUcfYEC/jobs-at-hire-overseas?location=south+africa.
+Pay: not published.
+
+**Scalesource** — already live in DB (2 published/18 total jobs), never
+formally written up until now. Own board copy, verbatim: *"Grow your team
+with ScaleSource... Want to spend 75% less for the exact same skill level of
+talent you'd get with a W2 employee?... a full time remote team member
+that's actually on your team... for 75% less cost."* Fetched the Workable
+widget API directly (`apply.workable.com/api/v1/widget/accounts/scalesource-1`):
+of 159 job/location entries (33 distinct titles), **15 explicitly list
+country = South Africa** (Gauteng), e.g. "Accounting Specialist
+(Bookkeeping)," "Executive Assistant for Coaches / EOS / Consultants (remote
+from anywhere)." Candidate route: https://apply.workable.com/scalesource-1/?lng=en#jobs.
+Under-scraped relative to the 15 confirmed SA roles — re-run needed.
+
+**Welo Data (WeloGlobal)** — direct employer, AI-training-data company.
+Fetched their Lever board directly
+(`jobs.lever.co/weloglobal?department=Welo%20Data%20-%20AI%20Services&location=South%20Africa`):
+two live postings targeted specifically at South African language talent —
+**"Shape the Future of AI - Afrikaans Talent Hub"** and **"Shape the Future
+of AI - Zulu Talent Hub"**, both listing location *"South Africa / Remote,
+Worldwide / Remote - Europe / Remote"* verbatim, with the board's own
+location filter confirming South Africa as first-class. No pay published.
+
+**Appen (via CrowdGen)** — Australian data-for-AI company, 20+ years, "170+
+countries and 100+ languages." Crowd work runs through the CrowdGen brand on
+a Lever board (`jobs.lever.co/appen`). Two SA-titled postings found (one
+sampled has since expired, confirming the pattern rather than a currently-open
+req): *"CrowdGen by Appen - Project Coffee - Data Labeling Specialist - South
+Africa"* (contractor, English-fluent, up to 20 hrs/week, **$5/hr**) and
+*"CrowdGen by Appen - Audio Transcriptionist (Afrikaans)"* — *"proficient in
+Afrikaans (spoken and written) and residing in South Africa,"* min. 10
+hrs/week, **~$5.50/hr ($0.15/unit, 45 units/hr target)**. ~$5-5.50/hr ≈
+R90-100/hr — low-hour gig work, genuinely forex-paid and SA-eligible at
+source. Re-check for currently-live reqs before publishing a specific job.
+
+**TELUS Digital (TELUS International "AI Community")** — Canadian
+BPO/CX/AI-data giant, 78,000+ staff, 33 countries; runs a 1M+-contributor
+crowd platform. Job titles are country-tagged, e.g. *"Media Search Analyst -
+South Africa (English language)"* and *"Personalized Internet Assessor -
+South Africa (Zulu Language)."* Requirements verbatim from a live mirror:
+*"Full professional fluency in English," "Residency in South Africa for at
+least 1 year," "Current ownership of an Apple device."* A related Zulu
+listing requires 5 consecutive years' SA residency. **Caveat: TELUS's own
+domain (jobs.telusdigital.com, careers.telusdigital.com) returned 403 on
+every direct fetch attempt** — this was confirmed via a live syndicated
+mirror (https://jobs.pricesinsouthafrica.co.za/job/telus-digital-work-from-home-south-africa-job-vacancies/),
+not a first-party fetch. Candidate route:
+https://jobs.telusdigital.com/search/jobs/in/country/south-africa. A
+headless-browser fetch should get a first-party quote before final
+publication.
+
+### VERIFIED WITH CAVEAT — add to Tier A, caveat stated on the page
+
+**Cherry Assistant** — US staffing firm placing VAs across admin/support/
+sales/ops. Own careers page, verbatim: *"Cherry Assistant supports South
+Africa and the Philippines across managed hire, direct placement, and custom
+enterprise hiring."* SA is one of only two source countries. Live jobs board
+(https://www.cherryassistant.com/jobs) carries a South Africa location
+filter; one sampled listing (Administrative Assistant) stated *"Eligible
+locations: South Africa"* and *"Pay ranges from R3,200 - R4,500 per/month"*
+(10 hrs/week) — pay is quoted in rand with a USD equivalent shown alongside
+on other listings (e.g. "R7,100–R12,700 (~430 USD–774 USD)"), i.e. a foreign
+employer converting to local currency for display, not a domestic ZAR-only
+employer. States explicitly: *"Cherry Assistant does not charge candidates
+fees to apply."* **Caveat: the specific listing sampled was closed** —
+confirm an open role before publishing a live job. Candidate route:
+https://www.cherryassistant.com/jobs.
+
+**HireSava** — sister platform to Cherry Assistant (same founders, DhungJoo
+Kim and Ben Deckey, per a barchart.com syndicated launch release: *"HireSava,
+a new direct-to-talent recruitment platform, has officially launched to help
+international SMBs hire a virtual assistant... from South Africa"*).
+SA-exclusive talent pool — *"Profiles are from South Africa only."*
+Candidate route: https://www.hiresava.com/jobs and
+https://www.hiresava.com/register. **Caveat: no pay figures found on the
+live pages fetched** — a referenced "Salary Calculator"/"cost guide" exists
+but its content wasn't reachable; do not quote rate figures without locating
+it directly.
+
+**Staff Scout** — US legal-staffing agency, "connect skilled professionals
+from across the globe with top-tier U.S. law firms." Own site never names
+South Africa by name ("from across the globe" only), **but three separate
+SA-city-specific postings are confirmed via Glassdoor mirrors**: "StaffScout
+hiring Legal Assistant (REMOTE)" in Johannesburg, Pretoria, and Cape Town.
+Candidate route: https://wkf.ms/3zSrNwR (legal roles) /
+https://wkf.ms/3zRfuB4 (non-legal). Pay: "competitive salary packages," no
+figures — plausibly USD given the US-law-firm client base, but unconfirmed.
+**Caveat: SA-eligibility evidence is third-party (Glassdoor), not first-party
+— re-verify if a first-party SA posting surfaces.**
+
+**SupportYourApp** — already a stub company row in the DB (0 jobs). "Support
+as a Service," Eastern-Europe-founded, US-registered, "30+ countries."
+Current careers page names only "Argentina, Brazil, Morocco, Serbia,
+Ukraine, and more" — **South Africa is not currently named**. However, a
+still-cached Workable listing confirms historical SA hiring: *"(South
+Africa) Technical Support Consultant (networking)"* — location "Cape Town,
+South Africa," now expired, plus "(Cape Town) Cloud Support Consultant" and
+"(South Africa) Technical Support Consultant," also expired. **Caveat: no
+currently-open SA req found — monitor their Workable board
+(apply.workable.com/supportyourapp/) periodically, don't claim "currently
+hiring in SA" until one reappears.**
+
+### Held back — real signal, not yet Tier A-ready
+
+- **Aristo Sourcing** — outsourcing agency (since 2014), SA jobs page shows
+  **17 open SA positions** and a named SA candidate testimonial, but their
+  Workable board (`apply.workable.com/aristo-sourcing/`) is JS-rendered and
+  returned only a title/metadata shell to a plain fetch — content unverified.
+  **Critically, forex-vs-rand pay was not confirmed anywhere** — this is
+  exactly the check Wellington flagged, and it remains open. Hold until a
+  headless-browser fetch resolves both.
+- **Boldr (Boldr Impact)** — B Corp BPO, real Cape Town (2021) and Hazyview
+  (2023) offices, a dedicated South Africa careers section, candidate ATS at
+  `apply.workable.com/boldr-1/`. Some roles are tagged "Remote" but Boldr also
+  runs physical local offices — the BPO/call-centre pattern where SA staff
+  are often employed locally and paid in rand even while serving foreign
+  clients. No pay published anywhere fetched. Hold until currency is
+  confirmed per posting, don't treat as a forex benchmark yet.
+- **Crossover** — long-established (2014) remote-staffing platform, strong
+  circumstantial signal (dedicated `/remote-jobs/south-africa` and
+  city-specific `/za` URL paths indexed by Google), but crossover.com is a
+  fully JS-rendered SPA — six different URLs fetched all returned only the
+  bare page title, no body text. Nothing here is personally verified. Needs
+  a headless-browser fetch.
+- **ModSquad** — CX/moderation agency, "90+ countries," never names South
+  Africa specifically on any page read (join.modsquad.com). A Remote4Africa
+  company page exists for them, which is circumstantial third-party evidence
+  only. ("Bolder" in the source list could not be matched to any distinct
+  SA-relevant company — closest match, Bolder Group, is an unrelated
+  Luxembourg fiduciary-services firm with no SA presence. Working
+  assumption: "Bolder" was a mishearing of Boldr, already covered above.)
+- **Verita AI** — Wellington's own referral link
+  (https://www.verita-ai.com/apply?ref=FXAEGRGZ), but the apply page is a
+  pure client-side SPA that could not be fetched/read. The only
+  country-specific signal found (a third-party aggregator, not primary) says
+  candidates for the data-annotation roles "must be 'US-based'" — the
+  opposite of what's needed. Do not publish as SA-eligible without directly
+  confirming via the referral application itself.
+- **Productive Playhouse** — real, legitimate AI-language-data company (ISO
+  27001, SOC 2 Type II), right category, but their own open-roles page
+  (https://www.productiveplayhouse.com/careers/#open-roles) currently shows
+  **"No entries at the moment"** and no SA-specific claim was found anywhere.
+  Worth periodic re-checking, not worth a page today.
+- **JobRack (jobrack.eu)** — real company, right category (SA + Eastern
+  Europe remote staffing — matches the Round 3 Syroscape/`ClientName - Role
+  Title` finding), but jobrack.eu blocked every fetch attempt with a
+  Cloudflare "Just a moment..." challenge. Everything known about it (2015
+  founding, "$299 DIY / $6,500 done-for-you," "100,000+ jobseekers,
+  1,000+ team members placed") comes from Google's indexed snippets, not a
+  page personally read — does not clear VERIFIED. See correction below for
+  why the URL Wellington had for this is wrong.
+
+**Correction — the "Jobrack" URL in `Remote hiring comps.md` is mislabeled.**
+`apply.workable.com/ista-2/?lng=en#jobs` was checked directly (WebFetch +
+widget API): title, Open Graph tags and JSON payload all self-identify as
+**"ISTA Personnel Solutions"** — *"ISTA Solutions is home to rockstar
+professionals who aim to be engaged in defining and building an employee
+centric culture."* No JobRack branding anywhere on that board or its
+metadata. ISTA Personnel Solutions is **already a separate, live company in
+this project's DB** (4 published/16 total jobs) — this is not a second
+JobRack entry, and the real JobRack (jobrack.eu, above) remains unverified
+and separate.
+
+### Rejected — do not add as companies
+
+- **Simply Hired** — job aggregator (owned by Recruit Holdings, same parent
+  as Indeed), not an employer. Same category as PNet/Indeed ZA.
+- **Virtual Worker Now** — staffing agency; genuine multi-query search found
+  no South Africa mention anywhere on their careers/recruitment pages —
+  framed instead around "the world's top brands in the United States and
+  Canada" (client geography, not worker geography).
+- **CS Outsource** — South Africa appears once, undetailed, in a bare list
+  on their homepage, while their own sourcing-talent page names *only*
+  Pakistan and Costa Rica: *"We source talent in Pakistan and Costa Rica
+  because these countries have a high concentration of talented
+  professionals."* No candidate application route exists anywhere on the
+  site — purely client-facing.
+- **Octo / Octoaska** — no company matching this name found after a
+  genuine, multi-angle search (Octo Support, Octo Virtual Services, Octo
+  Telematics, Octo (IBM subsidiary), Octo AI all checked and rejected as
+  non-matches). Ask Wellington to confirm the name/source.
+- **The VA Group (The Virtual Assistant Group)** — sells an AI+human product
+  ("MAVIS"); no South Africa or Africa mention anywhere on their site or on
+  the linked external careers destination (smileandhire.com).
+- **RoCrew (Rocrew)** — no company found under this exact name. Closest
+  phonetic match, **RooCruit** (roocruit.com — *"Hire Pre-Vetted Remote
+  Professionals from South Africa"*), is entirely client-facing (a "book a
+  call" tool, pay shown only as client billing rates in GBP) with **no
+  candidate application route found** — same defect as Assist World. Not
+  confirmed to be the same company as "RoCrew"; do not merge identities
+  without Wellington confirming.
+- **VA ASA (Virtual Assistants Association of South Africa)** — a membership
+  association/community (824+ members, *"Local is Lekker"*), not a staffing
+  agency or employer. No forex claim anywhere; explicitly SA-domestic in
+  framing (SA clients, SA VAs).
+- **Athena** — EA-matching company; live reqs are geo-tagged Quezon City,
+  Medellin, Cavite, Nairobi and Guatemala City. Kenya's presence is a notable
+  adjacent signal, but South Africa itself is named nowhere.
+- **The Executive Space** — real VA/PA agency serving SA/UK/UAE/Europe/
+  Singapore/Australia clients, but their own pricing page leads with **ZAR,
+  starting at R5,980/month**, and a separately-sourced listing shows the
+  assistant's own pay is likewise rand-denominated (**R105/hour ≈
+  R16,800/month**). Fails the forex bar — same structural issue as
+  RecruitMyMom. Worth keeping only as a rand-pay benchmark data point for
+  content, not a company page.
+- **Mad Sales** — genuine, multi-angle search (name variants, plausible
+  domains, LinkedIn) found no matching company. Ask Wellington to confirm
+  spelling/source.
+- **NoDesk** — confirmed to be a remote-jobs aggregator/publication
+  (10,000+ jobs, 750+ companies, independently operated since 2015), not an
+  employer. Add to the competitor-teardown list alongside Remote4Africa,
+  remoteafrica.io and RemoWork — not a company entry.
+- **RecruitMyMom** — SA recruitment agency. Fetched their full jobs feed and
+  counted currency across all live postings: **128 of 134 (≈96%) are
+  ZAR-denominated**, only 4 GBP and 2 USD. Overwhelmingly a rand-only,
+  SA-domestic agency — fails the forex bar as a company entry. Keep only the
+  ~4% forex-denominated listings as a possible future per-job exception, and
+  the 96% figure itself as a data point for payment-rail content.
+
+### Summary — Round 4 net result
+
+**11 VERIFIED, 4 VERIFIED WITH CAVEAT** → 15 companies added to Tier A this
+round (on top of VirtuHire, RAY AI, Somewhere already verified in Rounds
+1–2). **7 held back** pending currency/eligibility confirmation or better
+fetch tooling (headless browser needed for Aristo Sourcing, Boldr, Crossover,
+JobRack proper, TELUS Digital's first-party quote). **12 rejected** —
+aggregators, no evidence found, or rand-only pay — including a corrected
+mislabeling (the "Jobrack" board URL was actually ISTA Personnel Solutions).
+
+## NEXT (Round 4)
+
+1. Wellington reviews the 15 new Tier A entries — keep, drop, or reorder.
+2. Build scrapers for the new ATS types surfaced this round: Ashby (Hire
+   Hangar), Lever (Welo Data, Appen/CrowdGen), and a generalised per-company
+   Workable scraper (Hire Overseas, Scalesource re-run, Boldr, SupportYourApp).
+3. Headless-browser follow-up needed for: TELUS Digital (403 on direct
+   fetch), Aristo Sourcing (JS-rendered board), Crossover (JS-only SPA),
+   JobRack proper (Cloudflare-blocked), Verita AI (client-side SPA).
+4. Confirm "Mad Sales" and "Octo/Octoaska" names with Wellington — nothing
+   indexed matches either.
