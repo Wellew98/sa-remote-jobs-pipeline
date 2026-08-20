@@ -1,0 +1,91 @@
+{
+  "artboards": [
+    {
+      "file": "Main.dc.html",
+      "title": "Homepage — desktop",
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 3660
+    },
+    {
+      "file": "HomePhone.dc.html",
+      "title": "Homepage — phone",
+      "x": 1560,
+      "y": 0,
+      "w": 390,
+      "h": 2400
+    },
+    {
+      "file": "PlatformFull.dc.html",
+      "title": "Platform — 427 roles",
+      "x": 0,
+      "y": 3820,
+      "w": 1440,
+      "h": 2060
+    },
+    {
+      "file": "PlatformEmpty.dc.html",
+      "title": "Platform — no roles",
+      "x": 1560,
+      "y": 3820,
+      "w": 1440,
+      "h": 1500
+    },
+    {
+      "file": "Cards.dc.html",
+      "title": "Card system",
+      "x": 0,
+      "y": 6040,
+      "w": 1200,
+      "h": 1500
+    }
+  ],
+  "annotations": [
+    {
+      "id": "note-hero",
+      "x": -420,
+      "y": 40,
+      "w": 340,
+      "text": "Homepage, restructured.\n\nThe old page ran seven identical sections: eyebrow, centred heading, centred line, grid of cards, centred button — 28 cards of the same weight.\n\nChanges here:\n• Hero is left-aligned and half the height, with the counts as a record card rather than three lonely numbers.\n• A Start here strip routes the three people who land: no experience, join a platform, or read first.\n• Entry-level is a list, latest jobs is a ledger — so the page is not four grids in a row.\n• Verified Companies keeps the top slot, as you chose."
+    },
+    {
+      "id": "note-categories",
+      "x": -420,
+      "y": 520,
+      "w": 340,
+      "text": "Browse by platform category is built but switched off — the toggle above this artboard turns it on.\n\nOnly Agencies has platforms in it today (3 of 169 companies), so it renders one live card. It reads from the database and skips empty categories, so it lights up on its own as each category fills. Nothing to change later."
+    },
+    {
+      "id": "note-numbers",
+      "x": -420,
+      "y": 900,
+      "w": 340,
+      "text": "Every number and quote on these artboards is read out of jobs.db, not invented: 788 roles, 14 verified, 138 entry-level, 266 with a pay figure, Somewhere 427 with 67 entry-level.\n\nChecking those figures turned up a live bug, now fixed: the Somewhere page was publishing \"ZAR 80 - 100,000 per month\". The 80 was a USD hourly rate, the 100,000 a USD monthly one, and the ZAR label came from whichever row sorted first. It now quotes one currency and one period at a time.\n\nOne thing still needs your call — see the pay block on this artboard."
+    },
+    {
+      "id": "note-platform",
+      "x": -420,
+      "y": 3860,
+      "w": 340,
+      "text": "Platform page, both states.\n\nThe floor order you approved is unchanged: what it is, can a South African join, what it pays, how the money reaches you, how hard to get in, sign up, roles.\n\nTwo changes:\n• A sticky sidebar takes the key facts and the sign-up. The old page was an 820px column alone in a 1440px window with the right half empty, and the sign-up scrolled away.\n• Entry-level roles show in full, the other 360 fold behind one button. Toggle it above the artboard. Every role stays on the page and in the sitemap — the fold is display only.\n\nPay figures here are the real output after the fix. The $100,000 top end is a single bad row: the posting reads \"R30,000-R100,000+ USD per month\", contradicting itself, and the normaliser believed the USD. Median is $2,500 and the 90th percentile is $5,000. Your call whether to correct that one row or leave the range as the source states it."
+    },
+    {
+      "id": "note-empty",
+      "x": 3060,
+      "y": 3860,
+      "w": 330,
+      "text": "The zero-roles state was already the best page on the site, so this is a light touch: same structure, plus a last-checked line and a route onward to the other verified platforms so the page ends somewhere instead of just stopping."
+    },
+    {
+      "id": "note-cards",
+      "x": -420,
+      "y": 6080,
+      "w": 340,
+      "text": "Six card classes grew separately and disagree on padding, radius, logo size and where the count sits. Three shapes cover every use.\n\nThe one real fix: the Verified stamp moves out of the absolute top-right corner. That position is what forces company names to wrap early and leaves every spotlight row ragged."
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  }
+}

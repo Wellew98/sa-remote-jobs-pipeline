@@ -3,12 +3,14 @@ SA Remote Jobs Site Builder v7
 Restructured: directory-based URLs (/companies/slug/, /jobs/slug/, /categories/slug/).
 Companies lead. City pages removed. Categories from DB column. Stale files cleaned.
 """
-import sqlite3, os, re, shutil, json, ssl, html as _html
+import sqlite3, os, re, shutil, json, ssl, time, random, threading, html as _html
 from datetime import datetime, timedelta
 from urllib.request import Request, urlopen
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
+from contextlib import contextmanager
+from urllib.parse import urlparse
 import guides_content
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # scripts/ -> project root
@@ -82,7 +84,7 @@ LOGO_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 32" width
 # ── navigation and layout ──
 def nav(current_slug=""):
     links = [
-        ("/", "Home"), ("/companies/", "Companies"),
+        ("/", "Home"), ("/platforms/", "Platforms"), ("/companies/", "Companies"),
         ("/categories/", "Categories"), ("/guides/", "Guides"), ("/about/", "About"),
     ]
     lis = '\n'.join(
@@ -271,45 +273,154 @@ border-top-color:#533afd;border-radius:50%;animation:s 0.7s linear infinite}}
 
 
 # ── LINK HEALTH ──
+# A network-level failure (DNS, timeout, refused) is NOT evidence a link is
+# dead. Only the server actually answering 404/410 is. The 2026-08-19 08:00
+# run proved why this distinction matters: the machine lost DNS, every check
+# raised getaddrinfo, all 240 jobs were marked DEAD and the build aborted at
+# "Only 0 survive". Status codes below: -1 means "could not reach the network",
+# never "the posting is gone".
+UNREACHABLE = -1
+
+# Workable throttles a fast sweep and answers 429, which the checker used to
+# read as "alive" - it published three roles that were already 410 Gone. The
+# cure is per-host pacing plus backoff: one strict board must not be able to
+# throttle its way past the gate. Hosts not listed run at the default pace.
+CHECK_WORKERS = 12
+THROTTLE_RETRIES = 4
+HOST_LIMITS = {                       # host: (max concurrent, min seconds between starts)
+    # Workable answers 429 to anything faster than roughly one request a
+    # second. Serialised with a 1.5s gap it gives real verdicts; at 2/0.6s it
+    # still throttled 71 of 80 and hid a 410 among them. ~2 min for the host.
+    "jobs.workable.com":  (1, 1.5),
+    "apply.workable.com": (1, 1.5),
+}
+HOST_DEFAULT = (6, 0.0)
+
+
+class HostPacer:
+    """Keeps each host inside its own concurrency and spacing budget."""
+
+    def __init__(self):
+        self._sems = {}
+        self._gaps = {}
+        self._lock = threading.Lock()
+
+    def _for(self, host):
+        with self._lock:
+            if host not in self._sems:
+                cap, gap = HOST_LIMITS.get(host, HOST_DEFAULT)
+                self._sems[host] = (threading.Semaphore(cap), gap, threading.Lock(), [0.0])
+            return self._sems[host]
+
+    @contextmanager
+    def slot(self, url):
+        host = urlparse(url).netloc
+        sem, gap, lock, last = self._for(host)
+        sem.acquire()
+        try:
+            if gap:
+                with lock:
+                    wait = last[0] + gap - time.monotonic()
+                    if wait > 0:
+                        time.sleep(wait)
+                    last[0] = time.monotonic()
+            yield
+        finally:
+            sem.release()
+
+
 def check_links(jobs):
     ctx = ssl.create_default_context()
     ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
-    alive, dead = [], []
+
+    def is_network_error(exc):
+        """True when we never got an answer from a server at all."""
+        if isinstance(exc, HTTPError):
+            return False          # a server replied; that is a real verdict
+        if isinstance(exc, (TimeoutError, ConnectionError)):
+            return True
+        if isinstance(exc, URLError):
+            return True           # DNS (gaierror), refused, TLS, no route
+        return isinstance(exc, OSError)
+
+    pacer = HostPacer()
+
+    def fetch(url, method, timeout):
+        """One request. Returns an HTTP status, or UNREACHABLE for a network
+        fault. Retries a rate-limit answer instead of believing it: 429 is the
+        board saying 'ask me later', not 'this job is fine'. Treating it as a
+        pass published three roles that were already 410 Gone."""
+        for attempt in range(THROTTLE_RETRIES + 1):
+            try:
+                req = Request(url, method=method, headers={'User-Agent': 'Mozilla/5.0'})
+                with pacer.slot(url):
+                    resp = urlopen(req, timeout=timeout, context=ctx)
+                return resp.status
+            except HTTPError as e:
+                if e.code in (429, 503) and attempt < THROTTLE_RETRIES:
+                    wait = attempt * 2 + 2
+                    try:
+                        wait = min(20, max(wait, int(e.headers.get("Retry-After", 0))))
+                    except (TypeError, ValueError):
+                        pass
+                    time.sleep(wait + random.uniform(0, 1.5))
+                    continue
+                return e.code
+            except Exception as e:
+                return UNREACHABLE if is_network_error(e) else 0
+        return 429
+
     def check(j):
         url = j["apply_url"]
         # HEAD first; some servers (jobs.workable.com/view, t.mercor.com) 404
         # on HEAD while serving GET fine. Fall back to GET before declaring dead.
-        try:
-            req = Request(url, method='HEAD', headers={'User-Agent': 'Mozilla/5.0'})
-            resp = urlopen(req, timeout=12, context=ctx)
-            return j, resp.status
-        except HTTPError as e:
-            if e.code in (404, 410, 405, 501):
-                try:
-                    req2 = Request(url, method='GET', headers={'User-Agent': 'Mozilla/5.0'})
-                    resp2 = urlopen(req2, timeout=15, context=ctx)
-                    return j, resp2.status
-                except HTTPError as e2:
-                    return j, e2.code
-                except Exception:
-                    return j, 0
-            return j, e.code
-        except Exception:
-            return j, 0
+        status = fetch(url, 'HEAD', 12)
+        if status in (404, 410, 405, 501):
+            status = fetch(url, 'GET', 15)
+        return j, status
+
     print(f"Checking {len(jobs)} apply URLs...")
-    with ThreadPoolExecutor(max_workers=20) as pool:
+    alive, dead, unreachable = [], [], []
+    with ThreadPoolExecutor(max_workers=CHECK_WORKERS) as pool:
         futures = {pool.submit(check, j): j for j in jobs}
         for f in as_completed(futures):
             j, status = f.result()
-            if status in (404, 410, 0): dead.append(j)
-            else: alive.append(j)
-    print(f"  Alive: {len(alive)} | Dead: {len(dead)}")
+            if status in (UNREACHABLE, 429, 503):
+                unreachable.append(j)
+            elif status in (404, 410, 0):
+                dead.append(j)
+            else:
+                alive.append(j)
+
+    # Circuit breaker: if most checks never reached a server, the fault is
+    # this machine's connection, not the job boards. Skip the gate entirely
+    # rather than deleting the whole site from a local network blip.
+    if jobs and len(unreachable) > len(jobs) // 2:
+        print(f"  NETWORK UNAVAILABLE: {len(unreachable)}/{len(jobs)} checks could not "
+              f"reach any server (DNS/connection failure).")
+        print("  Skipping link-health gate this run; keeping all jobs as-is.")
+        return list(jobs)
+
+    # Per the standing policy: real 404/410 is dead, connection errors are
+    # alive-but-flagged. Unreachable jobs stay published and get retried
+    # on the next run.
+    print(f"  Alive: {len(alive)} | Dead: {len(dead)} | Unreachable: {len(unreachable)}")
     for j in dead:
         print(f"  DEAD: {j['title'][:60]} | {j['apply_url'][:80]}")
-    if len(alive) < 40:
-        print(f"FATAL: Only {len(alive)} survive (min 40). Aborting.")
+    for j in unreachable[:10]:
+        print(f"  UNREACHABLE (kept): {j['title'][:50]} | {j['apply_url'][:70]}")
+    if len(unreachable) > 10:
+        print(f"  ... and {len(unreachable) - 10} more unreachable (kept)")
+
+    # Rebuild by filtering the original list, not by concatenating the two
+    # buckets: as_completed() returns in completion order, and build_home's
+    # round-robin relies on the query's posted_at DESC ordering being intact.
+    dead_ids = {j["id"] for j in dead}
+    survivors = [j for j in jobs if j["id"] not in dead_ids]
+    if len(survivors) < 40:
+        print(f"FATAL: Only {len(survivors)} survive (min 40). Aborting.")
         raise SystemExit(1)
-    return alive
+    return survivors
 
 STAMP_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
 
@@ -535,8 +646,163 @@ def sort_entry_first(jobs):
     rest = [j for j in jobs if j["seniority"] != "Entry"]
     return entry, rest
 
+def col(row, name, default=None):
+    """Safe column access - platform fields are new and not every query
+    selects them."""
+    try:
+        return row[name] if name in row.keys() else default
+    except (IndexError, KeyError):
+        return default
+
+
+DIFFICULTY_LABELS = {
+    "easy":   ("Open to beginners", "No experience needed to get started."),
+    "medium": ("Some experience needed", "Expect a screening or vetting step."),
+    "hard":   ("Competitive", "Selective intake - a strong track record helps."),
+}
+
+
+def difficulty_badge_html(difficulty):
+    key = (difficulty or "").strip().lower()
+    if key not in DIFFICULTY_LABELS:
+        return ""
+    label, _ = DIFFICULTY_LABELS[key]
+    return f'<span class="difficulty-chip difficulty-chip--{key}">{esc(label)}</span>'
+
+
+def build_platform_page(comp, jobs):
+    """Platform/agency page built to the content floor: what it is, whether a
+    South African can join (with a quote and a source), what it pays, how the
+    money reaches you, how hard it is to get in, how to sign up. It has to read
+    as a finished page with zero live jobs - that is the whole point of leading
+    with platforms rather than listings."""
+    name = esc(comp["name"])
+    slug = comp["slug"]
+    tier = col(comp, "tier")
+    domain = comp["domain"] or ""
+    kind = comp["kind"] or "employer"
+    kind_badge = {"agency": "Agency", "platform": "Platform",
+                  "employer": "Employer"}.get(kind, kind.title())
+
+    desc = comp["description"] or ""
+    sa_quote = col(comp, "sa_quote") or ""
+    pay_note = col(comp, "pay_note") or ""
+    payment = comp["payment_methods"] or ""
+    difficulty = col(comp, "difficulty") or ""
+    signup = col(comp, "signup_url") or comp["referral_url"] or ""
+
+    try:
+        urls = json.loads(comp["evidence_urls"] or "[]")
+    except (ValueError, TypeError):
+        urls = []
+    evidence_html = ''.join(
+        f'<li><a href="{esc(u)}" target="_blank" rel="noopener">{esc(u)}</a></li>' for u in urls)
+
+    _, diff_note = DIFFICULTY_LABELS.get((difficulty or "").lower(), ("", ""))
+
+    # Pay observed in the listings we actually hold, kept separate from what the
+    # platform itself publishes so the two are never conflated.
+    # Observed pay, computed from our own listings. Two rules learned the hard
+    # way:
+    #  1. Never mix currencies or periods. Doing so published "ZAR 80 -
+    #     100,000 per month" on the Somewhere page, where the 80 was a USD
+    #     hourly rate and the label came from whichever row sorted first.
+    #  2. Never quote a raw min-max. One mis-parsed row ("R30,000-R100,000+
+    #     USD per month" read as dollars) drags the range to $600-100,000 and
+    #     makes it useless. A 10th-90th percentile band survives that.
+    # Where a researched pay_note already states a band, it wins: it is
+    # written by hand against the platform's own site and says more than a
+    # computed range can.
+    observed = ""
+    figs = [j for j in jobs if j["salary_min"] and j["salary_currency"]]
+    if figs and not pay_note:
+        buckets = {}
+        for j in figs:
+            buckets.setdefault((j["salary_currency"], j["salary_period"]), []).append(j)
+        (cur, period), rows = max(buckets.items(), key=lambda kv: len(kv[1]))
+        floors = sorted(j["salary_min"] for j in rows)
+
+        def pctile(vals, q):
+            k = (len(vals) - 1) * q
+            f = int(k)
+            return vals[f] if f + 1 >= len(vals) else vals[f] + (vals[f + 1] - vals[f]) * (k - f)
+
+        lo, hi = pctile(floors, 0.10), pctile(floors, 0.90)
+        per = {"mo": "per month", "yr": "per year", "hr": "per hour"}.get(period, "")
+        rest = len(figs) - len(rows)
+        rest_note = (f' A further {rest} quote in a different currency or period '
+                     f'and are not mixed in.') if rest else ""
+        band = (f'{cur} {lo:,.0f}' if lo == hi
+                else f'{cur} {lo:,.0f} - {hi:,.0f}')
+        observed = (f'<p style="color:var(--body);margin-top:10px">Across the {len(rows)} of '
+                    f'{len(jobs)} roles we list quoting {cur} {per}, the middle 80% advertise '
+                    f'from <strong>{band} {per}</strong> upwards.{rest_note}</p>')
+
+    if jobs:
+        roles_html = f'<h2 style="font-size:1.3rem;margin-top:36px">Open Roles ({len(jobs)})</h2>'
+        entry, rest = sort_entry_first(jobs)
+        if entry:
+            roles_html += (f'<h3 style="font-size:1.05rem;margin:14px 0 10px;color:var(--body)">'
+                           f'No experience required ({len(entry)})</h3>'
+                           f'<div class="job-grid">{"".join(job_card(j) for j in entry)}</div>')
+            if rest:
+                roles_html += (f'<h3 style="font-size:1.05rem;margin:28px 0 10px;color:var(--body)">'
+                               f'Other open roles ({len(rest)})</h3>'
+                               f'<div class="job-grid">{"".join(job_card(j) for j in rest)}</div>')
+        else:
+            roles_html += f'<div class="job-grid">{"".join(job_card(j) for j in jobs)}</div>'
+    else:
+        # Zero live jobs is a normal state, not an error. Say what it means and
+        # keep the sign-up route in front of the reader.
+        roles_html = f"""<h2 style="font-size:1.3rem;margin-top:36px">Open Roles</h2>
+<div class="platform-empty">
+<p><strong>No roles listed with us right now.</strong> That does not mean {name} is not hiring
+&mdash; they take applications on an ongoing basis, and we only list roles we can verify are open
+to South Africans.</p>
+<p style="margin-top:10px">Sign up directly and you will be considered as roles come in.</p>
+</div>"""
+
+    body = f"""<section class="section"><div class="container" style="max-width:820px">
+<p style="margin-bottom:10px"><a href="/platforms/agencies/" style="color:var(--brand);font-size:0.9rem">&larr; Agencies &amp; Talent Platforms</a></p>
+<h1 style="font-size:2.1rem;margin-bottom:8px">{name}</h1>
+<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:18px">
+{verified_badge_html(tier)}<span class="company-card__badge">{kind_badge}</span>{difficulty_badge_html(difficulty)}
+{domain and f'<span style="color:var(--body);font-family:var(--font-mono);font-size:0.85rem">{esc(domain)}</span>' or ''}
+</div>
+
+<div class="prose"><p>{esc(desc)}</p></div>
+
+<div class="floor-block">
+<h2>Can a South African join?</h2>
+{sa_quote and f'<blockquote class="floor-quote">{esc(sa_quote)}</blockquote>' or ''}
+{evidence_html and f'<p class="floor-label">Checked against:</p><ul class="floor-links">{evidence_html}</ul>' or '<p style="color:var(--body)">Evidence pending verification.</p>'}
+</div>
+
+<div class="floor-block">
+<h2>What it pays</h2>
+<p>{esc(pay_note) if pay_note else 'Not published by this company.'}</p>
+{observed}
+</div>
+
+{payment and f'<div class="floor-block"><h2>How the money reaches you</h2><p>{esc(payment)}</p></div>' or ''}
+
+{diff_note and f'<div class="floor-block"><h2>How hard is it to get in?</h2><p>{esc(diff_note)}</p></div>' or ''}
+
+{signup and f'<div style="margin-top:28px"><a href="{esc(signup)}" class="btn btn--primary btn--lg" target="_blank" rel="noopener">Sign up on {name} &rarr;</a><p style="font-size:0.85rem;color:var(--body);margin-top:8px">You apply on {name}&rsquo;s own site. We are not the employer and never charge you.</p></div>' or ''}
+
+{roles_html}
+</div></section>"""
+
+    meta = desc[:150] if desc else f"{comp['name']} hires South Africans for remote work."
+    return page(f"{name} — Remote Jobs for South Africans | SA Remote Jobs",
+                meta, f"/companies/{slug}/", body)
+
+
 def build_company_page(comp, jobs):
     """Build company page. Only if company has description (the §4a floor)."""
+    if col(comp, "platform_category"):
+        return build_platform_page(comp, jobs)
+
     name = esc(comp["name"])
     desc = comp["description"] or ""
     kind = comp["kind"] or "employer"
@@ -635,6 +901,67 @@ DIR_SECTIONS = [
     ("C", "all-other", "All Other Companies",
      "Every other company with at least one live South Africa-eligible role, sourced automatically and not yet individually checked."),
 ]
+
+PLATFORM_CATEGORIES = {
+    "agencies": ("Agencies & Talent Platforms",
+                 "They find the work for you. You apply once, they match you to a role at an "
+                 "overseas company, and they are paid by the employer &mdash; never by you."),
+}
+
+
+def platform_card(c, job_count):
+    """Card for the category index. Leads with the two things a beginner
+    actually needs: how hard it is to get in, and whether there is work now."""
+    diff = col(c, "difficulty") or ""
+    roles = (f'<span class="platform-card__stat">{job_count} open role{"s" if job_count != 1 else ""}</span>'
+             if job_count else '<span class="platform-card__stat platform-card__stat--none">Sign-up open</span>')
+    return f"""<a href="/companies/{c['slug']}/" class="platform-card">
+<div class="platform-card__head">{logo_img_html(c['slug'], c['name'], 40)}
+<div><h3>{esc(c['name'])}</h3>{difficulty_badge_html(diff)}</div></div>
+<p class="platform-card__desc">{esc(excerpt(c['description'] or '', 150))}</p>
+<div class="platform-card__foot">{roles}<span class="platform-card__more">View &rarr;</span></div>
+</a>"""
+
+
+def build_platform_category_page(cat_slug, companies, jobs):
+    heading, blurb = PLATFORM_CATEGORIES[cat_slug]
+    members = [c for c in companies if (col(c, "platform_category") or "") == cat_slug]
+    members.sort(key=lambda c: -(c["job_count"] or 0))
+    counts = {c["slug"]: sum(1 for j in jobs if j["company_slug"] == c["slug"]) for c in members}
+    total = sum(counts.values())
+    cards = ''.join(platform_card(c, counts[c["slug"]]) for c in members)
+    body = f"""<section class="section"><div class="container">
+<p style="margin-bottom:10px"><a href="/platforms/" style="color:var(--brand);font-size:0.9rem">&larr; All categories</a></p>
+<h1 style="font-size:2.1rem;margin-bottom:8px">{heading}</h1>
+<p style="color:var(--body);max-width:660px;margin-bottom:26px">{blurb}</p>
+<p style="font-family:var(--font-mono);color:var(--body);margin-bottom:20px">{len(members)} platforms &middot; {total} open roles</p>
+<div class="platform-grid">{cards}</div>
+</div></section>"""
+    return page(f"{heading} Hiring South Africans | SA Remote Jobs",
+                f"{len(members)} agencies and talent platforms that place South Africans in remote roles with overseas companies.",
+                f"/platforms/{cat_slug}/", body)
+
+
+def build_platforms_index(companies, jobs):
+    blocks = ""
+    for cat_slug, (heading, blurb) in PLATFORM_CATEGORIES.items():
+        members = [c for c in companies if (col(c, "platform_category") or "") == cat_slug]
+        if not members:
+            continue
+        n = sum(1 for j in jobs if any(j["company_slug"] == c["slug"] for c in members))
+        blocks += f"""<a href="/platforms/{cat_slug}/" class="cat-card">
+<h3>{heading}</h3><div class="cat-card__count">{len(members)} platforms &middot; {n} roles</div></a>"""
+    body = f"""<section class="section"><div class="container">
+<h1 style="font-size:2.1rem;margin-bottom:8px">Where South Africans Find Remote Work</h1>
+<p style="color:var(--body);max-width:680px;margin-bottom:28px">Every platform here has been checked
+against its own site: whether South Africans can join, what it pays, and how the money reaches you.
+Pick a category to start.</p>
+<div class="cat-grid">{blocks}</div>
+</div></section>"""
+    return page("Remote Work Platforms for South Africans | SA Remote Jobs",
+                "Browse platforms and agencies that hire South Africans for remote work, by category.",
+                "/platforms/", body)
+
 
 def build_companies_index(companies):
     by_tier = {"A": [], "B": [], "C": []}
@@ -861,6 +1188,18 @@ def main():
             pages[f"go/{slug}/index.html"] = build_go_page(j)
 
     # Company pages
+    # Platform categories - the new primary browse. Company pages keep their
+    # existing /companies/{slug}/ URLs so nothing that is already indexed moves.
+    os.makedirs(os.path.join(OUT_DIR, "platforms"), exist_ok=True)
+    pages["platforms/index.html"] = build_platforms_index(companies, jobs)
+    sitemap_slugs.append(("/platforms/", "0.9"))
+    for cat_slug in PLATFORM_CATEGORIES:
+        if not any((col(c, "platform_category") or "") == cat_slug for c in companies):
+            continue
+        os.makedirs(os.path.join(OUT_DIR, "platforms", cat_slug), exist_ok=True)
+        pages[f"platforms/{cat_slug}/index.html"] = build_platform_category_page(cat_slug, companies, jobs)
+        sitemap_slugs.append((f"/platforms/{cat_slug}/", "0.8"))
+
     os.makedirs(os.path.join(OUT_DIR, "companies"), exist_ok=True)
     pages["companies/index.html"] = build_companies_index(companies)
     for comp in companies:

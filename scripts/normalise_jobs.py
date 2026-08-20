@@ -179,14 +179,23 @@ def validate(parsed, source_text):
         if ev_norm not in src_norm:
             return False, f"Evidence not found in source: \"{evidence[:80]}...\""
 
-    if parsed.get("employment_type") and parsed["employment_type"] not in ALLOWED_TYPES:
-        return False, f"Invalid employment_type: {parsed['employment_type']}"
-    if parsed.get("seniority") and parsed["seniority"] not in ALLOWED_SENIORITY:
-        return False, f"Invalid seniority: {parsed['seniority']}"
-    if parsed.get("salary_currency") and parsed["salary_currency"] not in ALLOWED_CURRENCIES:
-        return False, f"Invalid salary_currency: {parsed['salary_currency']}"
-    if parsed.get("salary_period") and parsed["salary_period"] not in ALLOWED_PERIODS:
-        return False, f"Invalid salary_period: {parsed['salary_period']}"
+    # Casing-only drift ("Part-Time" vs "Part-time") is the model formatting a
+    # label, not misreading the posting - canonicalise it in place rather than
+    # throwing away an otherwise valid job. Anything that still doesn't match a
+    # known value is a real disagreement and is rejected as before.
+    for field, allowed in (("employment_type", ALLOWED_TYPES),
+                           ("seniority", ALLOWED_SENIORITY),
+                           ("salary_currency", ALLOWED_CURRENCIES),
+                           ("salary_period", ALLOWED_PERIODS)):
+        value = parsed.get(field)
+        if not value:
+            continue
+        if value in allowed:
+            continue
+        canonical = next((a for a in allowed if a.lower() == str(value).strip().lower()), None)
+        if canonical is None:
+            return False, f"Invalid {field}: {value}"
+        parsed[field] = canonical
 
     return True, None
 

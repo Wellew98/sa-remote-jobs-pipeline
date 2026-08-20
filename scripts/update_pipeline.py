@@ -46,10 +46,27 @@ COMPANY_SCRAPERS = [
     {"name": "Vetto", "script": "scrape_greenhouse_company.py",
      "args": '--account vetto --source greenhouse_vetto --company-slug vetto --company-name Vetto',
      "source": "greenhouse_vetto"},
-    {"name": "Cherry Assistant", "script": "scrape_workable_company.py",
-     "args": '--account cherry-assistant --source cherry_assistant --company-slug cherry-assistant --company-name "Cherry Assistant"',
+    # Cherry Assistant's Workable board (account "cherry-assistant") exists but
+    # is EMPTY - their real listings are on their own Webflow site. The old
+    # Workable entry here shared the source name "cherry_assistant", so on the
+    # next run its "unpublish anything no longer live" step would have wiped
+    # every Cherry Assistant job. Replaced 2026-08-20, do not restore it.
+    {"name": "Cherry Assistant", "script": "scrape_cherryassistant.py", "args": "",
      "source": "cherry_assistant"},
     {"name": "Mercor", "script": "scrape_mercor_v2.py", "args": "", "source": "mercor_v2"},
+
+    # Added 2026-08-20 with the agency sweep. Registering them here is the
+    # whole point - a scraper that nothing schedules goes stale after one
+    # manual run, which is the exact failure this list was created to fix.
+    {"name": "Assist World", "script": "scrape_lever_company.py",
+     "args": '--account assist-world --source assist_world --company-slug assist-world '
+             '--company-name "Assist World" --company-kind agency',
+     "source": "assist_world"},
+    {"name": "Somewhere", "script": "scrape_somewhere.py", "args": "", "source": "somewhere"},
+    {"name": "RAY AI", "script": "scrape_teamtailor_company.py",
+     "args": '--base-url https://careers.getray.ai --source ray_ai --company-slug ray-ai '
+             '--company-name "RAY AI" --company-domain getray.ai',
+     "source": "ray_ai"},
 ]
 
 def load_env():

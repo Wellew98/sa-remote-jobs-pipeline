@@ -21,7 +21,8 @@ Usage:
 
 ASCII-only prints - Windows console is cp1252 (see CLAUDE.md).
 """
-import json, sqlite3, hashlib, sys, os, argparse
+import json, sqlite3, hashlib, sys, os, argparse, re
+import html as _html
 from datetime import datetime, timezone
 from urllib.request import Request, urlopen
 
@@ -39,6 +40,34 @@ def fetch(url):
     req = Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
     with urlopen(req, timeout=20) as resp:
         return json.loads(resp.read().decode("utf-8", errors="replace"))
+
+
+def html_to_text(raw):
+    """Lever's *Plain fields are empty on a sizeable minority of postings while
+    the HTML ones carry the full text (28 of Assist World's 96 SA roles, each
+    ~4.3k chars). Reading only the Plain field silently produced near-empty
+    descriptions, which then cannot support a RULE 1 eligibility judgement."""
+    if not raw:
+        return ""
+    text = re.sub(r'<(br|/p|/div|/li|/h[1-6])\s*/?>', '\n', raw, flags=re.I)
+    text = re.sub(r'<li[^>]*>', '- ', text, flags=re.I)
+    text = re.sub(r'<[^>]+>', ' ', text)
+    text = _html.unescape(text)
+    text = re.sub(r'[ \t]+', ' ', text)
+    text = re.sub(r'\n\s*\n\s*\n+', '\n\n', text)
+    return text.strip()
+
+
+def best_text(job, *field_pairs):
+    """First non-empty of each (plain_field, html_field) pair, in order."""
+    for plain, htmlf in field_pairs:
+        val = (job.get(plain) or "").strip()
+        if val:
+            return val
+        val = html_to_text(job.get(htmlf))
+        if val:
+            return val
+    return ""
 
 
 def is_south_africa(job):
@@ -96,17 +125,28 @@ def main():
             dropped_hybrid += 1
             continue
 
-        desc = j.get("descriptionPlain") or ""
-        extra = j.get("additionalPlain") or ""
+        desc = best_text(j, ("descriptionPlain", "description"),
+                            ("descriptionBodyPlain", "descriptionBody"))
+        extra = best_text(j, ("additionalPlain", "additional"))
         desc_lengths.append(len(desc))
 
         cats = j.get("categories") or {}
+        # Report EVERY location Lever lists, not just the primary one. Assist
+        # World posts 40 roles whose primary location is "Philippines" while
+        # allLocations is ["Philippines", "South Africa"] - showing only the
+        # primary made the model read those as excluding South Africa when the
+        # board explicitly lists it as eligible.
+        all_locs = [l.strip() for l in (cats.get("allLocations") or []) if (l or "").strip()]
+        primary = (cats.get("location") or "").strip()
+        if primary and primary not in all_locs:
+            all_locs.insert(0, primary)
+        loc_label = ", ".join(all_locs) if all_locs else "South Africa"
         adapter = {
             "title": j.get("text", ""),
             "description": desc,
             "requirementsSection": extra,
             "department": [cats.get("department") or cats.get("team") or ""],
-            "location": {"countryName": "South Africa", "city": ""},
+            "location": {"countryName": loc_label, "city": ""},
             "remote": wp == "remote",
             "workplace": wp,
             "employmentType": cats.get("commitment"),

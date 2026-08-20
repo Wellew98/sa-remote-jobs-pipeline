@@ -1,0 +1,222 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800;900&family=Source+Sans+3:wght@300;400;500;600&family=IBM+Plex+Mono:wght@500;600;700&display=swap">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; background: #f1f3f8; font-family: 'Source Sans 3', system-ui, sans-serif; color: #4b5566; line-height: 1.55; }
+    a { color: #5b3df5; text-decoration: none; }
+    a:hover { color: #4527d6; }
+    h1, h2, h3 { font-family: Archivo, system-ui, sans-serif; color: #10131a; line-height: 1.12; margin: 0; }
+  </style>
+</helmet>
+
+<div style="width: 1200px; background: #f1f3f8; padding: 40px 44px 52px;">
+
+  <div style="margin-bottom: 34px;">
+    <div style="font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #4b5566; margin-bottom: 10px;">Card system</div>
+    <h1 style="font-size: 34px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 10px;">Six card designs, resolved into three</h1>
+    <p style="font-size: 16px; margin: 0; max-width: 720px;">The site currently has six card classes that grew separately: job, company, company featured, platform, category and guide. They disagree on padding, radius, logo size and where the count sits. These three cover every use, and they share one anatomy.</p>
+  </div>
+
+  <!-- shared anatomy -->
+  <div style="background: #fff; border: 1px solid #e2e6ee; border-radius: 10px; padding: 24px 26px; margin-bottom: 34px;">
+    <h2 style="font-size: 17px; font-weight: 700; margin-bottom: 16px;">What every card shares</h2>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px;">
+      <div>
+        <div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: #4b5566; margin-bottom: 6px;">Frame</div>
+        <div style="font-size: 14.5px;">1px #e2e6ee, radius 10px, white, 1px/3px shadow. Hover lifts 1px and borders #c7bbfb.</div>
+      </div>
+      <div>
+        <div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: #4b5566; margin-bottom: 6px;">Padding</div>
+        <div style="font-size: 14.5px;">20px compact, 22px standard. Never 18px and 24px in the same row.</div>
+      </div>
+      <div>
+        <div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: #4b5566; margin-bottom: 6px;">Footer</div>
+        <div style="font-size: 14.5px;">Divided by 1px #eef1f6, pushed to the bottom so rows align across a grid.</div>
+      </div>
+      <div>
+        <div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: #4b5566; margin-bottom: 6px;">Evidence is mono</div>
+        <div style="font-size: 14.5px;">Locations, counts, pay and dates in IBM Plex Mono. Prose stays in Source Sans.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1. entity card -->
+  <div style="margin-bottom: 34px;">
+    <div style="display: flex; align-items: baseline; gap: 14px; margin-bottom: 6px;">
+      <div style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 700; color: #5b3df5;">01</div>
+      <h2 style="font-size: 21px; font-weight: 700;">Entity card</h2>
+      <div style="font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; color: #4b5566;">replaces company-card, company-card--featured, platform-card</div>
+    </div>
+    <p style="font-size: 15px; margin: 0 0 18px; max-width: 760px;">One card for anything with a logo and a name. Three densities, same anatomy. The stamp sits inline beside the logo rather than absolutely positioned in the corner &mdash; which is what currently forces the name to wrap early and leaves the grid ragged.</p>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px;">
+      <div>
+        <div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: #4b5566; margin-bottom: 9px;">Full &mdash; verified spotlight</div>
+        <div style="background: #fff; border: 1px solid #e2e6ee; border-radius: 10px; padding: 22px; display: flex; flex-direction: column; box-shadow: rgba(16,19,26,0.07) 0px 1px 3px;">
+          <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px;">
+            <div style="width: 52px; height: 52px; border-radius: 9px; border: 1px solid #e2e6ee; background: #10403a; color: #fff; font-family: Archivo, sans-serif; font-weight: 800; font-size: 22px; display: flex; align-items: center; justify-content: center;">S</div>
+            <div style="display: inline-flex; align-items: center; gap: 5px; font-family: 'IBM Plex Mono', monospace; font-weight: 700; font-size: 10px; letter-spacing: 0.11em; text-transform: uppercase; color: #1f6e4f; border: 1.5px solid #1f6e4f; border-radius: 999px; padding: 4px 10px 3px 9px; background: #e7f5ee; transform: rotate(-3deg);">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 9px; height: 9px;"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <span>Verified</span>
+            </div>
+          </div>
+          <h3 style="font-size: 19px; font-weight: 700; margin-bottom: 8px;">Somewhere</h3>
+          <div style="display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 11px;">
+            <div style="font-size: 12px; font-weight: 600; color: #5b3df5; background: #f1edff; padding: 2px 9px; border-radius: 10px;">Agency</div>
+            <div style="font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; font-weight: 600; background: #fef3c7; color: #92400e; padding: 3px 10px; border-radius: 999px;">Some experience needed</div>
+          </div>
+          <p style="font-size: 14px; line-height: 1.55; margin: 0 0 16px;">Recruiting agency, formerly Shepherd, that places South Africans with US companies.</p>
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 13px; border-top: 1px solid #eef1f6;">
+            <div style="font-family: 'IBM Plex Mono', monospace; font-weight: 700; font-size: 15px; color: #10131a;">427 <span style="font-family: 'Source Sans 3', sans-serif; font-weight: 400; color: #4b5566; font-size: 13px;">roles</span></div>
+            <div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 700; background: #e7f5ee; color: #155a3f; padding: 3px 9px; border-radius: 999px;">67 entry-level</div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: #4b5566; margin-bottom: 9px;">Full &mdash; no roles today</div>
+        <div style="background: #fff; border: 1px solid #e2e6ee; border-radius: 10px; padding: 22px; display: flex; flex-direction: column; box-shadow: rgba(16,19,26,0.07) 0px 1px 3px;">
+          <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px;">
+            <div style="width: 52px; height: 52px; border-radius: 9px; border: 1px solid #e2e6ee; background: #ecfdf5; color: #065f46; font-family: Archivo, sans-serif; font-weight: 800; font-size: 22px; display: flex; align-items: center; justify-content: center;">H</div>
+            <div style="display: inline-flex; align-items: center; gap: 5px; font-family: 'IBM Plex Mono', monospace; font-weight: 700; font-size: 10px; letter-spacing: 0.11em; text-transform: uppercase; color: #1f6e4f; border: 1.5px solid #1f6e4f; border-radius: 999px; padding: 4px 10px 3px 9px; background: #e7f5ee; transform: rotate(-3deg);">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 9px; height: 9px;"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <span>Verified</span>
+            </div>
+          </div>
+          <h3 style="font-size: 19px; font-weight: 700; margin-bottom: 8px;">HireSava</h3>
+          <div style="display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 11px;">
+            <div style="font-size: 12px; font-weight: 600; color: #5b3df5; background: #f1edff; padding: 2px 9px; border-radius: 10px;">Agency</div>
+            <div style="font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; font-weight: 600; background: #dcfce7; color: #166534; padding: 3px 10px; border-radius: 999px;">Open to beginners</div>
+          </div>
+          <p style="font-size: 14px; line-height: 1.55; margin: 0 0 16px;">A South-Africa-focused job board rather than an agency. You register and apply yourself.</p>
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 13px; border-top: 1px solid #eef1f6;">
+            <div style="font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 13px; color: #4b5566;">Sign-up open</div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: #4b5566; margin-bottom: 9px;">Compact &mdash; directory rows</div>
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <div style="background: #fff; border: 1px solid #e2e6ee; border-radius: 10px; padding: 16px 18px; display: flex; align-items: center; gap: 14px; box-shadow: rgba(16,19,26,0.07) 0px 1px 3px;">
+            <div style="width: 44px; height: 44px; border-radius: 9px; border: 1px solid #e2e6ee; background: #f1edff; color: #5b3df5; font-family: Archivo, sans-serif; font-weight: 800; font-size: 18px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">V</div>
+            <div style="flex-grow: 1; min-width: 0;">
+              <div style="font-family: Archivo, sans-serif; font-weight: 700; font-size: 15.5px; color: #10131a;">VirtuHire</div>
+              <div style="font-size: 12px; font-weight: 600; color: #5b3df5; background: #f1edff; padding: 1px 8px; border-radius: 10px; display: inline-block; margin-top: 3px;">Agency</div>
+            </div>
+            <div style="font-family: 'IBM Plex Mono', monospace; font-weight: 700; font-size: 14px; color: #10131a; white-space: nowrap;">83 <span style="font-family: 'Source Sans 3', sans-serif; font-weight: 400; color: #4b5566; font-size: 12.5px;">roles</span></div>
+          </div>
+          <div style="background: #fff; border: 1px solid #e2e6ee; border-radius: 10px; padding: 16px 18px; display: flex; align-items: center; gap: 14px; box-shadow: rgba(16,19,26,0.07) 0px 1px 3px;">
+            <div style="width: 44px; height: 44px; border-radius: 9px; border: 1px solid #e2e6ee; background: #fdf2f4; color: #9f1239; font-family: Archivo, sans-serif; font-weight: 800; font-size: 18px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">C</div>
+            <div style="flex-grow: 1; min-width: 0;">
+              <div style="font-family: Archivo, sans-serif; font-weight: 700; font-size: 15.5px; color: #10131a;">Cherry Assistant</div>
+              <div style="font-size: 12px; font-weight: 600; color: #5b3df5; background: #f1edff; padding: 1px 8px; border-radius: 10px; display: inline-block; margin-top: 3px;">Agency</div>
+            </div>
+            <div style="font-family: 'IBM Plex Mono', monospace; font-weight: 700; font-size: 14px; color: #10131a; white-space: nowrap;">21 <span style="font-family: 'Source Sans 3', sans-serif; font-weight: 400; color: #4b5566; font-size: 12.5px;">roles</span></div>
+          </div>
+          <div style="background: #fff; border: 1px solid #e2e6ee; border-radius: 10px; padding: 16px 18px; display: flex; align-items: center; gap: 14px; box-shadow: rgba(16,19,26,0.07) 0px 1px 3px;">
+            <div style="width: 44px; height: 44px; border-radius: 9px; border: 1px solid #e2e6ee; background: #eef2ff; color: #3730a3; font-family: Archivo, sans-serif; font-weight: 800; font-size: 18px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">R</div>
+            <div style="flex-grow: 1; min-width: 0;">
+              <div style="font-family: Archivo, sans-serif; font-weight: 700; font-size: 15.5px; color: #10131a;">RAY AI</div>
+              <div style="font-size: 12px; font-weight: 600; color: #5b3df5; background: #f1edff; padding: 1px 8px; border-radius: 10px; display: inline-block; margin-top: 3px;">Agency</div>
+            </div>
+            <div style="font-family: 'IBM Plex Mono', monospace; font-weight: 700; font-size: 14px; color: #10131a; white-space: nowrap;">6 <span style="font-family: 'Source Sans 3', sans-serif; font-weight: 400; color: #4b5566; font-size: 12.5px;">roles</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. role -->
+  <div style="margin-bottom: 34px;">
+    <div style="display: flex; align-items: baseline; gap: 14px; margin-bottom: 6px;">
+      <div style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 700; color: #5b3df5;">02</div>
+      <h2 style="font-size: 21px; font-weight: 700;">Role</h2>
+      <div style="font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; color: #4b5566;">replaces job-card &mdash; two forms, same content</div>
+    </div>
+    <p style="font-size: 15px; margin: 0 0 18px; max-width: 760px;">A role in a grid is a card; a role in a list is a row. Same four facts in the same order every time: title, where you must be, level, pay. Pay is never omitted &mdash; when there is no figure it says so, because &ldquo;not published&rdquo; is information.</p>
+
+    <div style="display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 22px; align-items: start;">
+      <div>
+        <div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: #4b5566; margin-bottom: 9px;">Card form</div>
+        <div style="background: #fff; border: 1px solid #e2e6ee; border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 9px; box-shadow: rgba(16,19,26,0.07) 0px 1px 3px;">
+          <div style="font-family: Archivo, sans-serif; font-weight: 700; font-size: 16px; color: #10131a; line-height: 1.25;">Customer Service Representative (Bilingual French/English)</div>
+          <div style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #4b5566; overflow-wrap: anywhere;">Africa or LATAM preferred &middot; Full-time</div>
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 11px; border-top: 1px solid #eef1f6;">
+            <div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 600; background: #e7f5ee; color: #155a3f; padding: 2px 8px; border-radius: 10px;">Entry</div>
+            <div style="font-family: 'IBM Plex Mono', monospace; font-weight: 700; font-size: 13.5px; color: #10131a;">$1 000 &ndash; 2 000/mo</div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: #4b5566; margin-bottom: 9px;">Row form &mdash; for long lists</div>
+        <div style="background: #fff; border: 1px solid #e2e6ee; border-radius: 10px; overflow: hidden;">
+          <div style="display: flex; align-items: center; gap: 20px; padding: 15px 20px; border-bottom: 1px solid #eef1f6;">
+            <div style="flex-grow: 1; min-width: 0;">
+              <div style="font-family: Archivo, sans-serif; font-weight: 700; font-size: 15.5px; color: #10131a; margin-bottom: 3px;">Junior Media Buyer</div>
+              <div style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #4b5566;">Cherry Assistant &middot; South Africa, Colombia &middot; Full-time</div>
+            </div>
+            <div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 600; background: #e7f5ee; color: #155a3f; padding: 2px 8px; border-radius: 10px;">Entry</div>
+            <div style="font-family: 'IBM Plex Mono', monospace; font-weight: 700; font-size: 13.5px; color: #10131a; width: 158px; text-align: right;">R14 000 &ndash; 22 000/mo</div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 20px; padding: 15px 20px;">
+            <div style="flex-grow: 1; min-width: 0;">
+              <div style="font-family: Archivo, sans-serif; font-weight: 700; font-size: 15.5px; color: #10131a; margin-bottom: 3px;">Office Admin</div>
+              <div style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #4b5566;">Somewhere &middot; South Africa, Philippines &middot; Full-time</div>
+            </div>
+            <div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 600; background: #e7f5ee; color: #155a3f; padding: 2px 8px; border-radius: 10px;">Entry</div>
+            <div style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #4b5566; width: 158px; text-align: right;">Not published</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. link card -->
+  <div>
+    <div style="display: flex; align-items: baseline; gap: 14px; margin-bottom: 6px;">
+      <div style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 700; color: #5b3df5;">03</div>
+      <h2 style="font-size: 21px; font-weight: 700;">Link card</h2>
+      <div style="font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; color: #4b5566;">replaces cat-card and guide-card</div>
+    </div>
+    <p style="font-size: 15px; margin: 0 0 18px; max-width: 760px;">A heading and one line of counting or dating. Categories and guides were two classes doing the same job at different paddings.</p>
+
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px;">
+      <div style="background: #fff; border: 1px solid #e2e6ee; border-radius: 10px; padding: 20px;">
+        <h3 style="font-size: 16px; font-weight: 700; margin-bottom: 6px;">AI &amp; Data Training</h3>
+        <div style="font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; color: #4b5566;">28 roles</div>
+      </div>
+      <div style="background: #fff; border: 1px solid #e2e6ee; border-radius: 10px; padding: 20px;">
+        <h3 style="font-size: 16px; font-weight: 700; margin-bottom: 6px;">Admin &amp; Virtual Assistance</h3>
+        <div style="font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; color: #4b5566;">258 roles</div>
+      </div>
+      <div style="background: #fff; border: 1px solid #e2e6ee; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 8px;">
+        <div style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #8b93a3;">2026-08-13</div>
+        <h3 style="font-size: 15.5px; font-weight: 700; line-height: 1.3;">Which AI Training Platforms Actually Accept South Africans</h3>
+      </div>
+      <div style="background: #fff; border: 1px solid #e2e6ee; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 8px;">
+        <div style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #8b93a3;">2026-08-11</div>
+        <h3 style="font-size: 15.5px; font-weight: 700; line-height: 1.3;">What Remote Work Can South Africans Actually Get in 2026</h3>
+      </div>
+    </div>
+  </div>
+
+</div>
+</x-dc>
+<script data-dc-script data-props='{}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
