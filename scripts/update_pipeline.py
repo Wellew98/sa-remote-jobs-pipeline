@@ -150,6 +150,19 @@ def main():
     if os.path.exists(os.path.join(SCRIPTS, "fetch_logos.py")):
         ok &= run(f"{sys.executable} fetch_logos.py")
 
+    # 4b. Snapshot the curated tables to text so git versions them.
+    # data/jobs.db is gitignored binary, so without this step the only copy of
+    # the normalised layer is one file on one machine. It ran from the repo
+    # root until the 2026-08-20 cleanup moved every script into scripts/ and
+    # nothing re-pointed it, so the export silently stopped four days before
+    # anyone noticed. Running it here means it cannot go stale again.
+    #
+    # Deliberately not gated: a failed snapshot is worth shouting about, but
+    # it is not a reason to withhold a site that built and passed its links.
+    if os.path.exists(os.path.join(SCRIPTS, "dump_db.py")):
+        if not run(f"{sys.executable} dump_db.py"):
+            print("WARNING: DB snapshot failed - data/curated.sql is now stale")
+
     # 5. Build the site (link health gate inside; aborts if <40 alive)
     ok &= run(f"{sys.executable} build_site.py")
 

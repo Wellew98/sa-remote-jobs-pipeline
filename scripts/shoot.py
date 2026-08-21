@@ -32,8 +32,7 @@ SHAPES = [
     ("home",          "/",                          "homepage"),
     ("platform-many", "/companies/somewhere/",      "platform page, 427 roles"),
     ("platform-zero", "/companies/hiresava/",       "platform page, zero roles"),
-    ("platform-cat",  "/platforms/agencies/",       "platform category index"),
-    ("platforms",     "/platforms/",                "platforms index"),
+    ("platform-cat",  "/agencies/",                 "platform category index"),
     ("companies",     "/companies/",                "companies directory"),
     ("category",      "/categories/software-it/",   "job category"),
     ("job",           None,                         "single job page"),
@@ -61,11 +60,11 @@ def pick_job_path():
     return None
 
 
-def serve():
+def serve(port=PORT):
     handler = functools.partial(http.server.SimpleHTTPRequestHandler,
                                 directory=str(SITE))
     handler.log_message = lambda *a, **k: None
-    httpd = socketserver.ThreadingTCPServer(("127.0.0.1", PORT), handler)
+    httpd = socketserver.ThreadingTCPServer(("127.0.0.1", port), handler)
     httpd.daemon_threads = True
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     return httpd
@@ -109,6 +108,13 @@ def main():
     ap.add_argument("--only", default="")
     ap.add_argument("--folds", type=int, default=0,
                     help="capture only the top N screenfuls instead of the full page")
+    ap.add_argument("--port", type=int, default=PORT,
+                    help="port to serve on. Change it when another server is "
+                         "already on the default, e.g. one left running for review")
+    ap.add_argument("--path", default="",
+                    help="shoot one arbitrary URL path instead of the shape list, "
+                         "e.g. --path /jobs/some-slug/ - job pages vary far more "
+                         "than the first one alphabetically shows")
     args = ap.parse_args()
 
     if not SITE.is_dir():
@@ -118,14 +124,17 @@ def main():
     out_dir = out_dir / args.tag
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    shapes = [s for s in SHAPES if not args.only or s[0] == args.only]
-    if not shapes:
-        sys.exit("no shape matching --only %s" % args.only)
+    if args.path:
+        shapes = [("custom", args.path, args.path)]
+    else:
+        shapes = [s for s in SHAPES if not args.only or s[0] == args.only]
+        if not shapes:
+            sys.exit("no shape matching --only %s" % args.only)
 
     from playwright.sync_api import sync_playwright
 
-    httpd = serve()
-    print("serving %s on http://127.0.0.1:%d" % (SITE, PORT))
+    httpd = serve(args.port)
+    print("serving %s on http://127.0.0.1:%d" % (SITE, args.port))
     report = {}
     try:
         with sync_playwright() as p:
@@ -139,7 +148,7 @@ def main():
                         if path is None:
                             print("  SKIP %-14s no job pages built" % key)
                             continue
-                    url = "http://127.0.0.1:%d%s" % (PORT, path)
+                    url = "http://127.0.0.1:%d%s" % (args.port, path)
                     out = out_dir / ("%s.%s.png" % (key, vp_name))
                     try:
                         info = shoot(page, url, out, folds=args.folds)

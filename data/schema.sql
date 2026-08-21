@@ -11,7 +11,7 @@ CREATE TABLE companies (
   payment_methods TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-, evidence_urls TEXT);
+, evidence_urls TEXT, blocked INTEGER DEFAULT 0, blocked_reason TEXT, tier TEXT, platform_category TEXT, difficulty TEXT, pay_note TEXT, signup_url TEXT, verified_at TEXT, sa_quote TEXT);
 CREATE TABLE job_countries (
   job_id INTEGER, country TEXT,
   PRIMARY KEY (job_id, country)

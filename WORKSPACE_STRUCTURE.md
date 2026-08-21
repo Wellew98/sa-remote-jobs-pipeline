@@ -14,7 +14,6 @@
 - `jobs_data.json.2026-08-11.bak` — backup of legacy
 
 **Archived to `archive/utilities/`** (active but supplementary, not in main pipeline):
-- `dump_db.py` — exports curated SQL to git (manual utility)
 - `init_db.py` — database initialization (reference only)
 - `gen_review_list.py` — generates markdown review list (manual utility)
 
@@ -40,6 +39,7 @@ in `scripts/` for the idiom) or it'll write to `scripts/data/` by mistake.
 
 **Site generation & building:**
 - `build_site.py` — Reads SQLite, generates static HTML, link-health gate inside
+- `dump_db.py` — Snapshots the curated tables to `data/schema.sql` + `data/curated.sql`. Pipeline step 4b, so it cannot go stale. `python scripts/dump_db.py --restore` rebuilds `data/jobs.db` from those two files.
 
 **Scrapers (data collection):**
 - `scrape_workable_search.py` — **Supply engine** (Workable public cross-customer search)
@@ -80,8 +80,8 @@ in `scripts/` for the idiom) or it'll write to `scripts/data/` by mistake.
 - `data/jobs.db.*.bak` — Backups before major operations
 - `data/r4a_companies.txt` — Remote4Africa company names (lead source, 364 names)
 - `data/ats_candidates.csv` — Discovered ATS boards (85 found, ranked by sa_mentions)
-- `data/schema.sql` — Complete database schema
-- `data/curated.sql` — Text SQL of curated tables (companies, jobs, etc.) for git versioning
+- `data/schema.sql` — Complete database schema. Written by `scripts/dump_db.py`
+- `data/curated.sql` — Text SQL of the curated tables (companies, specialties, jobs, job_countries, job_skills) for git versioning. `raw_jobs` is excluded: it is a re-derivable scraper cache. **This pair is the only versioned copy of the normalised layer, because `data/jobs.db` is gitignored binary.**
 
 ### Build Output
 - `site-output/` — Generated static HTML (deployed to Cloudflare Pages, its own git repo)
@@ -110,7 +110,6 @@ in `scripts/` for the idiom) or it'll write to `scripts/data/` by mistake.
 ### `archive/utilities/` — Active helper scripts (not in main pipeline)
 | File | Purpose |
 |---|---|
-| dump_db.py | Exports curated SQLite to text SQL for git versioning |
 | init_db.py | Database initialization (reference; pipeline handles this) |
 | gen_review_list.py | Generates markdown review list from jobs table |
 

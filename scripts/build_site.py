@@ -36,6 +36,48 @@ CATEGORY_LABELS = {
 }
 CATEGORY_SLUGS = list(CATEGORY_LABELS.keys())
 
+# Platform categories live at the top level - /agencies/, not
+# /platforms/agencies/. The old /platforms/ hub rendered a single card whose
+# children linked out to /companies/*, so it was a click that cost a page and
+# owned nothing. main() repoints this at the hub as soon as a second category
+# has members; the category URLs never move again when that happens.
+#
+# Because these sit in the same namespace as everything else, a platform
+# category is named for what you JOIN, never for what you do - "support
+# platforms", not "customer support", which is already a job category at
+# /categories/customer-support/.
+PLATFORM_BROWSE = ("/agencies/", "Agencies")
+
+# Which company kinds belong to a platform category before the row has been
+# through the content floor.
+#
+# This exists because `platform_category` is not just a label - it is the
+# switch at build_company_page() that hands a company the full platform
+# template. Setting it speculatively on the ten agencies that have no
+# sa_quote, pay_note or signup_url would give them a page whose eligibility
+# section reads "Evidence pending verification" and whose sidebar has no
+# sign-up button. Being listed in the directory and having earned the platform
+# template are two different questions, so they are answered separately.
+PLATFORM_CATEGORY_KINDS = {"agencies": {"agency"}}
+
+
+def in_platform_category(c, cat_slug):
+    """True if a company belongs in a platform category's listing."""
+    if (col(c, "platform_category") or "") == cat_slug:
+        return True
+    return (c["kind"] or "") in PLATFORM_CATEGORY_KINDS.get(cat_slug, ())
+
+
+def company_back_link(comp):
+    """Where a company page goes back to: its own platform category when it
+    has one, the full directory otherwise. An employer is not an agency, so
+    "back to Agencies" would be wrong on Welo Data or TELUS."""
+    for cat_slug, (heading, _blurb) in PLATFORM_CATEGORIES.items():
+        if in_platform_category(comp, cat_slug):
+            short = heading.split(" &")[0]
+            return f'<a href="/{cat_slug}/" class="plat-back">&larr; {esc(short)}</a>'
+    return '<a href="/companies/" class="plat-back">&larr; All companies</a>'
+
 
 # ── analytics ──
 def load_env():
@@ -84,7 +126,7 @@ LOGO_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 32" width
 # ── navigation and layout ──
 def nav(current_slug=""):
     links = [
-        ("/", "Home"), ("/platforms/", "Platforms"), ("/companies/", "Companies"),
+        ("/", "Home"), PLATFORM_BROWSE, ("/companies/", "Companies"),
         ("/categories/", "Categories"), ("/guides/", "Guides"), ("/about/", "About"),
     ]
     lis = '\n'.join(
@@ -100,7 +142,7 @@ def nav(current_slug=""):
 def footer():
     return f"""<footer class="footer"><div class="container"><div class="footer__grid">
 <div><h4>SA Remote Jobs</h4><p>Connecting South Africans with remote work that pays in foreign currency. Every apply link checked before publishing.</p></div>
-<div><h4>Browse</h4><ul><li><a href="/companies/">Companies</a></li><li><a href="/categories/">Categories</a></li><li><a href="/guides/">Guides</a></li><li><a href="/about/">About</a></li><li><a href="/faq/">FAQ</a></li></ul></div>
+<div><h4>Browse</h4><ul><li><a href="{PLATFORM_BROWSE[0]}">{PLATFORM_BROWSE[1]}</a></li><li><a href="/companies/">Companies</a></li><li><a href="/categories/">Categories</a></li><li><a href="/guides/">Guides</a></li><li><a href="/about/">About</a></li><li><a href="/faq/">FAQ</a></li></ul></div>
 <div><h4>Contact</h4><p><a href="mailto:hello@saremotejobs.co.za">hello@saremotejobs.co.za</a></p></div>
 </div><div class="footer__bottom">&copy; {SITE['year']} SA Remote Jobs.</div></div></footer>"""
 
@@ -149,10 +191,15 @@ def fmt_date(posted):
     # Legacy format "Aug 8, 2026" — keep as-is, no truncation
     return posted
 
-def fmt_loc(evidence):
+def fmt_loc(evidence, limit=0):
     """Clean raw sa_evidence for display. Evidence strings leak structured
     text like 'LOCATION: , South Africa (Remote)' or 'LOCATION: None, ...'.
-    Returns a tidy location label."""
+    Returns a tidy location label.
+
+    `limit` clamps the result for use in a single-line slot. 17 published
+    rows carry evidence over 120 characters and one runs to 1,999 - a board
+    that lists every eligible country semicolon-separated. Printed raw into
+    the job page's meta line, that one row was a 1,999-character location."""
     if not evidence:
         return "Remote"
     s = str(evidence).strip()
@@ -164,7 +211,38 @@ def fmt_loc(evidence):
     s = re.sub(r'^none\s*,\s*', '', s, flags=re.IGNORECASE)
     s = re.sub(r'^\s*,\s*', '', s)
     s = re.sub(r'\s+', ' ', s).strip(' ,')
-    return s or "Remote"
+    s = s or "Remote"
+    if limit and len(s) > limit:
+        # Prefer cutting on a separator so the label ends on a whole place name
+        head = s[:limit]
+        cut = max(head.rfind(";"), head.rfind(","))
+        s = (head[:cut] if cut > limit // 2 else head.rsplit(" ", 1)[0]).strip(" ,;") + "…"
+    return s
+
+# Requisition IDs that source boards append to (or prepend to) a job title.
+# 252 of 788 published titles carry one, so this shows on the job page H1, in
+# every ledger row and in the <title> and JSON-LD. Display layer only - the
+# raw title stays in the database.
+#
+# Deliberately narrow. Digit runs of 5, 10 and 11 are what the sources
+# actually emit (251, 1 and 158 rows); runs of 1 and 4 are left alone because
+# "Analyst - 2024" and "Support Tier - 2" are real titles, not IDs. Letter
+# prefixes are left alone too: "SU - " appears 88 times and looks like noise,
+# but "BDR - " and "CFO - " sit in the same column and are real.
+TITLE_TRAIL_ID_RE = re.compile(r"\s*[-—–]\s*\d{5,}\s*$")
+TITLE_LEAD_ID_RE = re.compile(r"^\s*\d{6,}\s*[-—–]\s*")
+
+
+def clean_title(title):
+    """Strip source-board requisition IDs from a job title for display."""
+    t = (title or "").strip()
+    t = TITLE_TRAIL_ID_RE.sub("", t)
+    t = TITLE_LEAD_ID_RE.sub("", t)
+    t = t.strip(" -—–")
+    # Never return an empty title: a posting whose whole title was an ID
+    # keeps the original rather than rendering a blank heading.
+    return t or (title or "").strip()
+
 
 def seniority_badge_html(seniority):
     if not seniority:
@@ -173,7 +251,7 @@ def seniority_badge_html(seniority):
     return f'<span class="seniority-badge{css}">{esc(seniority)}</span>'
 
 def job_card(j, company_link=False):
-    title = esc((j["title"] or "")[:80])
+    title = esc(clean_title(j["title"])[:80])
     company = esc((j["company_name"] or "")[:40])
     loc = esc(fmt_loc(j["sa_evidence"]))
     emp_type = esc(j["employment_type"] or "Contract")
@@ -202,7 +280,7 @@ def job_ld_json(j):
     desc = j["description"] or ""
     if len(desc) < 300:
         return ""
-    title = esc(j["title"])
+    title = esc(clean_title(j["title"]))
     org = esc(j["company_name"])
     loc = esc(fmt_loc(j["sa_evidence"]))
     emp_type = j["employment_type"] or ""
@@ -242,7 +320,7 @@ GO_DELAY_MS = 600  # long enough for the deferred beacon to fire before we leave
 def build_go_page(j):
     """Interstitial that records the click, then hands off to the employer."""
     target = j["apply_url"] or "/"
-    title = esc(j["title"])
+    title = esc(clean_title(j["title"]))
     company = esc(j["company_name"])
     href = esc(target)
     js_target = json.dumps(target)
@@ -497,14 +575,44 @@ def company_card_featured(c, entry_count=0):
 CURRENCY_SYMBOL = {"ZAR": "R", "USD": "$", "EUR": "€", "GBP": "£", "AUD": "A$", "CAD": "C$"}
 
 
+# Floors and ceilings a real wage sits inside, per currency and period. Not a
+# judgement about what a job should pay - a trap for figures whose magnitude
+# says the parser lost something. "$80-$150K/yr" was stored as 80-150 and
+# published on the site as "$80 - 150/yr"; the K had been dropped. Printing a
+# figure that wrong is worse than printing nothing, so an implausible one
+# renders as "Not published" and is reported at build time for repair.
+PAY_SANITY = {
+    "ZAR": {"yr": (60000, None), "mo": (2000, None), "hr": (None, 2000)},
+    None:  {"yr": (12000, None), "mo": (200, None),  "hr": (None, 400)},
+}
+
+
+def pay_is_plausible(lo, cur, period):
+    limits = PAY_SANITY.get(cur, PAY_SANITY[None]).get(period)
+    if not limits:
+        return True  # no period stated, or a period we set no bound for
+    floor, ceiling = limits
+    if floor is not None and lo < floor:
+        return False
+    return not (ceiling is not None and lo > ceiling)
+
+
+IMPLAUSIBLE_PAY = []  # (slug, title, rendered) - reported at the end of a build
+
+
 def fmt_pay(j):
     """A single pay string, or None when the posting does not state one.
     Never guesses a currency: a figure with no currency attached is not a
-    figure we are willing to print."""
+    figure we are willing to print. Nor is one whose magnitude is impossible
+    for its own period."""
     lo = j["salary_min"]
     hi = j["salary_max"] if "salary_max" in j.keys() else None
     cur = j["salary_currency"]
     if not lo or not cur:
+        return None
+    if not pay_is_plausible(lo, cur, j["salary_period"]):
+        IMPLAUSIBLE_PAY.append((j["slug"], (j["title"] or "")[:60],
+                                "%s %s-%s /%s" % (cur, lo, hi, j["salary_period"])))
         return None
     sym = CURRENCY_SYMBOL.get(cur, cur + " ")
     per = {"mo": "/mo", "yr": "/yr", "hr": "/hr"}.get(j["salary_period"], "")
@@ -557,23 +665,31 @@ def role_row(j):
                 else '<div class="role-row__pay role-row__pay--none">Not published</div>')
     meta = " &middot; ".join(x for x in [
         esc((j["company_name"] or "")[:40]),
-        esc(fmt_loc(j["sa_evidence"])[:64]),
+        esc(fmt_loc(j["sa_evidence"], limit=64)),
         esc(j["employment_type"] or ""),
     ] if x)
     return f"""<a href="/jobs/{j['slug']}/" class="role-row">
-<div class="role-row__main"><div class="role-row__title">{esc((j['title'] or '')[:90])}</div>
+<div class="role-row__main"><div class="role-row__title">{esc(clean_title(j['title'])[:90])}</div>
 <div class="role-row__meta">{meta}</div></div>
 {seniority_badge_html(j['seniority'] if 'seniority' in j.keys() else None)}
 {pay_html}
 </a>"""
 
 
-def ledger_row(j):
-    """Recent postings render as a record rather than a fourth grid of cards."""
+def ledger_row(j, show_pay=False):
+    """Recent postings render as a record rather than a fourth grid of cards.
+
+    `show_pay` puts the figure under the role title rather than in a fifth
+    column: the row is a four-column grid that collapses to two on a phone,
+    and a fifth cell wrecks that. Category pages turn it on - 30 of the 66
+    software roles state a figure, and the old card grid showed none of them.
+    """
     sen = j["seniority"] if "seniority" in j.keys() else None
     lvl_cls = " ledger__lvl--entry" if sen == "Entry" else ""
+    pay = fmt_pay(j) if show_pay else None
     return f"""<a href="/jobs/{j['slug']}/" class="ledger__row">
-<span class="ledger__title">{esc((j['title'] or '')[:70])}</span>
+<span class="ledger__role"><span class="ledger__title">{esc(clean_title(j['title'])[:70])}</span>
+{pay and f'<span class="ledger__pay">{pay}</span>' or ''}</span>
 <span class="ledger__co">{esc((j['company_name'] or '')[:32])}</span>
 <span class="ledger__lvl{lvl_cls}">{esc(sen or '')}</span>
 <span class="ledger__date">{fmt_date(j['posted_at'])}</span>
@@ -641,11 +757,11 @@ def build_home(jobs, companies, categories):
     # reads as thin rather than as a start.
     cat_blocks = []
     for cat_slug, (heading, _blurb) in PLATFORM_CATEGORIES.items():
-        members = [c for c in companies if (col(c, "platform_category") or "") == cat_slug]
+        members = [c for c in companies if in_platform_category(c, cat_slug)]
         if not members:
             continue
         n_roles = sum(c["job_count"] or 0 for c in members)
-        cat_blocks.append(f"""<a href="/platforms/{cat_slug}/" class="cat-card">
+        cat_blocks.append(f"""<a href="/{cat_slug}/" class="cat-card">
 <h3>{esc(heading)}</h3><div class="cat-card__count">{len(members)} platforms &middot; {n_roles} roles</div></a>""")
     cat_section = ""
     if len(cat_blocks) > 1:
@@ -660,7 +776,7 @@ def build_home(jobs, companies, categories):
 <span class="eyebrow">Checked against primary sources</span>
 <h1>Remote work that actually takes South Africans</h1>
 <p>Platforms and agencies checked one by one against their own sites &mdash; who they take, what they pay, and how the money reaches you.</p>
-<div class="hero__cta"><a href="/platforms/" class="btn btn--primary btn--lg">Start with the {verified_count} verified platforms &rarr;</a>
+<div class="hero__cta"><a href="{PLATFORM_BROWSE[0]}" class="btn btn--primary btn--lg">Start with the {verified_count} verified platforms &rarr;</a>
 <a href="/about/" class="btn btn--ghost btn--lg">How this works</a></div>
 </div>
 <div class="hero__record"><h2>On the record today</h2>
@@ -673,7 +789,7 @@ def build_home(jobs, companies, categories):
 <section class="startbar"><div class="startbar__inner">
 <a href="/companies/#verified" class="startbar__item startbar__item--go"><span class="startbar__tag">Start here</span>
 <div class="startbar__title">No experience yet</div><div class="startbar__sub">{entry_total} roles that say so outright &rarr;</div></a>
-<a href="/platforms/" class="startbar__item"><span class="startbar__tag">Or</span>
+<a href="{PLATFORM_BROWSE[0]}" class="startbar__item"><span class="startbar__tag">Or</span>
 <div class="startbar__title">Join a platform instead</div><div class="startbar__sub">Sign up once, they find the work &rarr;</div></a>
 <a href="/guides/" class="startbar__item"><span class="startbar__tag">Or</span>
 <div class="startbar__title">Read first</div><div class="startbar__sub">How the money reaches a SA account &rarr;</div></a>
@@ -718,64 +834,292 @@ def build_home(jobs, companies, categories):
                 "/", body)
 
 
-def build_job_page(j):
-    ld = job_ld_json(j)
-    title = esc(j["title"])
-    company = esc(j["company_name"])
-    company_slug = j["company_slug"] or ""
-    desc = j["description"] or "No description available."
-    # Descriptions may be double-encoded; unescape/strip twice, then format
+def plain_description(j):
+    """The stored description as plain text. Scraped HTML is double-encoded
+    (Greenhouse especially), so unescape and strip twice."""
+    desc = j["description"] or ""
     for _ in range(2):
         desc = _html.unescape(desc)
         desc = re.sub(r'<[^>]+>', '\n', desc)
-    desc_clean = re.sub(r'\n{3,}', '\n\n', desc).strip()
-    loc = esc(fmt_loc(j["sa_evidence"]))
-    emp_type = esc(j["employment_type"] or "")
+    return re.sub(r'\n{3,}', '\n\n', desc).strip()
+
+
+# A posting line that is a field rather than prose: "Employment Type: Contract".
+# Bounded on both sides - an unbounded key matches the first clause of any
+# sentence containing a colon, and an unbounded value swallows whole sections.
+POSTING_FIELD_RE = re.compile(r"^([A-Z][A-Za-z0-9 /&'’-]{2,40}):[ \t]+(\S.{0,120})$")
+POSTING_HEAD_RE = re.compile(r"^([A-Z][A-Za-z0-9 /&'’,-]{2,60}):$")
+POSTING_BULLET_RE = re.compile(r"^[-*•·–]\s+(.*)$")
+# Some boards write section headings with no trailing colon at all - "The
+# Opportunity", "Engagement", "Location" - and those rendered as body
+# paragraphs, which is the exact thing this function exists to stop. A short
+# unpunctuated line of a few words is a heading; anything longer is prose.
+POSTING_BARE_HEAD_RE = re.compile(r"^([A-Z][A-Za-z0-9 /&'’-]{2,44})$")
+
+
+def format_posting(text):
+    """Render a scraped posting as HTML blocks.
+
+    The old page printed the whole thing inside white-space:pre-wrap, which
+    doubled the height of every job page: a board that puts a blank line
+    between each field turned into 4,800px of mostly whitespace, and the
+    posting's own headings were indistinguishable from its body text.
+
+    Three conservative rules, no per-source parsing - anything that does not
+    match falls through to a paragraph, so a posting we have never seen
+    degrades to what it was before rather than to something wrong.
+    """
+    out, para, items = [], [], []
+    last_bare = None  # the most recent colon-less heading emitted
+
+    def flush_para():
+        if para:
+            out.append("<p>%s</p>" % esc(" ".join(para)))
+            del para[:]
+
+    def flush_items():
+        if items:
+            out.append("<ul>%s</ul>" % "".join("<li>%s</li>" % esc(x) for x in items))
+            del items[:]
+
+    for raw in text.split("\n"):
+        line = raw.strip()
+        if not line:
+            flush_items(); flush_para(); continue
+        m = POSTING_BULLET_RE.match(line)
+        if m:
+            flush_para(); items.append(m.group(1).strip()); continue
+        flush_items()
+        m = POSTING_HEAD_RE.match(line)
+        if m:
+            flush_para(); out.append("<h3>%s</h3>" % esc(m.group(1).strip())); continue
+        m = POSTING_FIELD_RE.match(line)
+        if m and not m.group(2).rstrip().endswith("."):
+            # Its own block, never merged into the paragraph above - adjacent
+            # field lines with no blank line between them are common. The
+            # full-stop test rejects prose that merely contains a colon:
+            # "Put plainly: we are hiring a finance executive ... ." is a
+            # sentence, and a field value never ends in a full stop.
+            flush_para()
+            out.append('<p class="posting__field"><b>%s</b><span>%s</span></p>'
+                       % (esc(m.group(1).strip()), esc(m.group(2).strip())))
+            continue
+        m = POSTING_BARE_HEAD_RE.match(line)
+        # Two short lines in a row are a label and its answer, not two
+        # headings - "Reports To" / "The Principal". Only the first is a
+        # heading; the second is the content it introduces.
+        if m and len(line.split()) <= 6 and not out[-1:] == [last_bare]:
+            flush_para()
+            last_bare = "<h3>%s</h3>" % esc(line)
+            out.append(last_bare)
+            continue
+        para.append(line)
+    flush_items(); flush_para()
+    return "".join(out)
+
+
+def build_job_page(j, siblings=()):
+    """A job page is a record, not an article.
+
+    The database holds a clean summary (787 of 788 rows), a parsed pay figure,
+    the pay sentence verbatim, the eligibility quote, a level, a type and a
+    date. Those are fields, and they are the trustworthy part of the page. The
+    scraped description is the least trustworthy part and the bulk of the
+    height - median 2,946 characters, longest 16,010 - so it sits underneath,
+    folded, still in the DOM and still whole in the JSON-LD.
+
+    Layout is the platform page's: main column plus sticky sidebar. The old
+    page put Apply at y=300 of a 4,829px document and never brought it back.
+    """
+    ld = job_ld_json(j)
+    # page() escapes the <title> and meta description itself. Escaping here
+    # too turned "Finance & Controller" into "Finance &amp;amp; Controller"
+    # in the browser tab, so keep a raw copy for those two slots.
+    title_raw = clean_title(j["title"])
+    title = esc(title_raw)
+    company = esc(j["company_name"])
+    company_slug = j["company_slug"] or ""
+    slug = j["slug"] or ""
+    desc_clean = plain_description(j)
+    summary = (col(j, "summary") or "").strip()
+    # Two uses, two lengths. The sidebar row is a slot, not a prose line, so a
+    # long value is dropped there rather than truncated mid-phrase - the
+    # eligibility section below quotes it in full either way.
+    loc_full = fmt_loc(j["sa_evidence"])
+    loc = esc(loc_full) if len(loc_full) <= 32 else ""
+    emp_type = j["employment_type"] or ""
+    seniority = col(j, "seniority")
     posted = fmt_date(j["posted_at"])
-    apply_url = esc(j["apply_url"] or "#")
     sa_elig = j["sa_eligibility"] or "global"
+    evidence = (j["sa_evidence"] or "").strip()
+    pay = fmt_pay(j)
+    pay_note = (col(j, "salary_note") or "").strip()
     category = j["category"] or ""
     cat_label = CATEGORY_LABELS.get(category, "")
+    company_desc = (col(j, "company_desc") or "").strip()
+    company_kind = {"agency": "Agency", "platform": "Platform",
+                    "employer": "Employer"}.get(j["company_kind"] or "", "")
 
-    eligibility_badge = ""
+    # ── eligibility: the quote, not a coloured pill ──
+    # This is the site's whole reason to exist and it used to render as a
+    # 4px pill reading "Open to South Africa" with the evidence nowhere on
+    # the page. Rule 2 means nothing publishes without evidence, so there is
+    # always something to show.
     if sa_elig == "explicit":
-        eligibility_badge = '<span style="background:#dcfce7;color:#166534;padding:4px 10px;border-radius:4px;font-size:0.85rem">Open to South Africa</span>'
-    elif sa_elig == "global":
-        eligibility_badge = '<span style="background:#fef3c7;color:#92400e;padding:4px 10px;border-radius:4px;font-size:0.85rem">Global remote — confirm eligibility</span>'
+        elig_lead = ("This posting names South Africa itself. Here is the line, "
+                     "exactly as it appears on the employer&rsquo;s own page:")
+    else:
+        elig_lead = ("This posting is open globally rather than naming South Africa "
+                     "specifically, so confirm before you spend time on it. What it says:")
+    elig_html = f"""<div class="floor-block" id="eligibility">
+<h2>Can a South African apply?</h2>
+<p>{elig_lead}</p>
+{evidence and f'<blockquote class="floor-quote">{esc(evidence[:600])}</blockquote>' or ''}
+<p class="job-fineprint">Quoted from the posting when we checked it on {posted or 'publication'}.
+Employers change eligibility without notice &mdash; the employer&rsquo;s page is the authority, not this one.</p>
+</div>"""
 
-    report_link = f'<p style="margin-top:16px;font-size:0.85rem;color:#94a3b8"><a href="mailto:hello@saremotejobs.co.za?subject=Expired%20job%3A%20{esc(title)}">Report this job as expired</a></p>'
+    # ── pay: the figure, then the sentence it came from ──
+    # Printing the source sentence under the parsed figure is the guard
+    # against the R30,000-R100,000+ USD misparse: a reader can see what the
+    # posting actually said and does not have to trust our parser.
+    if pay:
+        pay_body = f"""<div class="pay-observed">
+<div class="pay-observed__label">As advertised</div>
+<div class="pay-observed__figure"><strong>{pay}</strong></div></div>"""
+        if pay_note:
+            pay_body += f'<p class="job-fineprint">The posting states it as: &ldquo;{esc(pay_note[:300])}&rdquo;</p>'
+    elif pay_note:
+        pay_body = (f'<blockquote class="floor-quote">{esc(pay_note[:300])}</blockquote>'
+                    '<p class="job-fineprint">No figure we could read as a number, so it is quoted as written.</p>')
+    else:
+        pay_body = ('<p>Not published. This posting states no figure, and we do not estimate one. '
+                    'Ask during the first conversation.</p>')
+    pay_html = f'<div class="floor-block" id="pay"><h2>What it pays</h2>{pay_body}</div>'
 
-    body = f"""<section class="section"><div class="container" style="max-width:800px">
-<p style="margin-bottom:8px"><a href="/companies/{company_slug}/" style="color:var(--brand);font-size:0.9rem">&larr; Back to {esc(company)}</a></p>
-<h1 style="font-size:2rem;margin-bottom:8px">{title}</h1>
-<div style="display:flex;gap:12px;align-items:center;margin-bottom:16px;flex-wrap:wrap">
-<a href="/companies/{company_slug}/" style="font-weight:500;color:var(--brand);text-decoration:none">{company}</a>
-<span style="color:var(--body)">{loc}</span>
-<span style="color:var(--body)">{emp_type}</span>
-{cat_label and f'<a href="/categories/{category}/" style="font-size:0.85rem;color:var(--body);background:var(--bg-alt);padding:2px 8px;border-radius:4px">{cat_label}</a>' or ''}
-{eligibility_badge}
+    # ── the posting itself, folded ──
+    posting_html = format_posting(desc_clean)
+    # Thin-space thousands, matching fmt_pay - "1 240 words", not "1,240"
+    words = "{:,}".format(len(desc_clean.split())).replace(",", " ")
+    full_html = ""
+    if posting_html:
+        full_html = f"""<div class="floor-block" id="posting">
+<h2>The full posting</h2>
+<p>Reproduced from the employer&rsquo;s own listing, unedited.</p>
+<details class="rolefold rolefold--posting">
+<summary>Read the posting in full &middot; {words} words {CHEVRON_SVG}</summary>
+<div class="rolefold__body posting">{posting_html}</div>
+</details></div>"""
+
+    # ── more from this company ──
+    more_html = ""
+    others = [s for s in siblings if s["slug"] != slug][:4]
+    if others:
+        more_html = f"""<div class="floor-block" id="more">
+<h2>More from {company}</h2>
+<div class="rolelist">{''.join(role_row(o) for o in others)}</div>
+<p class="job-fineprint"><a href="/companies/{company_slug}/">See everything {company} has open &rarr;</a></p>
+</div>"""
+
+    # ── sidebar ──
+    spec = [("Pay", f"<strong>{pay}</strong>" if pay else "<em>Not published</em>"),
+            ("Level", f"<strong>{esc(seniority)}</strong>" if seniority else "<em>Not stated</em>"),
+            ("Type", f"<strong>{esc(emp_type)}</strong>" if emp_type else "<em>Not stated</em>"),
+            ("Posted", f"<strong>{posted}</strong>" if posted else "<em>Unknown</em>")]
+    if loc:
+        spec.insert(3, ("Where", f"<strong>{loc}</strong>"))
+    spec_html = "".join(
+        f'<div class="side-stat"><span>{k}</span>{v}</div>' for k, v in spec)
+
+    about_html = ""
+    if company_desc:
+        about_html = f"""<div class="side-card"><h2>About {company}</h2>
+<p class="side-about">{esc(excerpt(company_desc, 150))}</p>
+<a href="/companies/{company_slug}/" class="btn btn--ghost">How {company} works &rarr;</a></div>"""
+
+    body = f"""<div class="plat-wrap">
+<div class="plat-main">
+<a href="/companies/{company_slug}/" class="plat-back">&larr; {company}</a>
+<div class="plat-head plat-head--job">
+<div class="plat-head__logo">{logo_img_html(company_slug, j['company_name'], 62)}</div>
+<div class="plat-head__body"><h1 class="job-title">{title}</h1>
+<div class="plat-head__tags"><a href="/companies/{company_slug}/" class="job-co">{company}</a>
+{company_kind and f'<span class="company-card__badge">{company_kind}</span>' or ''}
+{seniority_badge_html(seniority)}
+{cat_label and f'<a href="/categories/{category}/" class="job-cat">{cat_label}</a>' or ''}</div></div>
 </div>
-<div style="margin-bottom:24px"><a href="/go/{esc(j['slug'])}/" class="btn btn--primary btn--lg" target="_blank" rel="noopener nofollow">Apply on Employer Site &rarr;</a></div>
-<div class="prose" style="max-width:100%"><p style="white-space:pre-wrap;line-height:1.7">{esc(desc_clean)}</p></div>
-<div style="margin-top:32px;padding:16px;background:var(--bg-alt);border-radius:var(--radius);border:1px solid var(--line)">
-<p style="font-size:0.88rem;color:var(--body);margin:0"><strong>Disclaimer:</strong> SA Remote Jobs is a job aggregator, not the employer. Always confirm requirements and eligibility directly on the employer's career page before applying. We check apply links before publishing but cannot guarantee a listing remains active.</p>
+
+{summary and f'<p class="plat-intro">{esc(summary)}</p>' or ''}
+
+{elig_html}
+{pay_html}
+{full_html}
+{more_html}
+
+<p class="job-fineprint job-report">SA Remote Jobs is a directory, not the employer, and never charges you.
+<a href="mailto:hello@saremotejobs.co.za?subject=Expired%20job%3A%20{esc(title)}">Report this role as expired</a>.</p>
 </div>
-{report_link}
-</div></section>"""
-    return page(f"{title} at {company} | SA Remote Jobs",
-                f"Apply for {title} at {company}. {desc_clean[:150]}...",
-                f"/jobs/{j['slug']}/", body, extra=ld)
+
+<aside class="plat-side">
+<div class="side-card"><h2>This role</h2>
+{spec_html}
+<a href="/go/{esc(slug)}/" class="btn btn--primary" target="_blank" rel="noopener nofollow">Apply on {company} &rarr;</a>
+<p class="side-note">You apply on the employer&rsquo;s own site. We check every link before publishing.</p>
+</div>
+{about_html}
+</aside>
+</div>"""
+
+    meta_desc = summary or desc_clean[:150]
+    company_raw = j["company_name"] or ""
+    return page(f"{title_raw} at {company_raw} | SA Remote Jobs",
+                f"{title_raw} at {company_raw}. {meta_desc[:150]}",
+                f"/jobs/{slug}/", body, extra=ld)
+
 
 def build_category_page(slug, jobs):
+    """Entry-level in full as rows, everything else as a ledger.
+
+    66 identical cards in a 3-up grid was 7,809px of undifferentiated page -
+    the same "cards of equal weight, so nothing routes anybody" failure the
+    homepage was rebuilt to fix. Three of the eight categories have no
+    entry-level roles at all (software-it has zero), so the first band has to
+    disappear cleanly rather than render an empty box.
+    """
     label = CATEGORY_LABELS.get(slug, slug)
-    all_html = ''.join(job_card(j, company_link=True) for j in jobs)
+    entry, rest = sort_entry_first(jobs)
+    with_pay = sum(1 for x in jobs if x["salary_min"] and x["salary_currency"])
+
+    stats = [f"{len(jobs)} role{'s' if len(jobs) != 1 else ''}"]
+    stats.append(f"{len(entry)} open to beginners" if entry else "none entry-level today")
+    stats.append(f"{with_pay} state a figure" if with_pay else "none state a figure")
+
+    bands = ""
+    if entry:
+        bands += f"""<div class="cat-band">
+<div class="roles__tag"><b>No experience required</b><i>{len(entry)}</i></div>
+<div class="rolelist">{''.join(role_row(x) for x in entry)}</div>
+<p class="job-fineprint">Every role here is open to South Africans. Pay is shown wherever the posting states one.</p>
+</div>"""
+    ledger_jobs = rest if entry else jobs
+    if ledger_jobs:
+        heading = "Everything else" if entry else "All roles"
+        bands += f"""<div class="cat-band">
+<div class="roles__tag"><b class="is-plain">{heading}</b><i>{len(ledger_jobs)}</i></div>
+<div class="ledger">
+<div class="ledger__row ledger__head"><span>Role</span><span>Company</span><span>Level</span><span>Posted</span></div>
+{''.join(ledger_row(x, show_pay=True) for x in ledger_jobs)}</div>
+</div>"""
+
     body = f"""<section class="section"><div class="container">
-<h1 style="font-size:2rem;margin-bottom:6px">{label}</h1>
-<p style="color:var(--body);margin-bottom:20px">{len(jobs)} remote positions for South Africans in {label.lower()}.</p>
-<div class="job-grid">{all_html}</div>
+<div class="sec-head"><div class="sec-head__text">
+<h1>{label}</h1>
+<p class="cat-stats">{' &middot; '.join(stats)}</p>
+</div><a href="/categories/" class="sec-head__link">All categories &rarr;</a></div>
+{bands}
 </div></section>"""
     return page(f"{label} Remote Jobs — South Africa | SA Remote Jobs",
-                f"Browse {len(jobs)}+ {label.lower()} remote jobs for South Africans. Foreign currency pay.",
+                f"{len(jobs)} remote {label} roles open to South Africans, {with_pay} with pay published.",
                 f"/categories/{slug}/", body)
 
 def sort_entry_first(jobs):
@@ -940,9 +1284,9 @@ does not mean an empty board there.</p>
         side_cta = f"""<a href="{esc(signup)}" class="btn btn--primary" target="_blank" rel="noopener">Sign up on {name} &rarr;</a>
 <p class="side-note">You apply on {name}&rsquo;s own site. We are not the employer and never charge you.</p>"""
 
-    body = f"""<div class="plat-wrap">
+    body = f"""<div class="plat-wrap plat-wrap--split">
 <div class="plat-main">
-<a href="/platforms/agencies/" class="plat-back">&larr; Agencies &amp; Talent Platforms</a>
+{company_back_link(comp)}
 <div class="plat-head">
 <div class="plat-head__logo">{logo_img_html(slug, comp['name'], 62)}</div>
 <div class="plat-head__body"><h1>{name}</h1>
@@ -967,8 +1311,6 @@ does not mean an empty board there.</p>
 {payment and f'<div class="floor-block" id="money"><h2>How the money reaches you</h2><p>{esc(payment)}</p></div>' or ''}
 
 {diff_note and f'<div class="floor-block" id="entry"><h2>How hard is it to get in?</h2><p>{esc(diff_note)}</p></div>' or ''}
-
-{roles_html}
 </div>
 
 <aside class="plat-side">
@@ -982,10 +1324,12 @@ does not mean an empty board there.</p>
 <div class="side-toc"><h2 style="font-family:var(--font-mono);font-size:0.68rem;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:var(--body);margin-bottom:9px">On this page</h2>
 <ul>{''.join(toc)}</ul></div>
 </aside>
-</div>"""
+</div>
+
+<div class="plat-roles">{roles_html}</div>"""
 
     meta = desc[:150] if desc else f"{comp['name']} hires South Africans for remote work."
-    return page(f"{name} &mdash; Remote Jobs for South Africans | SA Remote Jobs",
+    return page(f"{comp['name']} — Remote Jobs for South Africans | SA Remote Jobs",
                 meta, f"/companies/{slug}/", body)
 
 
@@ -1043,6 +1387,7 @@ def build_company_page(comp, jobs):
     # If no page-floor, redirect to jobs listing
     if not has_page:
         body = f"""<section class="section"><div class="container">
+{company_back_link(comp)}
 <h1 style="font-size:2rem;margin-bottom:4px">{name}</h1>
 <span style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">{verified_html}<span class="company-card__badge">{kind_badge}</span>
 {domain and f'<span style="color:var(--body);font-family:var(--font-mono);font-size:0.85rem">{domain}</span>' or ''}</span>
@@ -1059,6 +1404,7 @@ def build_company_page(comp, jobs):
         except: pass
 
         body = f"""<section class="section"><div class="container" style="max-width:800px">
+{company_back_link(comp)}
 <h1 style="font-size:2rem;margin-bottom:4px">{name}</h1>
 <span style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">{verified_html}<span class="company-card__badge">{kind_badge}</span>
 {domain and f'<span style="color:var(--body);font-family:var(--font-mono);font-size:0.85rem">{domain}</span>' or ''}</span>
@@ -1116,13 +1462,17 @@ def platform_card(c, job_count):
 
 def build_platform_category_page(cat_slug, companies, jobs):
     heading, blurb = PLATFORM_CATEGORIES[cat_slug]
-    members = [c for c in companies if (col(c, "platform_category") or "") == cat_slug]
-    members.sort(key=lambda c: -(c["job_count"] or 0))
+    members = [c for c in companies if in_platform_category(c, cat_slug)]
+    # Live roles first. Among agencies with none, the ones we have actually
+    # researched lead, so a zero-role card that says something sits above a
+    # zero-role card that cannot.
+    members.sort(key=lambda c: (-(c["job_count"] or 0), not col(c, "platform_category"),
+                                (c["name"] or "").lower()))
     counts = {c["slug"]: sum(1 for j in jobs if j["company_slug"] == c["slug"]) for c in members}
     total = sum(counts.values())
     cards = ''.join(platform_card(c, counts[c["slug"]]) for c in members)
     body = f"""<section class="section"><div class="container">
-<p style="margin-bottom:10px"><a href="/platforms/" style="color:var(--brand);font-size:0.9rem">&larr; All categories</a></p>
+<p style="margin-bottom:10px"><a href="/companies/" style="color:var(--brand);font-size:0.9rem">&larr; All companies</a></p>
 <h1 style="font-size:2.1rem;margin-bottom:8px">{heading}</h1>
 <p style="color:var(--body);max-width:660px;margin-bottom:26px">{blurb}</p>
 <p style="font-family:var(--font-mono);color:var(--body);margin-bottom:20px">{len(members)} platforms &middot; {total} open roles</p>
@@ -1130,17 +1480,17 @@ def build_platform_category_page(cat_slug, companies, jobs):
 </div></section>"""
     return page(f"{heading} Hiring South Africans | SA Remote Jobs",
                 f"{len(members)} agencies and talent platforms that place South Africans in remote roles with overseas companies.",
-                f"/platforms/{cat_slug}/", body)
+                f"/{cat_slug}/", body)
 
 
 def build_platforms_index(companies, jobs):
     blocks = ""
     for cat_slug, (heading, blurb) in PLATFORM_CATEGORIES.items():
-        members = [c for c in companies if (col(c, "platform_category") or "") == cat_slug]
+        members = [c for c in companies if in_platform_category(c, cat_slug)]
         if not members:
             continue
         n = sum(1 for j in jobs if any(j["company_slug"] == c["slug"] for c in members))
-        blocks += f"""<a href="/platforms/{cat_slug}/" class="cat-card">
+        blocks += f"""<a href="/{cat_slug}/" class="cat-card">
 <h3>{heading}</h3><div class="cat-card__count">{len(members)} platforms &middot; {n} roles</div></a>"""
     body = f"""<section class="section"><div class="container">
 <h1 style="font-size:2.1rem;margin-bottom:8px">Where South Africans Find Remote Work</h1>
@@ -1270,6 +1620,10 @@ def build_redirects(job_slugs, old_categories, old_cities):
         "/disclaimer.html              /disclaimer/",
         "/privacy-policy.html          /privacy/",
         "/terms-conditions.html        /terms/",
+        # Platform categories moved to the top level 2026-08-21. Both of these
+        # are live and served, so they redirect rather than 404.
+        "/platforms/                   /agencies/",
+        "/platforms/agencies/          /agencies/",
     ]
     # Old category redirects
     for old_slug, new_slug in [
@@ -1359,6 +1713,23 @@ def main():
 
     os.makedirs(OUT_DIR, exist_ok=True)
 
+    # ── Where "browse platforms" points ──
+    # Settled before any page renders: nav(), the homepage hero and every job
+    # page read PLATFORM_BROWSE. The hub earns a page only once there is more
+    # than one category to hub - with one it was a single card standing
+    # between the reader and the thing they wanted.
+    global PLATFORM_BROWSE
+    populated = [cs for cs in PLATFORM_CATEGORIES
+                 if any(in_platform_category(c, cs) for c in companies)]
+    if len(populated) > 1:
+        PLATFORM_BROWSE = ("/platforms/", "Platforms")
+    elif populated:
+        PLATFORM_BROWSE = ("/%s/" % populated[0],
+                           PLATFORM_CATEGORIES[populated[0]][0].split(" &")[0])
+    print("Platform browse: %s (%s) | %d populated categor%s"
+          % (PLATFORM_BROWSE[0], PLATFORM_BROWSE[1], len(populated),
+             "y" if len(populated) == 1 else "ies"))
+
     # ── Build pages ──
     pages = {}
     sitemap_slugs = [("/", "1.0"), ("/companies/", "0.9"), ("/categories/", "0.8"),
@@ -1368,28 +1739,42 @@ def main():
     pages["index.html"] = build_home(jobs, companies, cat_dist)
 
     # Individual job pages (no /jobs/ index — replaced by company/category browsing)
+    # Siblings feed the "More from {company}" block. Grouped once here rather
+    # than scanned per job: 788 jobs against 788 would be 620,000 comparisons.
+    by_company = {}
+    for j in jobs:
+        by_company.setdefault(j["company_slug"], []).append(j)
+    for group in by_company.values():
+        # Two stable passes, because the two keys sort in opposite directions:
+        # newest first within each level, entry-level ahead of everything else.
+        group.sort(key=lambda x: x["posted_at"] or "", reverse=True)
+        group.sort(key=lambda x: x["seniority"] != "Entry")
+
     for j in jobs:
         slug = j["slug"] or ""
         if slug:
             os.makedirs(os.path.join(OUT_DIR, "jobs", slug), exist_ok=True)
-            pages[f"jobs/{slug}/index.html"] = build_job_page(j)
+            pages[f"jobs/{slug}/index.html"] = build_job_page(
+                j, by_company.get(j["company_slug"], ()))
             sitemap_slugs.append((f"/jobs/{slug}/", "0.7"))
             # Tracked apply redirect. Deliberately absent from the sitemap.
             os.makedirs(os.path.join(OUT_DIR, "go", slug), exist_ok=True)
             pages[f"go/{slug}/index.html"] = build_go_page(j)
 
+    # Platform categories - the primary browse, at the top level. Company
+    # pages keep their existing /companies/{slug}/ URLs so nothing already
+    # indexed moves.
+    for cat_slug in populated:
+        os.makedirs(os.path.join(OUT_DIR, cat_slug), exist_ok=True)
+        pages[f"{cat_slug}/index.html"] = build_platform_category_page(cat_slug, companies, jobs)
+        sitemap_slugs.append((f"/{cat_slug}/", "0.9"))
+
+    if len(populated) > 1:
+        os.makedirs(os.path.join(OUT_DIR, "platforms"), exist_ok=True)
+        pages["platforms/index.html"] = build_platforms_index(companies, jobs)
+        sitemap_slugs.append(("/platforms/", "0.9"))
+
     # Company pages
-    # Platform categories - the new primary browse. Company pages keep their
-    # existing /companies/{slug}/ URLs so nothing that is already indexed moves.
-    os.makedirs(os.path.join(OUT_DIR, "platforms"), exist_ok=True)
-    pages["platforms/index.html"] = build_platforms_index(companies, jobs)
-    sitemap_slugs.append(("/platforms/", "0.9"))
-    for cat_slug in PLATFORM_CATEGORIES:
-        if not any((col(c, "platform_category") or "") == cat_slug for c in companies):
-            continue
-        os.makedirs(os.path.join(OUT_DIR, "platforms", cat_slug), exist_ok=True)
-        pages[f"platforms/{cat_slug}/index.html"] = build_platform_category_page(cat_slug, companies, jobs)
-        sitemap_slugs.append((f"/platforms/{cat_slug}/", "0.8"))
 
     os.makedirs(os.path.join(OUT_DIR, "companies"), exist_ok=True)
     pages["companies/index.html"] = build_companies_index(companies)
@@ -1462,6 +1847,13 @@ def main():
     print(f"Built {len(pages)} files ({html_count} HTML pages)")
     print(f"  Home: 1 | Job pages: {job_page_count} | Companies: {company_page_count} | Categories: {cat_page_count} | Guides: {guide_page_count}")
     print(f"  Sitemap: {len(sitemap_slugs)} URLs | _redirects: written | robots.txt: written")
+    if IMPLAUSIBLE_PAY:
+        seen = sorted(set(IMPLAUSIBLE_PAY))
+        print("WARNING: %d job(s) have a pay figure too small or large to be "
+              "real for their period. Shown as 'Not published' rather than "
+              "published wrong. Fix the row, do not relax the check:" % len(seen))
+        for slug, title, fig in seen[:10]:
+            print("  %-46s %-22s %s" % (title, fig, slug))
     print(f"Jobs: {len(jobs)} | Companies: {len(companies)} | Categories: {len([s for s in CATEGORY_SLUGS if cat_dist.get(s,0)])}")
 
 if __name__ == "__main__":
