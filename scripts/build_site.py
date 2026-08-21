@@ -1652,7 +1652,13 @@ def build_redirects(job_slugs, old_categories, old_cities):
         "services", "service-areas",
     ]:
         lines.append(f"/{page}.html                  /jobs/")
-    return '\n'.join(lines) + '\n'
+    # Cloudflare defaults an unqualified _redirects line to 302, so despite
+    # the docstring every redirect this site has served was temporary. A 302
+    # tells Google the old URL is still the canonical one, which means the
+    # whole .html-to-directory restructure passed on no link equity and the
+    # old URLs stayed indexed. The status code has to be explicit.
+    return '\n'.join(l if l.startswith("#") else l.rstrip() + " 301"
+                     for l in lines) + '\n'
 
 # ═══════════════════════ MAIN ═══════════════════════
 def main():
