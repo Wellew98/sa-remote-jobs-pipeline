@@ -3,7 +3,7 @@ Fetch the best available logo for each company at build time.
 Priority: direct site files > unavatar.io (aggregates brand logos) > DuckDuckGo > Google favicon.
 Saves to site-output/assets/logos/{slug}.{ext} and writes logos.json for build_site.py.
 """
-import json, os, ssl, struct, sqlite3, time
+import json, os, ssl, struct, sqlite3, sys, time
 import urllib.request
 
 ssl_ctx = ssl.create_default_context()
@@ -15,6 +15,26 @@ DB = os.path.join(BASE, "data", "jobs.db")
 LOGOS_DIR = os.path.join(BASE, "site-output", "assets", "logos")
 
 MIN_GOOD = 48  # minimum native width considered acceptable
+
+# Hand-picked brand logos. The favicon sweep below is a guess, and it gets a
+# company's mark wrong often enough to matter: Cherry Assistant's favicon.ico
+# is a generic black triangle, assistworld.com 403s every bot, and sites that
+# show CLIENT logos in the header (Somewhere, Huble, Tyk) will happily hand you
+# Phillips 66 instead of their own mark. Anything listed here wins outright and
+# is never re-guessed. Verified by eye on 2026-08-21.
+LOGO_OVERRIDES = {
+    # favicon.ico is a black triangle; this is the real cherry monogram
+    "cherry-assistant": "https://cherryassistant.com/apple-touch-icon-256.png",
+    # assistworld.com returns 403 to bots; this is their own logo, via Lever
+    "assist-world": "https://lever-client-logos.s3.us-west-2.amazonaws.com/"
+                    "3775f04a-abf5-4147-bcf8-b32b6fb574fc-1755301304516.png",
+    "hire-overseas": "https://cdn.prod.website-files.com/676b0413c934338d80c90c2a/"
+                     "67733b380341c194686366b4_webclip.png",
+    # site favicon is the leaf alone; the webmenu logo is white-on-dark
+    "tyk-technologies": "https://tyk.io/wp-content/uploads/2025/05/Tyk-site-favicon.svg",
+    # utopia.png was a blank 48px file
+    "utopia": "https://utopia-living.com/images/favicon.svg",
+}
 
 def fetch(url, timeout=10):
     try:
@@ -72,69 +92,109 @@ def candidates(domain):
     ]
 
 def main():
-    # Freshness check: skip if logos were fetched recently (routine runs stay fast)
+    force = "--force" in sys.argv
+    only = None
+    if "--only" in sys.argv:
+        only = set(sys.argv[sys.argv.index("--only") + 1].split(","))
+
     mapping_path = os.path.join(LOGOS_DIR, "logos.json")
+    existing = {}
     if os.path.exists(mapping_path):
+        try:
+            with open(mapping_path) as f:
+                existing = json.load(f)
+        except Exception:
+            existing = {}
+        # Freshness check keeps routine runs fast. It used to mean a company
+        # added after the last sweep never got a logo at all, so --force and
+        # --only exist to override it.
         age_hours = (time.time() - os.path.getmtime(mapping_path)) / 3600
-        if age_hours < 168:  # 7 days
-            print(f"Logos fresh ({age_hours:.0f}h old) — skipping")
-            return
+        if age_hours < 168 and not force and not only:
+            missing = [s for s in company_slugs() if s not in existing]
+            if not missing:
+                print("Logos fresh (%.0fh old) - skipping" % age_hours)
+                return
+            print("Logos %.0fh old but %d company(s) have no entry - fetching those"
+                  % (age_hours, len(missing)))
+            only = set(missing)
 
     db = sqlite3.connect(DB)
-    rows = db.execute("SELECT slug, name, domain FROM companies WHERE domain IS NOT NULL AND domain != ''").fetchall()
+    rows = db.execute("SELECT slug, name, domain FROM companies "
+                      "WHERE domain IS NOT NULL AND domain != ''").fetchall()
     db.close()
+    if only:
+        rows = [r for r in rows if r[0] in only]
+        print("Fetching %d company(s): %s" % (len(rows), ", ".join(sorted(only))))
 
     os.makedirs(LOGOS_DIR, exist_ok=True)
-    mapping = {}
-    good = 0
-    small = 0
-    none = 0
+    mapping = dict(existing)
+    good = small = none = 0
 
     for slug, name, domain in rows:
-        if not domain or "." not in domain:
-            mapping[slug] = None
-            none += 1
-            continue
         best = None  # (fmt, w, h, data)
-        for url in candidates(domain):
-            data = fetch(url)
+
+        pick = LOGO_OVERRIDES.get(slug)
+        if pick:
+            data = fetch(pick, timeout=20)
             info = img_info(data)
-            if not info:
+            if info:
+                best = (info[0], info[1], info[2], data)
+                print("  %-28s override" % slug)
+            else:
+                print("  %-28s OVERRIDE FAILED, falling back to favicon guess" % slug)
+
+        if best is None:
+            if not domain or "." not in domain:
+                mapping[slug] = None
+                none += 1
                 continue
-            fmt, w, h = info
-            if best is None or w > best[1]:
-                best = (fmt, w, h, data)
-            if w >= 256:  # excellent, stop
-                break
+            for url in candidates(domain):
+                data = fetch(url)
+                info = img_info(data)
+                if not info:
+                    continue
+                fmt, w, h = info
+                if best is None or w > best[1]:
+                    best = (fmt, w, h, data)
+                if w >= 256:
+                    break
+
         if best:
             fmt, w, h, data = best
             fname = f"{slug}.{fmt}"
             with open(os.path.join(LOGOS_DIR, fname), "wb") as f:
                 f.write(data)
             mapping[slug] = {"file": fname, "w": w, "h": h}
-            if w >= MIN_GOOD:
-                good += 1
-            else:
-                small += 1
+            good += 1 if w >= MIN_GOOD else 0
+            small += 0 if w >= MIN_GOOD else 1
         else:
             mapping[slug] = None
             none += 1
 
-    # Clean old logo files not in the new mapping
-    keep = {m["file"] for m in mapping.values() if m}
-    for f in os.listdir(LOGOS_DIR):
-        if f not in keep:
-            os.remove(os.path.join(LOGOS_DIR, f))
+    # Only prune when we swept everything; a targeted run must not delete the
+    # logos it did not look at.
+    if not only:
+        keep = {m["file"] for m in mapping.values() if m}
+        for f in os.listdir(LOGOS_DIR):
+            if f != "logos.json" and f not in keep:
+                os.remove(os.path.join(LOGOS_DIR, f))
 
-    with open(os.path.join(LOGOS_DIR, "logos.json"), "w") as f:
+    with open(mapping_path, "w") as f:
         json.dump(mapping, f, indent=2)
 
-    print(f"Logos: {good} good (>=48px native), {small} small (<48px native), {none} none -> initials fallback")
-    for slug, m in sorted(mapping.items()):
-        if m:
-            print(f"  {slug:28s} {m['file']:40s} {m['w']}x{m['h']}")
-        else:
-            print(f"  {slug:28s} INITIALS FALLBACK")
+    print("Logos: %d good (>=48px native), %d small (<48px native), %d none -> initials"
+          % (good, small, none))
+
+
+def company_slugs():
+    """Slugs that actually appear on the site - published jobs or verified."""
+    db = sqlite3.connect(DB)
+    rows = db.execute("""SELECT co.slug FROM companies co
+        WHERE EXISTS (SELECT 1 FROM jobs j WHERE j.company_id = co.id AND j.is_published = 1)
+           OR UPPER(COALESCE(co.tier, '')) = 'A'""").fetchall()
+    db.close()
+    return [r[0] for r in rows]
+
 
 if __name__ == "__main__":
     main()

@@ -3,7 +3,7 @@ SA Remote Jobs Site Builder v7
 Restructured: directory-based URLs (/companies/slug/, /jobs/slug/, /categories/slug/).
 Companies lead. City pages removed. Categories from DB column. Stale files cleaned.
 """
-import sqlite3, os, re, shutil, json, ssl, time, random, threading, html as _html
+import sqlite3, os, re, shutil, json, ssl, sys, time, random, threading, html as _html
 from datetime import datetime, timedelta
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
@@ -206,7 +206,7 @@ def job_ld_json(j):
     org = esc(j["company_name"])
     loc = esc(fmt_loc(j["sa_evidence"]))
     emp_type = j["employment_type"] or ""
-    posted = (j["posted_at"] or "")[:10]
+    posted = fmt_date(j["posted_at"])
     apply_url = esc(j["apply_url"] or "")
     ld = {
         "@context": "https://schema.org",
@@ -379,6 +379,13 @@ def check_links(jobs):
             status = fetch(url, 'GET', 15)
         return j, status
 
+    # Design iteration only. The sweep is paced per host and takes minutes;
+    # a layout change does not need it. Never use this for a deploy build -
+    # the whole point of the gate is that a dead apply link never ships.
+    if "--skip-links" in sys.argv:
+        print("SKIPPING link check (--skip-links) - do not deploy this build")
+        return list(jobs)
+
     print(f"Checking {len(jobs)} apply URLs...")
     alive, dead, unreachable = [], [], []
     with ThreadPoolExecutor(max_workers=CHECK_WORKERS) as pool:
@@ -487,22 +494,129 @@ def company_card_featured(c, entry_count=0):
 
 # ── PAGE BUILDERS ──
 
-def build_home(jobs, companies, categories):
-    # Recent jobs: posted within the last 30 days, diversified across companies.
-    # Round-robin: take the newest job per company in turns, so one company
-    # (e.g. a big recent scrape) can't dominate the preview.
-    cutoff = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
-    recent_jobs = [j for j in jobs if j["posted_at"] and j["posted_at"] >= cutoff]
+CURRENCY_SYMBOL = {"ZAR": "R", "USD": "$", "EUR": "€", "GBP": "£", "AUD": "A$", "CAD": "C$"}
 
+
+def fmt_pay(j):
+    """A single pay string, or None when the posting does not state one.
+    Never guesses a currency: a figure with no currency attached is not a
+    figure we are willing to print."""
+    lo = j["salary_min"]
+    hi = j["salary_max"] if "salary_max" in j.keys() else None
+    cur = j["salary_currency"]
+    if not lo or not cur:
+        return None
+    sym = CURRENCY_SYMBOL.get(cur, cur + " ")
+    per = {"mo": "/mo", "yr": "/yr", "hr": "/hr"}.get(j["salary_period"], "")
+    def n(v):
+        return "{:,.0f}".format(v).replace(",", " ")
+    body = n(lo) if (not hi or hi == lo) else "{} – {}".format(n(lo), n(hi))
+    return "{}{}<em>{}</em>".format(sym, body, per)
+
+
+def ent_card(c, entry_count=0, job_count=None):
+    """One card for anything with a logo and a name - platform, agency or
+    employer. Replaces the three that grew separately. The stamp sits in the
+    flow beside the logo; absolutely positioning it top-right is what forced
+    company names to wrap early and left every row of the grid ragged."""
+    name = esc(c["name"])
+    slug = c["slug"]
+    n = c["job_count"] if job_count is None else job_count
+    kind = c["kind"] or ""
+    kind_badge = {"agency": "Agency", "platform": "Platform",
+                  "employer": "Employer"}.get(kind, "")
+    desc = excerpt(c["description"] if "description" in c.keys() else "", 130)
+    diff = difficulty_badge_html(col(c, "difficulty"))
+    stamp = verified_badge_html(col(c, "tier"))
+    tags = ""
+    if kind_badge:
+        tags += '<span class="company-card__badge">%s</span>' % kind_badge
+    tags += diff
+    if n:
+        foot = ('<span class="ent-card__count">%d <span>role%s</span></span>'
+                % (n, "" if n == 1 else "s"))
+        if entry_count:
+            foot += '<span class="chip">%d entry-level</span>' % entry_count
+    else:
+        foot = '<span class="ent-card__none">Sign-up open</span>'
+    return f"""<a href="/companies/{slug}/" class="ent-card">
+<div class="ent-card__top"><div class="ent-card__logo">{logo_img_html(slug, c['name'], 52)}</div>{stamp}</div>
+<h3>{name}</h3>
+{tags and f'<div class="ent-card__tags">{tags}</div>' or ''}
+<p class="ent-card__desc">{esc(desc)}</p>
+<div class="ent-card__foot">{foot}</div>
+</a>"""
+
+
+def role_row(j):
+    """A role as a list row. Same four facts as the card, same order:
+    title, where you must be, level, pay. Pay is never omitted - 'Not
+    published' is information a job seeker needs."""
+    pay = fmt_pay(j)
+    pay_html = (f'<div class="role-row__pay">{pay}</div>' if pay
+                else '<div class="role-row__pay role-row__pay--none">Not published</div>')
+    meta = " &middot; ".join(x for x in [
+        esc((j["company_name"] or "")[:40]),
+        esc(fmt_loc(j["sa_evidence"])[:64]),
+        esc(j["employment_type"] or ""),
+    ] if x)
+    return f"""<a href="/jobs/{j['slug']}/" class="role-row">
+<div class="role-row__main"><div class="role-row__title">{esc((j['title'] or '')[:90])}</div>
+<div class="role-row__meta">{meta}</div></div>
+{seniority_badge_html(j['seniority'] if 'seniority' in j.keys() else None)}
+{pay_html}
+</a>"""
+
+
+def ledger_row(j):
+    """Recent postings render as a record rather than a fourth grid of cards."""
+    sen = j["seniority"] if "seniority" in j.keys() else None
+    lvl_cls = " ledger__lvl--entry" if sen == "Entry" else ""
+    return f"""<a href="/jobs/{j['slug']}/" class="ledger__row">
+<span class="ledger__title">{esc((j['title'] or '')[:70])}</span>
+<span class="ledger__co">{esc((j['company_name'] or '')[:32])}</span>
+<span class="ledger__lvl{lvl_cls}">{esc(sen or '')}</span>
+<span class="ledger__date">{fmt_date(j['posted_at'])}</span>
+</a>"""
+
+
+def build_home(jobs, companies, categories):
+    total = len(jobs)
+    company_count = len(companies)
+
+    verified = [c for c in companies if is_verified(c)]
+    verified_count = len(verified)
+
+    entry_counts = {}
+    for j in jobs:
+        if j["seniority"] == "Entry":
+            entry_counts[j["company_slug"]] = entry_counts.get(j["company_slug"], 0) + 1
+    entry_total = sum(entry_counts.values())
+    paid_total = sum(1 for j in jobs if j["salary_min"] and j["salary_currency"])
+
+    # Verified platforms, most inventory first, six on the page.
+    spotlight = sorted(verified, key=lambda c: -(c["job_count"] or 0))[:6]
+    ent_html = "".join(ent_card(c, entry_counts.get(c["slug"], 0)) for c in spotlight)
+
+    # Entry-level roles at verified companies. Roles that state a figure come
+    # first: for this reader the number is the whole point.
+    verified_slugs = {c["slug"] for c in verified}
+    entry_pool = [j for j in jobs if j["seniority"] == "Entry" and j["company_slug"] in verified_slugs]
+    entry_pool.sort(key=lambda j: (0 if (j["salary_min"] and j["salary_currency"]) else 1))
+    entry_rows = "".join(role_row(j) for j in entry_pool[:5])
+
+    # Recent postings, diversified across companies so one big scrape cannot
+    # fill the whole list.
+    cutoff = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
+    recent = [j for j in jobs if j["posted_at"] and j["posted_at"] >= cutoff]
     by_company = {}
-    for j in recent_jobs:
+    for j in recent:
         by_company.setdefault(j["company_slug"], []).append(j)
-    # Each company list is already sorted newest-first (global ORDER BY)
     latest = []
-    while by_company and len(latest) < 12:
+    while by_company and len(latest) < 6:
         progressed = False
         for slug in list(by_company.keys()):
-            if len(latest) >= 12:
+            if len(latest) >= 6:
                 break
             if by_company[slug]:
                 latest.append(by_company[slug].pop(0))
@@ -511,74 +625,98 @@ def build_home(jobs, companies, categories):
                 del by_company[slug]
         if not progressed:
             break
-    latest_html = ''.join(job_card(j) for j in latest)
-    total = len(jobs)
-    company_count = len(companies)
-    recent_count = len(recent_jobs)
+    ledger_html = "".join(ledger_row(j) for j in latest)
 
-    # Verified spotlight — sourced from tier=='A' only, never the raw
-    # job-count ranking (that used to mix an unresearched company in with
-    # hand-verified ones). Entry-level count per company drives each card's chip.
-    verified = [c for c in companies if is_verified(c)]
-    entry_counts = {}
-    for j in jobs:
-        if j["seniority"] == "Entry":
-            entry_counts[j["company_slug"]] = entry_counts.get(j["company_slug"], 0) + 1
-    verified_count = len(verified)
-    top_companies = ''.join(company_card_featured(c, entry_counts.get(c["slug"], 0)) for c in verified[:8])
-
-    # Entry-level roles at Verified companies — additive, does not touch the
-    # round-robin selection or ordering above.
-    verified_slugs = {c["slug"] for c in verified}
-    entry_verified = [j for j in jobs if j["seniority"] == "Entry" and j["company_slug"] in verified_slugs][:8]
-    entry_html = ''.join(job_card(j) for j in entry_verified)
-    entry_section = ""
-    if entry_verified:
-        entry_section = f"""<section class="section"><div class="container"><div class="section__head"><span class="eyebrow">No Experience Required</span><h2>Entry-Level Roles at Verified Companies</h2><p>No experience required, at companies individually verified to hire South Africans.</p></div>
-<div class="job-grid">{entry_html}</div>
-<div style="text-align:center;margin-top:20px"><a href="/companies/#verified" class="btn btn--primary">See Verified Companies &rarr;</a></div></div></section>"""
-
-    # Recent guides
-    posts = guides_content.get_posts()
-    recent_posts = posts[:3]
-    blog_html = ''.join(f"""<a href="/guides/{p['slug']}/" class="guide-card">
+    posts = guides_content.get_posts()[:2]
+    guides_html = "".join(f"""<a href="/guides/{p['slug']}/" class="guide-card">
 <div class="guide-card__date">{p['date']}</div>
 <h3 class="guide-card__title">{esc(p['title'])}</h3>
 <p class="guide-card__excerpt">{esc(p['excerpt'])}</p>
-<div class="guide-card__more">Read &rarr;</div>
-</a>""" for p in recent_posts)
+</a>""" for p in posts)
 
-    body = f"""<section class="hero"><div class="container">
-<div class="hero__badge"><span class="eyebrow">Checked Against Primary Sources</span></div>
-<h1>Remote Jobs, Actually Open to South Africans</h1><p>Find work-from-home jobs from companies that hire South Africans and pay in foreign currency.</p>
-<div class="hero__stats"><div class="is-verified"><strong>{verified_count}</strong><span>Verified companies</span></div><div><strong>{total}+</strong><span>remote jobs</span></div><div><strong>{company_count}+</strong><span>companies total</span></div></div>
-<div class="hero__actions"><a href="/companies/#verified" class="btn btn--primary btn--lg">Browse Verified Companies &rarr;</a><a href="/companies/" class="btn btn--ghost btn--lg">See All Companies</a></div>
+    # Browse by platform category. Rendered from the database and skipping
+    # empty categories, so it is correct today with one category and correct
+    # later with nine - no second edit. Held back entirely until a second
+    # category has members, because one lone card at the top of the homepage
+    # reads as thin rather than as a start.
+    cat_blocks = []
+    for cat_slug, (heading, _blurb) in PLATFORM_CATEGORIES.items():
+        members = [c for c in companies if (col(c, "platform_category") or "") == cat_slug]
+        if not members:
+            continue
+        n_roles = sum(c["job_count"] or 0 for c in members)
+        cat_blocks.append(f"""<a href="/platforms/{cat_slug}/" class="cat-card">
+<h3>{esc(heading)}</h3><div class="cat-card__count">{len(members)} platforms &middot; {n_roles} roles</div></a>""")
+    cat_section = ""
+    if len(cat_blocks) > 1:
+        cat_section = f"""<section class="section section--alt"><div class="container">
+<div class="sec-head"><div class="sec-head__text"><h2>Browse by platform category</h2>
+<p>Every platform checked against its own site before it appears here.</p></div>
+<a href="/platforms/" class="sec-head__link">All categories &rarr;</a></div>
+<div class="cat-grid">{''.join(cat_blocks)}</div></div></section>"""
+
+    body = f"""<section class="hero"><div class="hero__inner">
+<div class="hero__lead">
+<span class="eyebrow">Checked against primary sources</span>
+<h1>Remote work that actually takes South Africans</h1>
+<p>Platforms and agencies checked one by one against their own sites &mdash; who they take, what they pay, and how the money reaches you.</p>
+<div class="hero__cta"><a href="/platforms/" class="btn btn--primary btn--lg">Start with the {verified_count} verified platforms &rarr;</a>
+<a href="/about/" class="btn btn--ghost btn--lg">How this works</a></div>
+</div>
+<div class="hero__record"><h2>On the record today</h2>
+<div class="rec-row rec-row--verified"><span>Verified platforms</span><strong>{verified_count}</strong></div>
+<div class="rec-row"><span>Open roles</span><strong>{total}</strong></div>
+<div class="rec-row"><span>No experience needed</span><strong>{entry_total}</strong></div>
+<div class="rec-row"><span>With a pay figure</span><strong>{paid_total}</strong></div>
+</div></div></section>
+
+<section class="startbar"><div class="startbar__inner">
+<a href="/companies/#verified" class="startbar__item startbar__item--go"><span class="startbar__tag">Start here</span>
+<div class="startbar__title">No experience yet</div><div class="startbar__sub">{entry_total} roles that say so outright &rarr;</div></a>
+<a href="/platforms/" class="startbar__item"><span class="startbar__tag">Or</span>
+<div class="startbar__title">Join a platform instead</div><div class="startbar__sub">Sign up once, they find the work &rarr;</div></a>
+<a href="/guides/" class="startbar__item"><span class="startbar__tag">Or</span>
+<div class="startbar__title">Read first</div><div class="startbar__sub">How the money reaches a SA account &rarr;</div></a>
 </div></section>
 
-<section class="section"><div class="container"><div class="section__head"><span class="eyebrow">{verified_count} Companies, Individually Checked</span><h2>Verified Companies</h2><p>Real evidence they hire South Africans, how pay works, and a genuine application route — checked by hand, not scraped.</p></div>
-<div class="company-spotlight">{top_companies}</div>
-<div style="text-align:center;margin-top:24px"><a href="/companies/" class="btn btn--primary">Browse All {company_count} Companies &rarr;</a></div></div></section>
+<section class="section"><div class="container">
+<div class="sec-head"><div class="sec-head__text">{verified_count and verified_badge_html('A') or ''}
+<h2>{verified_count} platforms we checked by hand</h2>
+<p>Each one read against its own site: a quote saying South Africans are taken, what it pays, and how you get in. Nothing here is scraped from a directory.</p></div>
+<a href="/companies/" class="sec-head__link">All {company_count} companies &rarr;</a></div>
+<div class="ent-grid">{ent_html}</div>
+</div></section>
 
-{entry_section}
+{f'''<section class="section section--alt"><div class="container">
+<div class="sec-head"><div class="sec-head__text"><span class="eyebrow">No experience required</span>
+<h2>Where to start with no track record</h2>
+<p>{entry_total} roles across the verified platforms say outright that they take beginners.</p></div>
+<a href="/companies/#verified" class="sec-head__link">All {entry_total} &rarr;</a></div>
+<div class="rolelist">{entry_rows}</div>
+</div></section>''' if entry_rows else ''}
 
-<section class="section section--alt"><div class="container"><div class="section__head"><span class="eyebrow eyebrow--brand">Last 30 Days</span><h2>Latest Remote Jobs</h2><p>Posted in the last 30 days. Filtered for SA accessibility. Links checked on each build.</p></div>
-<div class="job-grid">{latest_html or '<p style="text-align:center;color:var(--body)">No new postings in the last 30 days. Check the company pages for open roles.</p>'}</div>
-{recent_count > 12 and f'<div style="text-align:center;margin-top:28px"><a href="/categories/" class="btn btn--primary">Browse by Category &rarr;</a></div>' or ''}</div></section>
+{f'''<section class="section"><div class="container">
+<div class="sec-head"><div class="sec-head__text"><span class="eyebrow eyebrow--brand">Last 30 days</span>
+<h2>Added recently</h2><p>Every apply link is re-checked on each build.</p></div>
+<a href="/categories/" class="sec-head__link">Browse by category &rarr;</a></div>
+<div class="ledger"><div class="ledger__row ledger__head"><span>Role</span><span>Platform</span><span>Level</span><span style="text-align:right">Posted</span></div>
+{ledger_html}</div>
+</div></section>''' if ledger_html else ''}
 
-<section class="section"><div class="container"><div class="section__head"><span class="eyebrow eyebrow--brand">Guides</span><h2>Recent Guides</h2><p>How remote work actually works for South Africans.</p></div>
-<div class="guide-grid">{blog_html}</div>
-<div style="text-align:center;margin-top:24px"><a href="/guides/" class="btn btn--primary">All Guides &rarr;</a></div></div></section>
+{cat_section}
 
-<section class="section section--alt"><div class="container"><div class="section__head"><span class="eyebrow eyebrow--brand">Categories</span><h2>Browse by Category</h2></div>
-<div class="cat-grid">{''.join(f'<a href="/categories/{s}/" class="cat-card"><h3>{CATEGORY_LABELS[s]}</h3><div class="cat-card__count">{categories.get(s, 0)} jobs</div></a>' for s in CATEGORY_SLUGS if categories.get(s, 0) >= 3)}</div></div></section>
+<section class="section section--alt"><div class="container"><div class="guides-band">
+<div class="guides-band__intro"><h2>Read before you apply</h2>
+<p>What the platforms will not tell you about pay, tax and getting through a screening.</p>
+<a href="/guides/" class="sec-head__link">All guides &rarr;</a></div>
+<div class="guides-band__cards">{guides_html}</div>
+</div></div></section>"""
 
-<section class="section section--dark" style="text-align:center"><div class="container">
-<h2 style="font-size:2rem;margin-bottom:12px">Ready to Find Your Next Job?</h2>
-<p style="color:rgba(255,255,255,0.7);font-size:1.05rem;margin-bottom:24px">Browse {total}+ positions from {company_count}+ companies hiring South Africans.</p>
-<a href="/companies/" class="btn btn--primary btn--lg">Browse Companies &rarr;</a></div></section>"""
-    return page(f"Remote Jobs South Africa | SA Remote Jobs",
-                f"Find {total}+ remote jobs in South Africa from {company_count}+ companies. IT, AI training, marketing & more. Foreign currency pay.",
+    return page("Remote Jobs South Africa | SA Remote Jobs",
+                f"{total} remote jobs open to South Africans, from {verified_count} platforms "
+                f"checked by hand. {entry_total} need no experience.",
                 "/", body)
+
 
 def build_job_page(j):
     ld = job_ld_json(j)
@@ -593,7 +731,7 @@ def build_job_page(j):
     desc_clean = re.sub(r'\n{3,}', '\n\n', desc).strip()
     loc = esc(fmt_loc(j["sa_evidence"]))
     emp_type = esc(j["employment_type"] or "")
-    posted = (j["posted_at"] or "")[:10]
+    posted = fmt_date(j["posted_at"])
     apply_url = esc(j["apply_url"] or "#")
     sa_elig = j["sa_eligibility"] or "global"
     category = j["category"] or ""
@@ -670,12 +808,44 @@ def difficulty_badge_html(difficulty):
     return f'<span class="difficulty-chip difficulty-chip--{key}">{esc(label)}</span>'
 
 
+CHEVRON_SVG = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" '
+               'stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>')
+
+
+def pay_buckets(jobs):
+    """Group stated figures by currency AND period. Never mix them: doing so
+    published 'ZAR 80 - 100,000 per month' on the Somewhere page, where the 80
+    was a USD hourly rate. Returns the largest bucket and how many rows sit
+    outside it."""
+    figs = [j for j in jobs if j["salary_min"] and j["salary_currency"]]
+    if not figs:
+        return None, None, [], 0
+    buckets = {}
+    for j in figs:
+        buckets.setdefault((j["salary_currency"], j["salary_period"]), []).append(j)
+    (cur, period), rows = max(buckets.items(), key=lambda kv: len(kv[1]))
+    return cur, period, rows, len(figs) - len(rows)
+
+
+def pctile(vals, q):
+    v = sorted(vals)
+    k = (len(v) - 1) * q
+    f = int(k)
+    return v[f] if f + 1 >= len(v) else v[f] + (v[f + 1] - v[f]) * (k - f)
+
+
 def build_platform_page(comp, jobs):
-    """Platform/agency page built to the content floor: what it is, whether a
-    South African can join (with a quote and a source), what it pays, how the
-    money reaches you, how hard it is to get in, how to sign up. It has to read
-    as a finished page with zero live jobs - that is the whole point of leading
-    with platforms rather than listings."""
+    """Platform page built to the approved content floor: what it is, whether a
+    South African can join, what it pays, how the money reaches you, how hard
+    it is to get in, how to sign up, then the roles.
+
+    Two things the v3 layout fixes. The page was an 820px column alone in a
+    1440px window, so half the viewport was empty and the sign-up scrolled out
+    of reach - it now has a sticky sidebar. And every role was printed in full,
+    which made Somewhere 51,000px tall; entry-level now shows in full and the
+    rest fold behind a <details>, so all of them stay in the DOM and in the
+    sitemap while the page stays readable.
+    """
     name = esc(comp["name"])
     slug = comp["slug"]
     tier = col(comp, "tier")
@@ -690,111 +860,132 @@ def build_platform_page(comp, jobs):
     payment = comp["payment_methods"] or ""
     difficulty = col(comp, "difficulty") or ""
     signup = col(comp, "signup_url") or comp["referral_url"] or ""
+    _, diff_note = DIFFICULTY_LABELS.get(difficulty.lower(), ("", ""))
+    diff_label, _ = DIFFICULTY_LABELS.get(difficulty.lower(), ("", ""))
 
     try:
         urls = json.loads(comp["evidence_urls"] or "[]")
     except (ValueError, TypeError):
         urls = []
-    evidence_html = ''.join(
+    evidence_html = "".join(
         f'<li><a href="{esc(u)}" target="_blank" rel="noopener">{esc(u)}</a></li>' for u in urls)
 
-    _, diff_note = DIFFICULTY_LABELS.get((difficulty or "").lower(), ("", ""))
+    entry, rest = sort_entry_first(jobs)
 
-    # Pay observed in the listings we actually hold, kept separate from what the
-    # platform itself publishes so the two are never conflated.
-    # Observed pay, computed from our own listings. Two rules learned the hard
-    # way:
-    #  1. Never mix currencies or periods. Doing so published "ZAR 80 -
-    #     100,000 per month" on the Somewhere page, where the 80 was a USD
-    #     hourly rate and the label came from whichever row sorted first.
-    #  2. Never quote a raw min-max. One mis-parsed row ("R30,000-R100,000+
-    #     USD per month" read as dollars) drags the range to $600-100,000 and
-    #     makes it useless. A 10th-90th percentile band survives that.
-    # Where a researched pay_note already states a band, it wins: it is
-    # written by hand against the platform's own site and says more than a
-    # computed range can.
+    # Observed pay, only where a researched note has not already said it
+    # better. A raw min-max is worthless here: one mis-parsed row drags the
+    # Somewhere range to $600-100,000, so quote a 10th-90th band instead.
+    cur, period, rows, outside = pay_buckets(jobs)
     observed = ""
-    figs = [j for j in jobs if j["salary_min"] and j["salary_currency"]]
-    if figs and not pay_note:
-        buckets = {}
-        for j in figs:
-            buckets.setdefault((j["salary_currency"], j["salary_period"]), []).append(j)
-        (cur, period), rows = max(buckets.items(), key=lambda kv: len(kv[1]))
-        floors = sorted(j["salary_min"] for j in rows)
-
-        def pctile(vals, q):
-            k = (len(vals) - 1) * q
-            f = int(k)
-            return vals[f] if f + 1 >= len(vals) else vals[f] + (vals[f + 1] - vals[f]) * (k - f)
-
+    if rows and not pay_note:
+        floors = [j["salary_min"] for j in rows]
         lo, hi = pctile(floors, 0.10), pctile(floors, 0.90)
         per = {"mo": "per month", "yr": "per year", "hr": "per hour"}.get(period, "")
-        rest = len(figs) - len(rows)
-        rest_note = (f' A further {rest} quote in a different currency or period '
-                     f'and are not mixed in.') if rest else ""
-        band = (f'{cur} {lo:,.0f}' if lo == hi
-                else f'{cur} {lo:,.0f} - {hi:,.0f}')
-        observed = (f'<p style="color:var(--body);margin-top:10px">Across the {len(rows)} of '
-                    f'{len(jobs)} roles we list quoting {cur} {per}, the middle 80% advertise '
-                    f'from <strong>{band} {per}</strong> upwards.{rest_note}</p>')
+        band = f"{cur} {lo:,.0f}" if lo == hi else f"{cur} {lo:,.0f} &ndash; {hi:,.0f}"
+        extra = (f" A further {outside} quote in another currency or period." if outside else "")
+        observed = f"""<div class="pay-observed">
+<div class="pay-observed__label">Observed in the roles we list</div>
+<div class="pay-observed__figure"><strong>{band}</strong>
+<span>{per}, across the {len(rows)} of {len(jobs)} roles that state a figure. Middle 80%.{extra}</span></div></div>"""
 
-    if jobs:
-        roles_html = f'<h2 style="font-size:1.3rem;margin-top:36px">Open Roles ({len(jobs)})</h2>'
-        entry, rest = sort_entry_first(jobs)
-        if entry:
-            roles_html += (f'<h3 style="font-size:1.05rem;margin:14px 0 10px;color:var(--body)">'
-                           f'No experience required ({len(entry)})</h3>'
-                           f'<div class="job-grid">{"".join(job_card(j) for j in entry)}</div>')
-            if rest:
-                roles_html += (f'<h3 style="font-size:1.05rem;margin:28px 0 10px;color:var(--body)">'
-                               f'Other open roles ({len(rest)})</h3>'
-                               f'<div class="job-grid">{"".join(job_card(j) for j in rest)}</div>')
-        else:
-            roles_html += f'<div class="job-grid">{"".join(job_card(j) for j in jobs)}</div>'
+    # Sidebar "typical pay" - the median of the dominant bucket, labelled as a
+    # median. Never the raw maximum, which is always an outlier.
+    if rows:
+        med = pctile([j["salary_min"] for j in rows], 0.50)
+        per_short = {"mo": "/mo", "yr": "/yr", "hr": "/hr"}.get(period, "")
+        sym = CURRENCY_SYMBOL.get(cur, cur + " ")
+        pay_stat = f'<strong>{sym}{med:,.0f}{per_short}</strong>'
+        pay_label = "Median advertised"
     else:
-        # Zero live jobs is a normal state, not an error. Say what it means and
-        # keep the sign-up route in front of the reader.
-        roles_html = f"""<h2 style="font-size:1.3rem;margin-top:36px">Open Roles</h2>
-<div class="platform-empty">
-<p><strong>No roles listed with us right now.</strong> That does not mean {name} is not hiring
-&mdash; they take applications on an ongoing basis, and we only list roles we can verify are open
-to South Africans.</p>
-<p style="margin-top:10px">Sign up directly and you will be considered as roles come in.</p>
-</div>"""
+        pay_stat = '<em>Set by employer</em>'
+        pay_label = "Pay"
 
-    body = f"""<section class="section"><div class="container" style="max-width:820px">
-<p style="margin-bottom:10px"><a href="/platforms/agencies/" style="color:var(--brand);font-size:0.9rem">&larr; Agencies &amp; Talent Platforms</a></p>
-<h1 style="font-size:2.1rem;margin-bottom:8px">{name}</h1>
-<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:18px">
-{verified_badge_html(tier)}<span class="company-card__badge">{kind_badge}</span>{difficulty_badge_html(difficulty)}
-{domain and f'<span style="color:var(--body);font-family:var(--font-mono);font-size:0.85rem">{esc(domain)}</span>' or ''}
+    # ── roles ──
+    if jobs:
+        if entry:
+            roles_body = f"""<div class="roles__tag"><b>No experience required</b><i>{len(entry)}</i></div>
+<div class="job-grid">{''.join(job_card(j) for j in entry)}</div>"""
+            if rest:
+                roles_body += f"""<details class="rolefold">
+<summary>Show the other {len(rest)} role{'s' if len(rest) != 1 else ''} {CHEVRON_SVG}</summary>
+<div class="rolefold__body"><div class="roles__tag"><b class="is-plain">Everything else</b><i>{len(rest)}</i></div>
+<div class="job-grid">{''.join(job_card(j) for j in rest)}</div></div></details>
+<p class="rolefold__note">All {len(jobs)} stay on this page and in the sitemap &mdash; folding is display only.</p>"""
+        else:
+            roles_body = f'<div class="job-grid">{"".join(job_card(j) for j in jobs)}</div>'
+        roles_html = f"""<section class="roles" id="roles">
+<div class="roles__head"><h2>Open roles</h2><span class="roles__count">{len(jobs)} live today</span></div>
+<p class="roles__note">Entry-level first, in full. Everything else is folded away so this page stays readable.</p>
+{roles_body}</section>"""
+    else:
+        roles_html = f"""<section class="roles" id="roles">
+<div class="roles__head"><h2>Open roles</h2><span class="roles__count">None listed with us</span></div>
+<div class="platform-empty">
+<p><strong>Nothing open here right now &mdash; and that is normal.</strong> {name} is a platform you
+join, not a queue you wait in. Roles come and go faster than we re-check them, so an empty list here
+does not mean an empty board there.</p>
+<p style="margin-top:10px">Sign up directly and you will be considered as roles come in.</p>
+</div></section>"""
+
+    toc = ['<li><a href="#eligibility">Can a South African join?</a></li>',
+           '<li><a href="#pay">What it pays</a></li>']
+    if payment:
+        toc.append('<li><a href="#money">How the money reaches you</a></li>')
+    if diff_note:
+        toc.append('<li><a href="#entry">How hard is it to get in?</a></li>')
+    toc.append(f'<li><a href="#roles">Open roles{f" ({len(jobs)})" if jobs else ""}</a></li>')
+
+    side_cta = ""
+    if signup:
+        side_cta = f"""<a href="{esc(signup)}" class="btn btn--primary" target="_blank" rel="noopener">Sign up on {name} &rarr;</a>
+<p class="side-note">You apply on {name}&rsquo;s own site. We are not the employer and never charge you.</p>"""
+
+    body = f"""<div class="plat-wrap">
+<div class="plat-main">
+<a href="/platforms/agencies/" class="plat-back">&larr; Agencies &amp; Talent Platforms</a>
+<div class="plat-head">
+<div class="plat-head__logo">{logo_img_html(slug, comp['name'], 62)}</div>
+<div class="plat-head__body"><h1>{name}</h1>
+<div class="plat-head__tags">{verified_badge_html(tier)}<span class="company-card__badge">{kind_badge}</span>{difficulty_badge_html(difficulty)}
+{domain and f'<span class="plat-domain">{esc(domain)}</span>' or ''}</div></div>
 </div>
 
-<div class="prose"><p>{esc(desc)}</p></div>
+<p class="plat-intro">{esc(desc)}</p>
 
-<div class="floor-block">
+<div class="floor-block" id="eligibility">
 <h2>Can a South African join?</h2>
 {sa_quote and f'<blockquote class="floor-quote">{esc(sa_quote)}</blockquote>' or ''}
-{evidence_html and f'<p class="floor-label">Checked against:</p><ul class="floor-links">{evidence_html}</ul>' or '<p style="color:var(--body)">Evidence pending verification.</p>'}
+{evidence_html and f'<p class="floor-label">Checked against</p><ul class="floor-links">{evidence_html}</ul>' or '<p>Evidence pending verification.</p>'}
 </div>
 
-<div class="floor-block">
+<div class="floor-block" id="pay">
 <h2>What it pays</h2>
 <p>{esc(pay_note) if pay_note else 'Not published by this company.'}</p>
 {observed}
 </div>
 
-{payment and f'<div class="floor-block"><h2>How the money reaches you</h2><p>{esc(payment)}</p></div>' or ''}
+{payment and f'<div class="floor-block" id="money"><h2>How the money reaches you</h2><p>{esc(payment)}</p></div>' or ''}
 
-{diff_note and f'<div class="floor-block"><h2>How hard is it to get in?</h2><p>{esc(diff_note)}</p></div>' or ''}
-
-{signup and f'<div style="margin-top:28px"><a href="{esc(signup)}" class="btn btn--primary btn--lg" target="_blank" rel="noopener">Sign up on {name} &rarr;</a><p style="font-size:0.85rem;color:var(--body);margin-top:8px">You apply on {name}&rsquo;s own site. We are not the employer and never charge you.</p></div>' or ''}
+{diff_note and f'<div class="floor-block" id="entry"><h2>How hard is it to get in?</h2><p>{esc(diff_note)}</p></div>' or ''}
 
 {roles_html}
-</div></section>"""
+</div>
+
+<aside class="plat-side">
+<div class="side-card"><h2>At a glance</h2>
+<div class="side-stat"><span>Open roles</span>{f'<strong>{len(jobs)}</strong>' if jobs else '<em>None today</em>'}</div>
+<div class="side-stat side-stat--verified"><span>No experience needed</span>{f'<strong>{len(entry)}</strong>' if entry else '<em>&mdash;</em>'}</div>
+<div class="side-stat"><span>{pay_label}</span>{pay_stat}</div>
+<div class="side-stat"><span>Getting in</span>{difficulty_badge_html(difficulty) or '<em>Not stated</em>'}</div>
+{side_cta}
+</div>
+<div class="side-toc"><h2 style="font-family:var(--font-mono);font-size:0.68rem;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:var(--body);margin-bottom:9px">On this page</h2>
+<ul>{''.join(toc)}</ul></div>
+</aside>
+</div>"""
 
     meta = desc[:150] if desc else f"{comp['name']} hires South Africans for remote work."
-    return page(f"{name} — Remote Jobs for South Africans | SA Remote Jobs",
+    return page(f"{name} &mdash; Remote Jobs for South Africans | SA Remote Jobs",
                 meta, f"/companies/{slug}/", body)
 
 

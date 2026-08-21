@@ -158,6 +158,35 @@ def call_deepseek(payload_text):
     return content, usage, None
 
 
+
+MONTHS = {m: i for i, m in enumerate(
+    ["january", "february", "march", "april", "may", "june", "july",
+     "august", "september", "october", "november", "december"], 1)}
+
+
+def to_iso_date(value):
+    """Normalise a posting date to YYYY-MM-DD.
+
+    This used to be `published[:10]`, which is correct for an ISO timestamp
+    and destroys anything else: "August 11, 2026" was stored as "August 11,"
+    and rendered on the site - and in JSON-LD datePosted - as a broken date.
+    Returns None rather than a guess when the value cannot be read.
+    """
+    if not value:
+        return None
+    v = str(value).strip()
+    m = re.match(r"(\d{4})-(\d{2})-(\d{2})", v)
+    if m:
+        return "%s-%s-%s" % m.groups()
+    m = re.match(r"([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})", v)
+    if m and m.group(1).lower() in MONTHS:
+        return "%s-%02d-%02d" % (m.group(3), MONTHS[m.group(1).lower()], int(m.group(2)))
+    m = re.match(r"(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})", v)
+    if m and m.group(2).lower() in MONTHS:
+        return "%s-%02d-%02d" % (m.group(3), MONTHS[m.group(2).lower()], int(m.group(1)))
+    return None
+
+
 def validate(parsed, source_text):
     """Validate normalised output. Returns (True, None) or (False, reason)."""
     for key in REQUIRED_KEYS:
@@ -254,7 +283,7 @@ REQUIREMENTS:
     if not ok:
         return {"raw_id": raw_id, "error": f"Validation: {reason}", "source_uid": source_uid, "parsed": parsed}
 
-    published_date = published[:10] if published else None
+    published_date = to_iso_date(published)
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     # Workplace type from structured source fields — never trust the LLM.

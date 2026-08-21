@@ -4,68 +4,97 @@ Updated 2026-08-20. Read `CLAUDE.md` first for rules, state and the traps.
 
 ---
 
-## RESUME HERE — design session, 2026-08-20 (paused mid-task)
+## HANDOFF — read this first (2026-08-21)
 
-**Nothing is pushed. saremotejobs.co.za still serves the 2026-08-19 build.**
-Both repos are committed locally only.
+### Where things stand in one line
+The approved redesign is **implemented in the generator and verified in a
+browser, but NOT deployed**. saremotejobs.co.za still serves the old design.
 
-### The one thing left to finish
-`scripts/build_site.py` now paces link checks per host. Workable answers **429**
-to a fast sweep, and the old checker read 429 as "alive" — it published three
-roles that were already **410 Gone**. Backoff plus pacing is in and working;
-the last *completed* build (2 concurrent / 0.6s) caught 1 dead link but left 71
-Workable URLs unconfirmed, two of which are known 410s.
-
-`HOST_LIMITS` is now set to **1 concurrent / 1.5s** for Workable with 4 retries.
-**That setting has never completed a build** — the run was stopped. It should
-take roughly 2 extra minutes for the 181 Workable URLs.
+### DO THIS FIRST — one build, then push
+`site-output/` currently holds a build made with `--skip-links`. **Do not push
+it.** The link gate is the whole reason a dead apply link never ships.
 
 ```
-python scripts/build_site.py        # expect: Dead 3+, Unreachable near 0
+python scripts/build_site.py          # ~10 min, Workable is paced at 1 req/1.5s
 ```
-If Workable still throttles at 1.5s, raise the gap rather than accepting 429s.
-Then commit `site-output/` and push to deploy — Cloudflare builds on push to
-`master`.
+Expect roughly: `Alive ~730 | Dead ~5 | Unreachable ~50`. Unreachable are
+Workable URLs the host throttled; policy is keep-and-retry-next-run. Then:
 
-### What is already fixed and verified this session
-- **120 job cards were rendered off-page and clipped away** on `/companies/somewhere/`.
-  `.job-grid{repeat(3,1fr)}` — a `1fr` track will not shrink below its content's
-  min-content width, so one long description widened all three columns to 538px
-  inside a 772px container and `overflow-x:hidden` binned the third column.
-  Every fixed-count grid now uses `minmax(0,1fr)`. Re-measured across 88 pages
-  at 1440 and 390: **0 clipped, 0 overflow**.
-- **A pay range that was true of nothing.** The Somewhere page published
-  "ZAR 80 - 100,000 per month": the 80 was a USD *hourly* rate, the 100,000 a
-  USD monthly one, and the ZAR came from whichever row sorted first. Figures are
-  now grouped by currency *and* period, a researched `pay_note` wins over any
-  computed range, and the fallback quotes a 10th-90th percentile band so one
-  mis-parsed row cannot wreck it.
-- **`scripts/shoot.py`** — new dev tool. Serves `site-output/` and screenshots
-  every page shape at 1440 and 390 with Playwright, reporting real horizontal
-  overflow. Needs the Playwright interpreter, not the pipeline venv:
+```
+cd site-output && git add -A && git commit && git push origin master
+```
+Cloudflare builds on push to `master`. Verify with a real fetch afterwards -
+the homepage hero should read 3 stat rows and a "Start here" strip.
+
+### What changed, and where to look
+Two of ten page shapes were rebuilt to the canvas artboards:
+
+| Page | Before | After |
+|---|---|---|
+| Homepage `build_home()` | 5,808px | 3,363px |
+| Platform, many roles | 41,379px | 12,003px |
+| Platform, no roles | — | sidebar added |
+
+- **Homepage**: left-aligned hero + record card, "Start here" routing strip,
+  `.ent-card` grid, entry-level as a **list**, recent postings as a **ledger**,
+  guides in a split band. The old page ran seven identical centred sections and
+  28 cards of equal weight, which routed nobody.
+- **Platform page**: sticky sidebar (at-a-glance, sign-up, contents) so the
+  page uses the full 1440 and the CTA never scrolls away. Entry-level roles in
+  full, the rest behind a `<details>` fold - all 427 stay in the DOM and the
+  sitemap, the fold is display only.
+- **CSS** lives in `site-output/assets/style.css` under a marked
+  `v3 (2026-08-21)` block. That file is hand-maintained and is **only** in the
+  site-output repo - do not lose it.
+- **Artboard sources** are in `design/*.dc.html` + `canvas.json`. Edit those and
+  re-seed; never edit the published canvas HTML.
+
+### NOT redesigned yet — the obvious next job
+These still use the old card classes and look different from the two new pages:
+`/companies/`, `/platforms/`, `/platforms/agencies/`, `/categories/*`, the job
+pages, `/guides/`. The card sheet in the canvas already resolves six card
+classes into three; only `.ent-card` has been applied so far. Doing
+`/companies/` and `/categories/` next would make the site consistent.
+
+### Also fixed this session
+- **Every company has a real logo** (60 of 60, checked by eye). `fetch_logos.py`
+  only guessed at favicons - Cherry Assistant showed a generic black triangle,
+  three companies showed initials. There is now a curated `LOGO_OVERRIDES` map
+  that wins outright, plus `--only slug,slug` and `--force` to bypass the 7-day
+  freshness gate that meant a newly added company never got a logo at all.
+- **22 truncated dates repaired.** `normalise_jobs.py` did `published[:10]`,
+  correct for an ISO timestamp and destructive for anything else: "August 11,
+  2026" was stored as "August 11," and rendered on the site *and in JSON-LD
+  datePosted* as a broken date. All 22 recovered exactly from
+  `raw_jobs.payload`; the parser is now `to_iso_date()`, which returns None
+  rather than a guess.
+- **Link checker no longer trusts a 429.** A throttled board could push a dead
+  role past the gate - three 410 Gone roles were live. Now per-host pacing
+  (`HOST_LIMITS`), backoff, and a still-throttled URL counts as unconfirmed
+  rather than alive.
+- **`scripts/shoot.py`** - screenshots every page shape at 1440 and 390 with
+  Playwright and reports real horizontal overflow. Needs the Playwright
+  interpreter, not the pipeline venv:
   `C:/Users/DELL/AppData/Local/Python/bin/python.exe scripts/shoot.py`
+- `build_site.py --skip-links` for fast design iteration. Never deploy one.
 
-### Known data bug, needs Wellington's call
-One Somewhere row parses as **USD 30,000-100,000/month**. The posting reads
-`R30,000-R100,000+ USD per month` — rand symbols, USD label — and the normaliser
-believed the USD. Median across the 210 USD monthly roles is $2,500 and the 90th
-percentile is $5,000. Fix the row, or leave it as the source states it?
+### Two decisions waiting on Wellington
+1. One Somewhere row parses as **USD 30,000-100,000/month** from a posting that
+   reads `R30,000-R100,000+ USD per month` - rand symbols, USD label, and the
+   normaliser believed the USD. Median is $1,500 and the 90th percentile
+   $2,500, so this single row is the whole reason the raw range looks absurd.
+   Correct the row, or leave it as the source states it?
+2. Remote Raven's page cites a now-410 Workable posting as its eligibility
+   evidence. Needs a live source URL.
 
-### Design work, approved and mocked but NOT implemented
-Mockups: https://claude.ai/code/artifact/2bf7d3b1-4cda-4076-bd29-44c06ae40e73
-Audit:   https://claude.ai/code/artifact/d23e488f-f9d1-49ae-94e4-33785ba875dc
-Artboard sources are in `design/` — edit those and re-seed, never the built HTML.
-
-Decisions Wellington made: entry-level roles in full with the rest collapsed;
-Verified Companies keeps the top of the homepage until a second platform
-category has members; evolve the v2 identity rather than replace it.
-
-Implementation order still to do:
-1. Extract ~30 inline `style="..."` attributes out of `build_home()` and
-   `build_platform_page()` into `style.css` — nothing else in the visual pass is
-   editable until this is done.
-2. Homepage restructure, 3. platform template with the sticky sidebar and the
-   fold, 4. type/spacing/card pass, 5. mobile.
+### Still open from before
+- Tier-C long tail (~130 employers) needs demoting and `noindex`.
+- Eight platform categories are still empty. The homepage category band is
+  written and stays hidden until a second category has members - no edit needed
+  when they fill.
+- Daily run is at 06:00 UTC, inside DeepSeek's peak window.
+- The **code repo has no git remote**: everything but `site-output/` exists only
+  on this machine.
 
 ---
 
