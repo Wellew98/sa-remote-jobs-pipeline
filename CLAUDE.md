@@ -73,13 +73,23 @@ World's first pass). **Identical evidence repeated across rows is the tell.**
 
 ---
 
-## STATE (verified 2026-08-20, re-check before quoting)
+## STATE (verified 2026-08-21 against the DB and the live site)
 
-- **788 published jobs**, 169 companies, 138 entry-level, 266 with real pay figures
+- **788 published in the DB, 777 live.** Not a discrepancy — the link gate
+  filters at build time and does **not** write `link_status` back, so 11 jobs
+  with dead apply links stayed `is_published=1` and were simply not rendered.
+  They get re-checked next run. **Quote 777 for the site, 788 for the DB.**
+- 168 companies (Remote Recruitment blocked), **60 have pages** — the rest are
+  Tier-C with no live roles. 138 entry-level, 266 with real pay figures.
 - Somewhere 427 · Assist World 94 · VirtuHire 83 · Micro1 26 · Cherry Assistant 21 · Remote Raven 14
 - Integrity gates all clean: 0 non-remote, 0 unknown/excluded, 0 empty evidence published
 - **Somewhere is 54% of inventory.** Accepted deliberately; the cure is more sources, not fewer jobs.
-- **Live site is stale.** saremotejobs.co.za still serves the 2026-08-19 build (237 jobs). Nothing this session is committed or pushed.
+- **Live site is current.** Deployed 2026-08-21, `sa-remote-jobs@8270139c`.
+- **Both repos have remotes and are clean.**
+  `sa-remote-jobs` (public) is `site-output/` → Cloudflare.
+  `sa-remote-jobs-pipeline` (**private**) is the code + `data/curated.sql`.
+  Private because that dump is the whole curated database — the asset is the
+  data, not the code.
 
 ---
 
@@ -87,7 +97,8 @@ World's first pass). **Identical evidence repeated across rows is the tell.**
 
 ```
 scrape_* -> raw_jobs -> normalise_jobs.py (DeepSeek) -> jobs
-  -> dedupe -> classify_categories -> fetch_logos -> build_site -> site-output/ -> git push -> Cloudflare
+  -> dedupe -> classify_categories -> fetch_logos -> dump_db (4b)
+  -> build_site (link gate) -> site-output/ -> git push -> Cloudflare
 ```
 
 `python scripts/update_pipeline.py [--skip-push]` runs the lot.
@@ -113,7 +124,15 @@ All code in `scripts/`. Root holds `plan.md`, this file, `.env`,
 
 **Core:** `build_site.py` (generator) · `normalise_jobs.py` (DeepSeek, `--source`)
 · `update_pipeline.py` (orchestrator) · `dedupe_jobs.py` · `classify_categories.py`
-· `fetch_logos.py` · `guides_content.py` (blog)
+· `fetch_logos.py` · `guides_content.py` (blog) · `dump_db.py` (text snapshot of
+the curated tables, pipeline step 4b, `--restore` to rebuild)
+
+**Dev tools (not in the pipeline):** `shoot.py` — screenshots every page shape
+at 1440 and 390 with Playwright and reports real horizontal overflow.
+`--only <shape>` · `--path /any/url/` · `--port N` (the default 8123 collides
+with a server left running for review) · `--folds N`. Needs the Playwright
+interpreter, not the pipeline venv:
+`C:/Users/DELL/AppData/Local/Python/bin/python.exe scripts/shoot.py`
 
 **Backfills:** `backfill_platforms.py` (**the platform content floor — closed
 list, refuses to write unless every floor field is present**) ·
@@ -141,6 +160,13 @@ list, refuses to write unless every floor field is present**) ·
 - **`jobs.workable.com/view/...` 404s on HEAD but serves GET.** The link checker falls back; do not regress to HEAD-only.
 - **A network/DNS failure is not evidence a link is dead.** `check_links()` separates them and skips the gate entirely if most checks cannot reach any server. This is what killed the 2026-08-19 run.
 - **Greenhouse descriptions are double-encoded.** `build_site.py` unescapes and strips tags twice.
+- **`page()` escapes the `<title>` and meta description itself.** Passing an already-`esc()`d string double-escapes it — job titles rendered as "Finance &amp;amp; Controller" in the browser tab. For the same reason an HTML entity inside a title string comes out as literal text: 60 platform pages read "&mdash;". Use a real em dash; files are written UTF-8.
+- **Cloudflare `_redirects` defaults an unqualified rule to 302, not 301.** The status code must be written explicitly or a permanent move tells Google the old URL is still canonical. Every rule the site ever served was a 302 until 2026-08-21.
+- **`companies.platform_category` is not a label — it is the switch** at `build_company_page()` that hands a company the full platform template. Set it only when the content floor is genuinely present, or the page renders "Evidence pending verification" with no sign-up button. Directory listing is a separate question: `in_platform_category()` selects on `kind` so all 13 agencies list while only 3 have the floor.
+- **The link gate filters at build time and writes nothing back.** A job with a dead apply link keeps `is_published=1` and just stops rendering, so the DB count and the live page count legitimately differ.
+- **`scripts/dump_db.py` is the only versioned copy of the curated data** (`data/jobs.db` is gitignored binary). It runs as pipeline step 4b. It once sat at the repo root and silently stopped working when the cleanup moved scripts into `scripts/` without re-pointing its path — check it still runs after any reorganisation. `--restore` rebuilds the DB from the two text files and refuses to overwrite an existing one.
+- **Python's `http.server` ignores `_redirects`.** Redirect behaviour is only testable against the deployed site, so verify it after a push, never before.
+- **saremotejobs.co.za 403s the default Python urllib user-agent.** Use curl, or set a browser UA, when fetching the live site to verify.
 - `site-output/assets/style.css` is hand-maintained — edit it directly, it is not regenerated.
 - **`site-output/` is its own git repo**, deployed by Cloudflare Pages on push to `master`.
 
@@ -150,10 +176,13 @@ list, refuses to write unless every floor field is present**) ·
 
 See `plan.md` for the detail. Headlines:
 
-1. **Nothing is committed.** Both repos. This is the biggest risk right now.
-2. Ten remaining agencies need the content floor (only Somewhere, Assist World, HireSava are done).
-3. The other eight platform categories are empty — Testing and Microtask have zero rows and are the most entry-level.
-4. Homepage still has "Browse by Category" second-to-last; it should be at the top.
+1. Ten remaining agencies need the content floor (only Somewhere, Assist World, HireSava are done). **Setting `platform_category` is what grants the floor template — never set it speculatively.**
+2. The other eight platform categories are empty — Testing and Microtask have zero rows and are the most entry-level.
+3. Six page shapes still use the pre-v3 classes: `/companies/`, `/agencies/`, `/categories/` (the index, not the category pages), the guides, and `build_company_page` generally.
+4. Homepage still has "Browse by Category" second-to-last; it should be at the top. Currently *hidden* — the band only renders once a second platform category has members — so this is invisible rather than fixed.
 5. Tier-C long tail (~130 employers) still needs demoting and `noindex`.
 6. **Daily run is at 08:00 SAST = 06:00 UTC, inside DeepSeek's peak window.** Moving it to midday halves the bill for free.
 7. Task Scheduler reliability was already broken before this session and is untouched.
+8. `update_pipeline.py` pushes `site-output/` nightly but **never commits the code repo**, so `data/curated.sql` regenerates each run (step 4b) and sits uncommitted. Wellington has not decided whether an unattended job should push to his repo.
+9. Remote Raven: three of its apply links died in the 2026-08-21 gate, and its page still cites a 410 posting as eligibility evidence. A pattern now, not a one-off.
+10. 88 job titles carry an `SU - ` prefix. Not stripped: `BDR - ` and `CFO - ` sit in the same column and are real titles. Needs someone who knows what SU means.

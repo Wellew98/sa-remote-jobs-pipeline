@@ -1,102 +1,90 @@
 # PLAN — platform-category directory
 
-Updated 2026-08-20. Read `CLAUDE.md` first for rules, state and the traps.
+Updated 2026-08-21. Read `CLAUDE.md` first for rules, state and the traps.
 
 ---
 
-## HANDOFF — read this first (2026-08-21)
+## HANDOFF — read this first (2026-08-21, evening)
 
 ### Where things stand in one line
-The approved redesign is **implemented in the generator and verified in a
-browser, but NOT deployed**. saremotejobs.co.za still serves the old design.
+**Deployed and verified live.** saremotejobs.co.za serves the current build,
+both repos have remotes and are clean, and the database has an offsite copy
+for the first time.
 
-### DO THIS FIRST — one build, then push
-`site-output/` currently holds a build made with `--skip-links`. **Do not push
-it.** The link gate is the whole reason a dead apply link never ships.
+### The state, in numbers
+| | |
+|---|---|
+| Published in DB / live on site | 788 / **777** |
+| Companies (unblocked) / with pages | 168 / 60 |
+| Entry-level | 138 |
+| With a real pay figure | 266 |
+| Agencies listed at `/agencies/` | **13** (3 have the content floor) |
 
-```
-python scripts/build_site.py          # ~10 min, Workable is paced at 1 req/1.5s
-```
-Expect roughly: `Alive ~730 | Dead ~5 | Unreachable ~50`. Unreachable are
-Workable URLs the host throttled; policy is keep-and-retry-next-run. Then:
+777 vs 788 is not a bug: the link gate filters at build time and does not
+write `link_status` back, so 11 jobs with dead apply links stayed published
+in the DB and simply did not render. They are re-checked next run.
 
-```
-cd site-output && git add -A && git commit && git push origin master
-```
-Cloudflare builds on push to `master`. Verify with a real fetch afterwards -
-the homepage hero should read 3 stat rows and a "Start here" strip.
+### Repos — the "only on this machine" risk is closed
+| Repo | Holds | Visibility | Head |
+|---|---|---|---|
+| `Wellew98/sa-remote-jobs` | `site-output/`, deploys via Cloudflare | public | `8270139c` |
+| `Wellew98/sa-remote-jobs-pipeline` | code + `data/curated.sql` | **private** | `9e6c6ca` |
 
-### What changed, and where to look
-Two of ten page shapes were rebuilt to the canvas artboards:
+Private because `curated.sql` is the entire curated database. The asset is the
+data, not the code. Think about that dump before ever making it public.
 
-| Page | Before | After |
-|---|---|---|
-| Homepage `build_home()` | 5,808px | 3,363px |
-| Platform, many roles | 41,379px | 12,003px |
-| Platform, no roles | — | sidebar added |
+### What shipped this session
+- **Job pages rebuilt.** 4,829px → 1,862px. Leads with the stored `summary`
+  (present on 787 of 788 rows and never rendered before); the scraped posting
+  folds away but stays whole in the DOM and in the JSON-LD. Eligibility is a
+  quoted callout, not a coloured pill. Pay prints the parsed figure above the
+  posting's own sentence so the parse is auditable. Apply is in a sticky
+  sidebar. 765 of 788 gained a "More from {company}" block.
+- **Category pages rebuilt.** Entry-level in full as rows, the rest as a
+  ledger with pay. Three of eight categories have no entry-level roles, so
+  that band drops out rather than rendering hollow.
+- **`/platforms/agencies/` → `/agencies/`**, both old URLs 301'd. The hub is
+  gated, not deleted, and returns automatically once a second category has
+  members — `/agencies/` will not move again when it does.
+- **All 13 agencies listed**, up from 3.
+- **Platform-page roles span full width and render 3-up.** Somewhere:
+  11,822px → 8,502px.
+- **Back links on every company page**, routed by category so an employer
+  never reads "back to Agencies".
 
-- **Homepage**: left-aligned hero + record card, "Start here" routing strip,
-  `.ent-card` grid, entry-level as a **list**, recent postings as a **ledger**,
-  guides in a split band. The old page ran seven identical centred sections and
-  28 cards of equal weight, which routed nobody.
-- **Platform page**: sticky sidebar (at-a-glance, sign-up, contents) so the
-  page uses the full 1440 and the CTA never scrolls away. Entry-level roles in
-  full, the rest behind a `<details>` fold - all 427 stay in the DOM and the
-  sitemap, the fold is display only.
-- **CSS** lives in `site-output/assets/style.css` under a marked
-  `v3 (2026-08-21)` block. That file is hand-maintained and is **only** in the
-  site-output repo - do not lose it.
-- **Artboard sources** are in `design/*.dc.html` + `canvas.json`. Edit those and
-  re-seed; never edit the published canvas HTML.
-
-### NOT redesigned yet — the obvious next job
-These still use the old card classes and look different from the two new pages:
-`/companies/`, `/platforms/`, `/platforms/agencies/`, `/categories/*`, the job
-pages, `/guides/`. The card sheet in the canvas already resolves six card
-classes into three; only `.ent-card` has been applied so far. Doing
-`/companies/` and `/categories/` next would make the site consistent.
-
-### Also fixed this session
-- **Every company has a real logo** (60 of 60, checked by eye). `fetch_logos.py`
-  only guessed at favicons - Cherry Assistant showed a generic black triangle,
-  three companies showed initials. There is now a curated `LOGO_OVERRIDES` map
-  that wins outright, plus `--only slug,slug` and `--force` to bypass the 7-day
-  freshness gate that meant a newly added company never got a logo at all.
-- **22 truncated dates repaired.** `normalise_jobs.py` did `published[:10]`,
-  correct for an ISO timestamp and destructive for anything else: "August 11,
-  2026" was stored as "August 11," and rendered on the site *and in JSON-LD
-  datePosted* as a broken date. All 22 recovered exactly from
-  `raw_jobs.payload`; the parser is now `to_iso_date()`, which returns None
-  rather than a guess.
-- **Link checker no longer trusts a 429.** A throttled board could push a dead
-  role past the gate - three 410 Gone roles were live. Now per-host pacing
-  (`HOST_LIMITS`), backoff, and a still-throttled URL counts as unconfirmed
-  rather than alive.
-- **`scripts/shoot.py`** - screenshots every page shape at 1440 and 390 with
-  Playwright and reports real horizontal overflow. Needs the Playwright
-  interpreter, not the pipeline venv:
-  `C:/Users/DELL/AppData/Local/Python/bin/python.exe scripts/shoot.py`
-- `build_site.py --skip-links` for fast design iteration. Never deploy one.
+### Corrections that were not design work
+- 252 titles carried source requisition IDs into the H1, `<title>` and
+  JSON-LD. `clean_title()` strips digit runs of 5+; 1- and 4-digit ones are
+  left alone so "Support Analyst - 2024" survives.
+- One published salary was wrong: Turing stored `USD 80-150/yr` where the note
+  read `$80-$150K/yr`. Corrected. `fmt_pay()` now refuses to print a figure
+  whose magnitude is impossible for its period and reports it at build time.
+- Page titles were double-escaped sitewide; 60 platform pages showed a literal
+  `&mdash;`.
+- **All 813 redirects were 302, not 301** — Cloudflare's default for an
+  unqualified rule, despite the docstring. Only visible against the deployed
+  site.
+- `scripts/dump_db.py` had stopped existing: the 2026-08-20 cleanup moved
+  scripts into `scripts/` without re-pointing its DB path, then deleted it.
+  The text copy of the curated layer had been frozen since 17 August and its
+  `schema.sql` predated the schema change, so a restore would have produced a
+  database the build could not read. Restored, wired in as pipeline step 4b,
+  restore path tested.
 
 ### Two decisions waiting on Wellington
-1. One Somewhere row parses as **USD 30,000-100,000/month** from a posting that
-   reads `R30,000-R100,000+ USD per month` - rand symbols, USD label, and the
-   normaliser believed the USD. Median is $1,500 and the 90th percentile
-   $2,500, so this single row is the whole reason the raw range looks absurd.
-   Correct the row, or leave it as the source states it?
-2. Remote Raven's page cites a now-410 Workable posting as its eligibility
-   evidence. Needs a live source URL.
+1. One Somewhere row parses as **USD 30,000-100,000/month** from a posting
+   that reads `R30,000-R100,000+ USD per month`. Correct the row, or leave it
+   as the source states it?
+2. Remote Raven cites a now-410 posting as its eligibility evidence, and three
+   of its apply links died in this build's gate. Needs a live source, or a
+   harder look at whether it belongs.
 
-### Still open from before
-- Tier-C long tail (~130 employers) needs demoting and `noindex`.
-- Eight platform categories are still empty. The homepage category band is
-  written and stays hidden until a second category has members - no edit needed
-  when they fill.
-- Daily run is at 06:00 UTC, inside DeepSeek's peak window.
-- The **code repo has no git remote**: everything but `site-output/` exists only
-  on this machine.
-
----
+### NOT redesigned yet — the obvious next job
+`/companies/`, `/agencies/` itself, `/categories/` (the index), the guides, and
+`build_company_page` generally still use the pre-v3 classes. `/companies/` is
+the biggest: it still uses `.company-card--featured`, whose absolutely
+positioned stamp forces `padding-right:76px` on the name and leaves every row
+ragged — the exact bug `.ent-card` was built to fix.
 
 ## The product
 
@@ -167,14 +155,7 @@ checked against its own site. Failures are recorded as rejected, not published t
 
 ## NEXT SESSION — do these in order
 
-### 1. Commit. Before anything else.
-Nothing from this session is committed in either repo. `main` carries three
-modified scripts, four new scrapers, `backfill_platforms.py`, a schema change,
-`plan.md`, a rewritten `CLAUDE.md`, and 36 deleted `archive/` files.
-`site-output/` has a full rebuild. **Ask Wellington before pushing** — the live
-site is deliberately still on the old build.
-
-### 2. Finish the content floor for the remaining ten agencies
+### 1. Finish the content floor for the remaining ten agencies
 Add entries to `PLATFORMS` in `scripts/backfill_platforms.py`. It validates the
 floor and refuses to write if a field is missing, so a thin entry cannot slip in.
 Research each against its own site: eligibility quote + source URL, real pay or
@@ -183,18 +164,26 @@ the real seniority mix (`select seniority, count(*) ... group by 1`), signup URL
 
 Then `python scripts/backfill_platforms.py` and rebuild.
 
-### 3. Homepage — Browse by Category to the top
-Currently second-to-last in `build_home()` (`scripts/build_site.py`). Wellington
+**Do not shortcut this by setting `platform_category` directly.** That column
+doubles as the switch that hands a company the full platform template, so
+setting it without the floor produces a page reading "Evidence pending
+verification" with no sign-up button. Being listed at `/agencies/` is already
+handled separately — `in_platform_category()` selects on `kind`.
+
+### 2. Homepage — Browse by Category to the top
+Currently second-to-last in `build_home()` (`scripts/build_site.py`), and
+currently *invisible* — the band only renders once a second platform category
+has members, so this reads as fixed when it is not. Wellington
 asked for it at the top, sliced by **platform category**, with **AI Training as
 its own section**. Then: platforms, verified companies, entry-level roles,
 latest jobs, guides. No all-jobs list, ever.
 
-### 4. Tier-C long tail
+### 3. Tier-C long tail
 ~130 unresearched employers. Demote off the main browse, `noindex` pages with
 fewer than ~3 jobs, drop them from the sitemap. Pages stay live so apply links
 keep working. Nothing gets unpublished.
 
-### 5. Then the empty categories
+### 4. Then the empty categories
 Testing and Microtask first — the most entry-level, and we have none of them.
 These platforms have **no job boards at all**; you sign up and start. That is
 research and writing, not scraping, and it is the bulk of the remaining work.
@@ -207,6 +196,16 @@ research and writing, not scraping, and it is the bulk of the remaining work.
 - SupportYourApp and Globaltize: existing Workable scraper, never pointed at them. Low yield (~3 jobs) but nearly free.
 - 26 published jobs have `category` NULL (target was under 10).
 - Task Scheduler reliability — broken before this session, untouched.
+- `update_pipeline.py` pushes `site-output/` nightly but never commits the code
+  repo, so `data/curated.sql` regenerates each run (step 4b) and then sits
+  uncommitted. Wellington has not decided whether an unattended job should
+  push to his repo.
+- 88 titles carry an `SU - ` prefix. Not stripped, because `BDR - ` and
+  `CFO - ` are in the same column and are real titles. Needs someone who knows
+  what SU stands for.
+- Every job card repeats the company name, including on that company's own
+  page — 94 cards reading "Assist World" under Assist World's own heading.
+  That slot could carry pay instead.
 - Assist World's 94 jobs have no pay figures at all; none of their postings state one.
 
 ---
