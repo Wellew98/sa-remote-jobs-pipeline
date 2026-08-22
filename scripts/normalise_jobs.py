@@ -584,6 +584,7 @@ def main():
                    "prompt_cache_hit_tokens": 0, "prompt_cache_miss_tokens": 0}
     cost_total = [0.0]          # list so the closure above can mutate it
     served_by = {}
+    cost_by_provider = {}   # provider name -> summed cost_usd, for the split below
     truncated = []
 
     with ThreadPoolExecutor(max_workers=5) as pool:
@@ -601,6 +602,9 @@ def main():
                 for k in usage_total:
                     usage_total[k] += u.get(k, 0)
                 cost_total[0] += m.get("cost_usd", 0.0)
+                if m.get("provider"):
+                    cost_by_provider[m["provider"]] = (
+                        cost_by_provider.get(m["provider"], 0.0) + m.get("cost_usd", 0.0))
                 if m.get("provider"):
                     served_by[m["provider"]] = served_by.get(m["provider"], 0) + 1
                 if m.get("truncated_chars"):
@@ -748,8 +752,23 @@ def main():
     if served_by:
         print("  Served by: %s" % ", ".join(
             "%s x%d" % (k, v) for k, v in sorted(served_by.items(), key=lambda x: -x[1])))
-    print("  Cost: $%.6f%s" % (cost_total[0],
-                               "  (free tier)" if cost_total[0] == 0 else ""))
+    # A single "Cost:" number cannot be read safely, and this line has now been
+    # wrong in BOTH directions. It once priced Cerebras at zero, so a real charge
+    # printed as "free" - that is how $0.02 was spent unnoticed. Pricing every
+    # provider properly then made the opposite error: a Gemini free-tier run
+    # printed "Cost: $0.041885", which is the LIST price of tokens nobody was
+    # billed for. Charged and notional are different facts, so they get
+    # different lines and the free tiers are named.
+    paid_names = {p["name"] for p in llm_provider.PROVIDERS if p.get("paid")}
+    charged = sum(v for k, v in cost_by_provider.items() if k in paid_names)
+    notional = sum(v for k, v in cost_by_provider.items() if k not in paid_names)
+    print("  Cost charged:  $%.6f%s" % (
+        charged, "   (nothing billable ran)" if charged == 0 else
+                 "   <- REAL MONEY, paid provider"))
+    if notional:
+        free_used = sorted(k for k in cost_by_provider if k not in paid_names)
+        print("  Not charged:   $%.6f at list price, on the free tier of %s"
+              % (notional, ", ".join(free_used)))
     if truncated:
         print("  TRUNCATED to fit context: %d row(s)" % len(truncated))
         for uid, n in truncated[:5]:
