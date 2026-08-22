@@ -288,6 +288,83 @@ PLATFORMS = [
         ),
         signup_url="https://experts.afterquery.com/apply?ref=JODYcTrywkdToxJjwkfh757cQP82",
     ),
+    dict(
+        slug="prolific", name="Prolific",
+        platform_category=CATEGORY_AI_TRAINING,
+        domain="prolific.com",
+        # Not hard because the work is hard - the tasks are surveys and
+        # evaluations anyone can do. Hard because the door is shut: South Africa
+        # is not on the supported-country list, so a new sign-up joins a
+        # waitlist that Prolific says is not a queue.
+        difficulty="hard",
+        # THE ONE ENTRY HERE THAT DOES NOT ACCEPT SOUTH AFRICANS. Listed anyway,
+        # deliberately: every "make money online in South Africa" article
+        # recommends Prolific, and "we checked, and the answer is no" is the
+        # most useful thing this site can say about it.
+        sa_accepted=0,
+        description=(
+            "Research platform, co-founded at Oxford in 2014, that pays people to take part in "
+            "online studies — behavioural research, product and brand feedback, and AI "
+            "evaluation work. You are not hired and there is no employer: researchers publish "
+            "studies, you pick the ones you want, and you are paid per study. Prolific says a "
+            "new task is published every two minutes, and that it pays \"real money, no gift "
+            "cards or cashback\". The AI training work is seasonal rather than constant; the "
+            "steady base is academic and market research."
+        ),
+        sa_quote=(
+            "South Africa is not on Prolific's supported-country list, and this is the one "
+            "platform in this directory where the answer is no. Their eligibility page names 48 "
+            "countries, from Australia to the United States; South Africa is not among them. "
+            "\"Prolific is open to participants from most Organisation for Economic "
+            "Co-operation and Development (OECD) countries\" — and South Africa is not an OECD "
+            "member. Their waitlist page is blunter: \"You may also be added to the waitlist if "
+            "you don't meet Prolific's prescreening criteria, or if you reside in a country not "
+            "supported by Prolific, such as a non OECD country.\" Everyone now joins through "
+            "that waitlist, and Prolific states it \"isn't a queue, so your position doesn't "
+            "change over time\". South Africans who joined years ago are still working and "
+            "being paid — the restriction tightened later — but someone signing up from South "
+            "Africa today should expect to wait rather than to start. Eligibility is judged on "
+            "where you live, not your passport. We list Prolific because it is recommended "
+            "everywhere, and this is the fact worth knowing before you spend an evening on it."
+        ),
+        evidence_urls=[
+            "https://participant-help.prolific.com/en/articles/445007-who-can-participate-in-studies-on-proli",
+            "https://participant-help.prolific.com/en/articles/445008-what-is-the-sign-up-waitlist",
+            "https://www.prolific.com/participants"],
+        pay_note=(
+            "Per study, not per hour, and Prolific publishes no rate card — each study shows "
+            "its own reward and estimated time before you accept it. They claim to \"offer "
+            "higher payment than many other survey platforms\" but put no figure to it. "
+            "Balances are held in GBP and USD, shown in GBP unless you have a US address. This "
+            "is supplementary income rather than a salary: it is paid in small amounts per "
+            "completed study, and how much there is depends on how many researchers currently "
+            "want your demographic."
+        ),
+        payment_methods=(
+            "PayPal only. You must connect a PayPal account before you can cash out, and "
+            "Prolific pays nothing any other way — \"You'll always receive cash, never gift "
+            "cards or points.\" The minimum cash-out is a combined GBP and USD balance of "
+            "£6/$6. Earnings sit in \"pending\" until the researcher approves your submission, "
+            "which can take up to 22 days, and a rejected submission is removed rather than "
+            "paid. After your first four cash-outs Prolific says payments transfer instantly. "
+            "PayPal works differently in South Africa from most of the countries Prolific "
+            "serves — check how funds would actually reach your bank before counting on this."
+        ),
+        intake_note=(
+            "There is no application to pass — there is a queue to be picked from, and for a "
+            "South African resident that is the whole difficulty. Prolific's own steps: \"Join "
+            "our waitlist in 3 minutes\", then \"once tasks are available, you'll get an "
+            "exclusive invite\", then a 15-minute identity verification and a short practice "
+            "task, then you start. You have no account at all until the invitation arrives — "
+            "so password resets and logins will not work while you wait. Invitations go out by "
+            "demographic demand, not by how long you have waited: \"some people get invited "
+            "within hours, while others wait months or longer\", and support cannot tell you "
+            "your position because there is no position to tell. Combine that with South Africa "
+            "being outside the supported list and the honest expectation is a wait with no "
+            "guaranteed end."
+        ),
+        signup_url="https://www.prolific.com/participants",
+    ),
 ]
 
 ALLOWED_DIFFICULTY = {"easy", "medium", "hard"}
@@ -361,7 +438,13 @@ def main():
                 description       = COALESCE(NULLIF(?, ''), description),
                 sa_quote          = ?,
                 intake_note       = COALESCE(NULLIF(?, ''), intake_note),
-                sa_accepted       = 1,
+                -- Was hard-coded to 1. Prolific is the case that broke it: a
+                -- platform can be worth listing and still NOT accept South
+                -- African residents. Defaults to 1, set sa_accepted=0 to say
+                -- otherwise. (build_site.py reads this column but currently
+                -- renders nothing from it - do not rely on it to tell the
+                -- reader anything; sa_quote is what the page shows.)
+                sa_accepted       = ?,
                 -- Supplied value WINS, as description does. It used to be
                 -- COALESCE(payment_methods, ?), so existing text could never be
                 -- corrected here - and Mercor's said rates "commonly run
@@ -375,7 +458,8 @@ def main():
                 updated_at        = ?
             WHERE id = ?""",
             (p["platform_category"], p["difficulty"], p["pay_note"], p["signup_url"], now,
-             p["description"], p["sa_quote"], p.get("intake_note"), p.get("payment_methods"),
+             p["description"], p["sa_quote"], p.get("intake_note"),
+             1 if p.get("sa_accepted", 1) else 0, p.get("payment_methods"),
              json.dumps(ev), p["signup_url"], p.get("domain"),
              datetime.now(timezone.utc).isoformat(timespec="seconds"), row[0]))
         updated += 1

@@ -1273,13 +1273,24 @@ def build_platform_page(comp, jobs):
 <p class="roles__note">Entry-level first, in full. Everything else is folded away so this page stays readable.</p>
 {roles_body}</section>"""
     else:
+        # Two empty states, because the reassuring one is a lie on a platform
+        # that does not accept South Africans. Prolific IS a queue you wait in -
+        # saying otherwise directly contradicted its own eligibility section on
+        # the same page.
+        if col(comp, "sa_accepted") == 0:
+            empty_body = f"""<p><strong>We list no roles here, and that is the point.</strong>
+{name} is not currently open to people living in South Africa &mdash; read the section above
+before you spend time on it.</p>
+<p style="margin-top:10px">Nothing stops you registering, but expect to wait rather than to start.</p>"""
+        else:
+            empty_body = f"""<p><strong>Nothing open here right now &mdash; and that is normal.</strong> {name} is a platform you
+join, not a queue you wait in. Roles come and go faster than we re-check them, so an empty list here
+does not mean an empty board there.</p>
+<p style="margin-top:10px">Sign up directly and you will be considered as roles come in.</p>"""
         roles_html = f"""<section class="roles" id="roles">
 <div class="roles__head"><h2>Open roles</h2><span class="roles__count">None listed with us</span></div>
 <div class="platform-empty">
-<p><strong>Nothing open here right now &mdash; and that is normal.</strong> {name} is a platform you
-join, not a queue you wait in. Roles come and go faster than we re-check them, so an empty list here
-does not mean an empty board there.</p>
-<p style="margin-top:10px">Sign up directly and you will be considered as roles come in.</p>
+{empty_body}
 </div></section>"""
 
     toc = ['<li><a href="#eligibility">Can a South African join?</a></li>',
@@ -1292,8 +1303,20 @@ does not mean an empty board there.</p>
 
     side_cta = ""
     if signup:
-        side_cta = f"""<a href="{esc(signup)}" class="btn btn--primary" target="_blank" rel="noopener">Sign up on {name} &rarr;</a>
-<p class="side-note">You apply on {name}&rsquo;s own site. We are not the employer and never charge you.</p>"""
+        # Do not offer "Sign up" where signing up is not what happens. On a
+        # platform closed to South African residents the honest button is the
+        # waitlist, and the note has to say so rather than implying a route in.
+        if col(comp, "sa_accepted") == 0:
+            cta_label = f"Join the {name} waitlist &rarr;"
+            cta_note = (f"{name} does not currently accept people living in South Africa. "
+                        "You can register, but expect a wait. We are not the employer and "
+                        "never charge you.")
+        else:
+            cta_label = f"Sign up on {name} &rarr;"
+            cta_note = (f"You apply on {name}&rsquo;s own site. We are not the employer "
+                        "and never charge you.")
+        side_cta = f"""<a href="{esc(signup)}" class="btn btn--primary" target="_blank" rel="noopener">{cta_label}</a>
+<p class="side-note">{cta_note}</p>"""
 
     body = f"""<div class="plat-wrap plat-wrap--split">
 <div class="plat-main">
@@ -1878,7 +1901,16 @@ def main():
         LEFT JOIN jobs j ON j.company_id = c.id AND j.is_published = 1
         WHERE COALESCE(c.blocked, 0) = 0
         GROUP BY c.id
-        HAVING job_count > 0 OR c.tier = 'A' OR EXISTS (
+        HAVING job_count > 0 OR c.tier = 'A'
+            -- A company that has earned the content floor ALWAYS gets a page.
+            -- platform_category is only set when every floor field is present,
+            -- so this is the site's own statement that the page stands on its
+            -- own without jobs - which is the entire point of a platform page.
+            -- Prolific found this: tier B, zero jobs, full floor, and the build
+            -- silently wrote no page at all. micro1, Mercor and AfterQuery only
+            -- escaped because retired listings happen to point at them.
+            OR c.platform_category IS NOT NULL
+            OR EXISTS (
             -- A company we 301 retired listings TO must keep its page, or the
             -- redirect lands on a 404. Retiring the 39 platform listings took
             -- all 7 platforms to job_count 0, and without this clause the
