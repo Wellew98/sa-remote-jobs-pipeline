@@ -41,9 +41,16 @@ one is "All Jobs" — that is the firehose this site deliberately avoids.
 
 **Ideal user:** an entry-level South African looking for their first remote job.
 
-**Monetisation is out of scope** until there is real traffic. No email lists,
-affiliate links, referral fees or subscriptions yet. Free is a sequencing
-decision, not a permanent one.
+**Monetisation is mostly out of scope** until there is real traffic. No email
+lists or subscriptions yet. Free is a sequencing decision, not a permanent one.
+
+**Exception, Wellington 2026-08-22: referral links are now wanted on every
+outbound link.** AfterQuery's sign-up already carries his code. This reverses the
+old "no affiliate links" rule — do not revert it back. **He supplies every code
+himself; never sign him up for anything.** The site never charges the reader, and
+a referral must never change which platform we recommend or what we say about it:
+Prolific is listed saying South Africans cannot join, and that stays true whether
+or not a code is ever attached to it.
 
 ---
 
@@ -73,18 +80,30 @@ World's first pass). **Identical evidence repeated across rows is the tell.**
 
 ---
 
-## STATE (verified 2026-08-21 against the DB and the live site)
+## STATE (verified 2026-08-22 against the DB)
 
-- **788 published in the DB, 777 live.** Not a discrepancy — the link gate
-  filters at build time and does **not** write `link_status` back, so 11 jobs
-  with dead apply links stayed `is_published=1` and were simply not rendered.
-  They get re-checked next run. **Quote 777 for the site, 788 for the DB.**
-- 168 companies (Remote Recruitment blocked), **60 have pages** — the rest are
-  Tier-C with no live roles. 138 entry-level, 266 with real pay figures.
-- Somewhere 427 · Assist World 94 · VirtuHire 83 · Micro1 26 · Cherry Assistant 21 · Remote Raven 14
-- Integrity gates all clean: 0 non-remote, 0 unknown/excluded, 0 empty evidence published
-- **Somewhere is 54% of inventory.** Accepted deliberately; the cure is more sources, not fewer jobs.
-- **Live site is current.** Deployed 2026-08-21, `sa-remote-jobs@8270139c`.
+- **838 published in the DB. The live site is OLDER than this** — nothing has
+  been deployed since 2026-08-21. Every build on 08-22 used `--skip-links` and
+  is deliberately not deployable; a full `update_pipeline.py` run gates a deploy.
+- The link gate now **writes `link_status` back** and unpublishes on the second
+  consecutive dead verdict, so the old 788-vs-777 gap is closed by design.
+- **6 companies hold the content floor**, up from 3: Assist World and Somewhere
+  (agencies), micro1, Mercor, AfterQuery and Prolific (AI training).
+- **Platform job listings are retired.** 39 listings across 7 platforms were
+  unpublished on 08-22 and stamped `retired_reason='platform_listing'`. 35 of
+  them cited `Remote (Global)`, a label our own importer wrote. Platforms get a
+  page, not a feed. Their old URLs 404 — redirects were removed deliberately
+  because the site has no traffic and is not indexed.
+- **Prolific is listed and does NOT accept South Africans** (`sa_accepted=0`) —
+  the first such entry. South Africa is absent from their 48-country supported
+  list. Listed because saying "we checked, the answer is no" is the point.
+- **HireSava is `kind='board'`, not an agency.** It republishes other companies'
+  listings — its job pages carry a "Cherry Assistant" badge against roles from a
+  company we already list directly. Zero jobs in our DB, no scraper.
+- **Somewhere is ~50% of inventory.** Accepted deliberately; the cure is more
+  sources, not fewer jobs.
+- 92 orphan jobs (company_id pointing at deleted companies). Pre-existing, none
+  published.
 - **Both repos have remotes and are clean.**
   `sa-remote-jobs` (public) is `site-output/` → Cloudflare.
   `sa-remote-jobs-pipeline` (**private**) is the code + `data/curated.sql`.
@@ -174,7 +193,10 @@ list, refuses to write unless every floor field is present**) ·
 - **Greenhouse descriptions are double-encoded.** `build_site.py` unescapes and strips tags twice.
 - **`page()` escapes the `<title>` and meta description itself.** Passing an already-`esc()`d string double-escapes it — job titles rendered as "Finance &amp;amp; Controller" in the browser tab. For the same reason an HTML entity inside a title string comes out as literal text: 60 platform pages read "&mdash;". Use a real em dash; files are written UTF-8.
 - **Cloudflare `_redirects` defaults an unqualified rule to 302, not 301.** The status code must be written explicitly or a permanent move tells Google the old URL is still canonical. Every rule the site ever served was a 302 until 2026-08-21.
-- **`companies.platform_category` is not a label — it is the switch** at `build_company_page()` that hands a company the full platform template. Set it only when the content floor is genuinely present, or the page renders "Evidence pending verification" with no sign-up button. Directory listing is a separate question: `in_platform_category()` selects on `kind` so all 13 agencies list while only 3 have the floor.
+- **A platform's public ATS board is usually its own staff hiring.** AfterQuery, Braintrust and Turing all run public boards full of "Chief of Staff" and "Cloud Infrastructure Engineer" — San Francisco jobs, not contributor work. Vetto's is the opposite: every posting is an expert gig. Never present a board count as work the reader can take without reading the titles first. A 200 response is not identity: a Greenhouse board named `ethos` returning 0 jobs proves nothing about which Ethos it is.
+- **The expert site is often a different site.** `afterquery.com` is corporate; the work lives at `experts.afterquery.com`, a client-rendered app that returns nothing but a `<title>` to curl. When a fetch comes back empty, drive it with Playwright (`C:/Users/DELL/AppData/Local/Python/bin/python.exe`) and read `document.body.innerText`. **Encode prints ASCII-safe** — a stray `\u200b` killed a run outright on the cp1252 console.
+- **The identical-evidence tell struck twice more on 08-22.** 16 Mercor rows shared one `sa_evidence` string that no posting contains, and 35 of the 39 retired platform listings cited `Remote (Global)` — a label our own importer wrote. Both had been on the site. **When evidence repeats verbatim across rows, it was synthesised, not quoted.**
+- **`companies.platform_category` is not a label — it is the switch** at `build_company_page()` that hands a company the full platform template, and since 08-22 it also **guarantees the page is built at all**. Prolific found that: tier B, zero jobs, full floor, and the build silently wrote no page — the screenshot was a 404 that looked like a short page. Always open the page you just claimed to have made. Set it only when the content floor is genuinely present, or the page renders "Evidence pending verification" with no sign-up button. Directory listing is a separate question: `in_platform_category()` selects on `kind` so all 13 agencies list while only 3 have the floor.
 - **The link gate filters at build time and writes nothing back.** A job with a dead apply link keeps `is_published=1` and just stops rendering, so the DB count and the live page count legitimately differ.
 - **`scripts/dump_db.py` is the only versioned copy of the curated data** (`data/jobs.db` is gitignored binary). It runs as pipeline step 4b. It once sat at the repo root and silently stopped working when the cleanup moved scripts into `scripts/` without re-pointing its path — check it still runs after any reorganisation. `--restore` rebuilds the DB from the two text files and refuses to overwrite an existing one.
 - **Python's `http.server` ignores `_redirects`.** Redirect behaviour is only testable against the deployed site, so verify it after a push, never before.
@@ -188,10 +210,26 @@ list, refuses to write unless every floor field is present**) ·
 
 See `plan.md` for the detail. Headlines:
 
-1. Ten remaining agencies need the content floor (only Somewhere, Assist World, HireSava are done). **Setting `platform_category` is what grants the floor template — never set it speculatively.**
-2. The other eight platform categories are empty — Testing and Microtask have zero rows and are the most entry-level.
+0. **A live guide publishes a fabricated figure.** `guides_content.py`, post
+   `ai-training-platforms-that-accept-south-africans`, says micro1 pays "$50–$200
+   per hour" — invented by the corrupted salary strings — and claims five
+   platforms "all accept South African applicants" with nothing behind it. It
+   also needs Prolific corrected. Every fact needed to fix it now exists on the
+   four platform pages. **Highest priority: it is a Rule 6 breach serving now.**
+1. **Six platform-kind companies still need the floor**, one at a time with
+   Wellington approving each: Braintrust, Turing, Vetto, Ethos, SME Careers,
+   RemoExperts. Expect some to come back unevidenceable — that is a valid
+   answer. Ten agencies also still lack it, including VirtuHire (83 live jobs)
+   and Hire Hangar (75). **`platform_category` grants the floor template AND now
+   guarantees a page — never set it speculatively.**
+2. **Referral codes go on all outbound links** (Wellington, 2026-08-22).
+   AfterQuery's is live. This **contradicts the monetisation line above**, which
+   he has changed — update it rather than reverting the work. He supplies every
+   code; never sign him up for anything.
 3. Six page shapes still use the pre-v3 classes: `/companies/`, `/agencies/`, `/categories/` (the index, not the category pages), the guides, and `build_company_page` generally.
-4. Homepage still has "Browse by Category" second-to-last; it should be at the top. Currently *hidden* — the band only renders once a second platform category has members — so this is invisible rather than fixed.
+4. The `/platforms/` browse hub went live on 08-22 when AI Training became the
+   second populated category — **nobody has reviewed it.** Homepage still has
+   "Browse by Category" second-to-last; it should be at the top.
 5. Tier-C long tail (~130 employers) still needs demoting and `noindex`.
 6. **Daily run moves to GitHub Actions** (`.github/workflows/daily.yml`, written, inert until its secrets exist). The Windows task completed 3 of its last 8 attempts.
 7. Task Scheduler reliability was already broken before this session and is untouched.
