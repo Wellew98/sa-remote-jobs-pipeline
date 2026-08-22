@@ -35,3 +35,5 @@ logs/*.log
 design/sa-remote-jobs-redesign.html
 data/jobs.db-shm
 data/jobs.db-wal
+data/*.bak-shm
+data/*.bak-wal
