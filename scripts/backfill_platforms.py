@@ -170,6 +170,68 @@ PLATFORMS = [
         ),
         signup_url="https://micro1.ai/experts",
     ),
+    dict(
+        slug="mercor", name="Mercor",
+        platform_category=CATEGORY_AI_TRAINING,
+        domain="mercor.com",
+        # Wellington's call, 2026-08-22, and the listings bear it out: the open
+        # roles are Biostatistician, Pharmacologist, Clinical Regulatory Expert.
+        # Applying is easy; being picked needs a real professional record.
+        difficulty="hard",
+        description=(
+            "San Francisco marketplace — \"organizing human intelligence to power the AI "
+            "economy\" — that matches professionals to AI training and evaluation projects for "
+            "AI labs. In their own words: \"Mercor connects professionals to AI training "
+            "projects. We partner with leading AI companies to train and evaluate advanced "
+            "models through human expertise.\" You apply once and are matched to projects "
+            "rather than hired into a job. The work is graduate-level and up — the board today "
+            "runs to biostatisticians, pharmacologists, clinical regulatory specialists, "
+            "lawyers and senior engineers — so this is not a first-remote-job platform. Founded "
+            "2023."
+        ),
+        sa_quote=(
+            "Mercor does not name South Africa, and we will not pretend otherwise. What it says "
+            "is \"work on your schedule from anywhere you choose\", and what its own listing "
+            "data shows is better evidence than the slogan: of 408 live roles we read on their "
+            "board on 2026-08-22, 263 carried no country restriction at all and are therefore "
+            "open to a South African. Of the 145 that were restricted, 97 were United States "
+            "only and exactly one named South Africa (ZAF) among about 180 eligible countries. "
+            "So you are eligible for most of the board by the absence of a restriction, not "
+            "because Mercor invites South Africans. Check the eligible countries on the "
+            "individual listing before you spend time on it."
+        ),
+        evidence_urls=["https://www.mercor.com/experts",
+                       "https://work.mercor.com/explore"],
+        pay_note=(
+            "Mercor advertises an \"average contracted rate $109/hr\" on its experts page. The "
+            "live board is lower than that headline: across the 392 hourly roles we read on "
+            "2026-08-22, the midpoint of the advertised range was a median of $80/hr, and "
+            "across the 254 hourly roles with no country restriction — the ones a South African "
+            "can actually take — a median of $72/hr, ranging $14 to $250. US-restricted roles "
+            "pay better, at a median of $84. Their $109 figure may reflect rates actually "
+            "agreed rather than advertised, which can run above the posted minimum; we quote "
+            "what the listings say. Most roles are hourly, a few are per-task or a one-off fee."
+        ),
+        payment_methods=(
+            "Weekly. Mercor's experts page states \"Get paid weekly for contributing your "
+            "expertise\" and advertises \"daily payouts $4M+\" across the platform. The payment "
+            "rail itself is not published — no Deel, Wise, PayPal or wire is named on any page "
+            "we could reach, and their terms and FAQ pages return 404. Ask how you will be paid "
+            "into South Africa before you accept a contract."
+        ),
+        intake_note=(
+            "Three steps in Mercor's own words: \"1. Create a profile — sign up for Mercor to "
+            "create a professional profile. 2. Take AI assessments. 3. Find opportunities.\" "
+            "You are assessed by their AI rather than interviewed by a person — only 3 of the "
+            "408 live roles we read had a scheduled interview attached. \"Apply once and "
+            "receive offers that match your qualifications.\" The gate is not the application, "
+            "it is your professional record: these are expert seats and the platform matches on "
+            "verified expertise. Worth knowing before you apply — 291 of those 408 listings hid "
+            "the client's name, so you often will not know who you would be working for until "
+            "later in the process."
+        ),
+        signup_url="https://www.mercor.com/experts",
+    ),
 ]
 
 ALLOWED_DIFFICULTY = {"easy", "medium", "hard"}
@@ -244,7 +306,13 @@ def main():
                 sa_quote          = ?,
                 intake_note       = COALESCE(NULLIF(?, ''), intake_note),
                 sa_accepted       = 1,
-                payment_methods   = COALESCE(payment_methods, ?),
+                -- Supplied value WINS, as description does. It used to be
+                -- COALESCE(payment_methods, ?), so existing text could never be
+                -- corrected here - and Mercor's said rates "commonly run
+                -- $65-$120/hr", a figure on no page of theirs. Researched text
+                -- must be able to replace unresearched text. Passing None still
+                -- preserves whatever is already there.
+                payment_methods   = COALESCE(NULLIF(?, ''), payment_methods),
                 evidence_urls     = ?,
                 referral_url      = COALESCE(NULLIF(referral_url, ''), ?),
                 domain            = COALESCE(NULLIF(domain, ''), ?),
