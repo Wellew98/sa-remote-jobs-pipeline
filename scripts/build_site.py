@@ -60,6 +60,14 @@ PLATFORM_BROWSE = ("/agencies/", "Agencies")
 # template are two different questions, so they are answered separately.
 PLATFORM_CATEGORY_KINDS = {"agencies": {"agency"}}
 
+# What a company IS, in one word, wherever the site labels one. 'board' was
+# added 2026-08-22 for HireSava: it republishes other companies' listings
+# rather than placing anyone, so calling it an Agency claimed it finds you work.
+# A kind outside PLATFORM_CATEGORY_KINDS keeps its own company page but stops
+# appearing in a browse category it does not belong to.
+KIND_LABELS = {"agency": "Agency", "platform": "Platform",
+               "employer": "Employer", "board": "Job board"}
+
 
 def in_platform_category(c, cat_slug):
     """True if a company belongs in a platform category's listing."""
@@ -518,7 +526,7 @@ def company_card(c):
     slug = c["slug"]
     kind = c["kind"] or ""
     count = c["job_count"]
-    kind_badge = {"agency": "Agency", "platform": "Platform", "employer": "Employer"}.get(kind, "")
+    kind_badge = KIND_LABELS.get(kind, "")
     logo = logo_img_html(slug, name, 44)
     return f"""<a href="/companies/{slug}/" class="company-card">
 <div class="company-card__logo-wrap">{logo}</div>
@@ -937,8 +945,7 @@ def build_job_page(j, siblings=()):
     category = j["category"] or ""
     cat_label = CATEGORY_LABELS.get(category, "")
     company_desc = (col(j, "company_desc") or "").strip()
-    company_kind = {"agency": "Agency", "platform": "Platform",
-                    "employer": "Employer"}.get(j["company_kind"] or "", "")
+    company_kind = KIND_LABELS.get(j["company_kind"] or "", "")
 
     # ── eligibility: the quote, not a coloured pill ──
     # This is the site's whole reason to exist and it used to render as a
@@ -1196,8 +1203,7 @@ def build_platform_page(comp, jobs):
     tier = col(comp, "tier")
     domain = comp["domain"] or ""
     kind = comp["kind"] or "employer"
-    kind_badge = {"agency": "Agency", "platform": "Platform",
-                  "employer": "Employer"}.get(kind, kind.title())
+    kind_badge = KIND_LABELS.get(kind, kind.title())
 
     desc = comp["description"] or ""
     sa_quote = col(comp, "sa_quote") or ""
@@ -1206,6 +1212,10 @@ def build_platform_page(comp, jobs):
     difficulty = col(comp, "difficulty") or ""
     signup = col(comp, "signup_url") or comp["referral_url"] or ""
     _, diff_note = DIFFICULTY_LABELS.get(difficulty.lower(), ("", ""))
+    # A researched intake beats the generic label every time. "Expect a
+    # screening or vetting step" is true of half the internet; micro1's actual
+    # four steps, named in their own words, are what a reader can act on.
+    diff_note = (col(comp, "intake_note") or "").strip() or diff_note
     diff_label, _ = DIFFICULTY_LABELS.get(difficulty.lower(), ("", ""))
 
     try:
@@ -1444,6 +1454,10 @@ PLATFORM_CATEGORIES = {
     "agencies": ("Agencies & Talent Platforms",
                  "They find the work for you. You apply once, they match you to a role at an "
                  "overseas company, and they are paid by the employer &mdash; never by you."),
+    "ai-training": ("AI Training Platforms",
+                    "You join the platform, not a company. They match you to AI training and "
+                    "evaluation work &mdash; paid by the task or by the hour, project to project "
+                    "rather than as a job."),
 }
 
 
@@ -1604,9 +1618,15 @@ def build_sitemap(slugs):
     lines.append('</urlset>')
     return '\n'.join(lines)
 
-def build_redirects(job_slugs, old_categories, old_cities,
-                    retired_platform_jobs=()):
-    """Generate _redirects for Cloudflare Pages — all 301 permanent."""
+def build_redirects(job_slugs, old_categories, old_cities):
+    """Generate _redirects for Cloudflare Pages — all 301 permanent.
+
+    Retired platform listings deliberately get NO rule here. They were
+    unpublished on 2026-08-22 and 301ing them to their platform page cost 78
+    rules pointing at URLs that have never been visited - the site has no
+    traffic and is not indexed. They 404, which is the correct answer for a
+    URL nobody has ever requested.
+    """
     lines = [
         "# RESTRUCTURE: old flat URLs → new directory URLs (301 permanent)",
         "/jobs.html                    /categories/",
@@ -1647,16 +1667,6 @@ def build_redirects(job_slugs, old_categories, old_cities,
     # Individual job redirects (old .html → new /)
     for slug in job_slugs:
         lines.append(f"/jobs/{slug}.html           /jobs/{slug}/")
-    # Retired platform listings -> the platform's own page (decision 4).
-    # Emitted after the per-job .html rules above so a retired job's old flat
-    # URL still lands on the directory URL, which then lands on the platform.
-    for slug, company_slug in retired_platform_jobs:
-        lines.append(f"/jobs/{slug}/               /companies/{company_slug}/")
-        # The .html form too. job_slugs only holds PUBLISHED jobs, so a retired
-        # job loses its .html -> directory rule; without this its old flat URL
-        # 404s. Sent straight to the platform so it is one hop, not two.
-        lines.append(f"/jobs/{slug}.html           /companies/{company_slug}/")
-
     # Doorway pages
     for page in [
         "customer-service", "data-entry-and-admin", "design-and-creative",
@@ -1894,25 +1904,6 @@ def main():
     jobs = check_links(jobs, verdicts)
     persist_link_verdicts(db, verdicts)
 
-    # Decision 4: platforms get a page, not a job feed. Their listings are
-    # unpublished by retire_platform_listings.py, but the URLs are in the live
-    # sitemap - so each one 301s to its platform page rather than 404ing.
-    # Read here because the connection closes on the next line.
-    # retired_reason is the filter that matters. Selecting on is_published=0
-    # alone would sweep in every platform job that was NEVER published - 456
-    # rows against the 39 that were actually live - and emit 912 redirect rules
-    # for URLs Google has never seen. Cloudflare caps _redirects at 2,000 static
-    # rules and silently drops the rest; this file is already 874 in.
-    retired_platform_jobs = [
-        (r["slug"], r["company_slug"]) for r in db.execute("""
-            SELECT j.slug, c.slug AS company_slug
-            FROM jobs j JOIN companies c ON c.id = j.company_id
-            WHERE j.retired_reason IS NOT NULL
-              AND j.is_published = 0
-              AND j.slug IS NOT NULL
-              AND c.slug IS NOT NULL
-        """).fetchall()]
-
     db.close()
 
     # ── Clear output directory (fix stale-file bug) ──
@@ -2033,8 +2024,7 @@ def main():
     job_slugs = [j["slug"] for j in jobs if j["slug"]]
     old_cities = ["cape-town", "johannesburg", "pretoria", "durban", "stellenbosch", "remote-anywhere"]
     old_cats = CATEGORY_SLUGS
-    pages["_redirects"] = build_redirects(job_slugs, old_cats, old_cities,
-                                          retired_platform_jobs)
+    pages["_redirects"] = build_redirects(job_slugs, old_cats, old_cities)
 
     # robots.txt
     # /go/ is the tracked apply redirect. Crawling it would inflate click counts

@@ -100,6 +100,75 @@ def main():
         do("index jobs(source, source_uid)",
            "CREATE INDEX idx_jobs_source_uid ON jobs(source, source_uid)")
 
+    # --- H2: the platform pulse -------------------------------------------
+    # Platforms get a page, not a job feed, so the page needs a live signal
+    # that the platform is actually running. platform_pulse.py writes these.
+    #
+    # open_roles_audience is the field that stops this lying. A platform's
+    # public board is usually its OWN staff hiring - AfterQuery's Ashby board
+    # is "Chief of Staff", "Growth Associate" - not the contributor gigs a
+    # reader joins the platform to do. Vetto's board is the opposite: every
+    # posting is an expert gig. Printing one number for both would tell a
+    # reader there are 28 openings for them when there are none.
+    cc = cols(db, "companies")
+    if "open_roles_count" not in cc:
+        do("add companies.open_roles_count",
+           "ALTER TABLE companies ADD COLUMN open_roles_count INTEGER")
+    if "open_roles_audience" not in cc:
+        do("add companies.open_roles_audience",
+           "ALTER TABLE companies ADD COLUMN open_roles_audience TEXT")
+    if "open_roles_note" not in cc:
+        do("add companies.open_roles_note",
+           "ALTER TABLE companies ADD COLUMN open_roles_note TEXT")
+    if "open_roles_checked_at" not in cc:
+        do("add companies.open_roles_checked_at",
+           "ALTER TABLE companies ADD COLUMN open_roles_checked_at TEXT")
+
+    # --- H4: the real intake, not the generic label -----------------------
+    # "How hard is it to get in?" rendered a string derived from difficulty
+    # alone - "Expect a screening or vetting step" - which is true of almost
+    # any employer and tells a reader nothing. intake_note holds the platform's
+    # actual process in its own words. NULL falls back to the generic line.
+    if "intake_note" not in cols(db, "companies"):
+        do("add companies.intake_note",
+           "ALTER TABLE companies ADD COLUMN intake_note TEXT")
+
+    # --- H3: widen companies.kind to allow 'board' ------------------------
+    # HireSava is a job board: its own listings carry a "Cherry Assistant"
+    # company badge against roles from a company we already list directly.
+    # Calling it an Agency told the reader it finds work for them. There was no
+    # kind that fit, and CHECK(kind IN (...)) refused anything else - so the
+    # table is rebuilt, which is the only way SQLite changes a CHECK.
+    #
+    # Safe here specifically: companies has no triggers, no views and one
+    # implicit index (UNIQUE slug), all of which the rebuild recreates. Columns
+    # are read from the live table rather than listed, so this does not go stale
+    # the next time a column is added.
+    ddl = db.execute("SELECT sql FROM sqlite_master WHERE type='table' "
+                     "AND name='companies'").fetchone()
+    if ddl and "'board'" not in ddl[0]:
+        names = [r[1] for r in db.execute("PRAGMA table_info(companies)")]
+        new_ddl = ddl[0].replace(
+            "CHECK(kind IN ('platform','employer','agency'))",
+            "CHECK(kind IN ('platform','employer','agency','board'))"
+        ).replace("CREATE TABLE companies", "CREATE TABLE companies_new", 1)
+        if new_ddl == ddl[0]:
+            print("  WARN: companies.kind CHECK not in the expected form - skipped")
+        else:
+            cols_csv = ", ".join('"%s"' % n for n in names)
+            do("widen companies.kind CHECK to allow 'board'", "SELECT 1")
+            if not dry:
+                db.execute("PRAGMA foreign_keys=OFF")
+                db.execute(new_ddl)
+                db.execute("INSERT INTO companies_new (%s) SELECT %s FROM companies"
+                           % (cols_csv, cols_csv))
+                db.execute("DROP TABLE companies")
+                db.execute("ALTER TABLE companies_new RENAME TO companies")
+                db.commit()
+                db.execute("PRAGMA foreign_keys=ON")
+                n = db.execute("SELECT COUNT(*) FROM companies").fetchone()[0]
+                print("         rebuilt, %d companies preserved" % n)
+
     # --- A2: the run log --------------------------------------------------
     if "ingest_runs" not in tables(db):
         do("create ingest_runs", """

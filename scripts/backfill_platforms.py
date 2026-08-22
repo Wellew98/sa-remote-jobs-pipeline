@@ -33,6 +33,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.path.join(ROOT, "data", "jobs.db")
 
 CATEGORY_AGENCIES = "agencies"
+# Must match a key in PLATFORM_CATEGORIES in build_site.py, or the company gets
+# the platform template but appears in no browse listing.
+CATEGORY_AI_TRAINING = "ai-training"
 
 PLATFORMS = [
     dict(
@@ -91,31 +94,81 @@ PLATFORMS = [
         payment_methods=None,
         signup_url="https://www.somewhere.com/jobs",
     ),
+    # HireSava was REMOVED from this list on 2026-08-22 and its platform_category
+    # cleared. It is a job board that republishes other companies' listings, not
+    # an agency that places you: its own job pages carry a company badge reading
+    # "CA - Cherry Assistant" against roles from a company we already list
+    # directly with 22 jobs of its own. Sitting it beside Somewhere and Assist
+    # World under "Agencies & Talent Platforms" told the reader it finds work for
+    # them, which it does not. It also has zero jobs in our database and no
+    # scraper feeding it.
+    #
+    # It keeps an ordinary company page. Do not restore it here without deciding
+    # what a job-board entry should actually claim - that is a different content
+    # floor from an agency's, and it does not exist yet.
+
+    # ---- AI training platforms -------------------------------------------
+    # Researched and approved 2026-08-22. Every quote below was fetched from
+    # the source URL on that date, not recalled. The 26 micro1 job listings we
+    # used to carry were retired the same day: all 26 proved South African
+    # eligibility with the string "Remote (Global)", a label our own importer
+    # wrote, and their pay strings were corrupted by the legacy scraper's regex
+    # ("6-130/h", "00-180/h"). Neither is quotable, which is why this page
+    # stands on the platform's own words instead.
     dict(
-        slug="hiresava", name="HireSava",
-        platform_category=CATEGORY_AGENCIES,
-        domain="hiresava.com",
-        difficulty="easy",
+        slug="micro1", name="Micro1",
+        platform_category=CATEGORY_AI_TRAINING,
+        domain="micro1.ai",
+        difficulty="medium",
         description=(
-            "A South-Africa-focused job board rather than an agency: employers post roles and "
-            "hire directly, with no recruiter in between. You register as a worker, build a "
-            "profile and apply to listings yourself. Roles skew towards virtual assistance, "
-            "admin and sales support for overseas businesses."
+            "US AI data-research company — styled on its own site as \"the data research "
+            "company to accelerate AI in the real world\" — that hires contractors worldwide "
+            "as \"experts\" to train and evaluate AI models for its products Realm, Cortex and "
+            "Robotics. You do not get hired into a job here. You join the platform, sit an AI "
+            "interview, and are matched to client projects as they come up, across engineering, "
+            "science, medicine, law and other domains. It is part-time by design: micro1 expects "
+            "roughly 15–20 hours a week and says outright that you may keep your day job."
         ),
         sa_quote=(
-            "\"Hire Top Remote Talent and Virtual Assistants from South Africa\" and \"No "
-            "agencies. No middlemen. Just direct access to top talent in South Africa.\" The "
-            "entire platform is built around South African workers."
+            "\"Yes. We hire talent from around the world.\" Micro1 then names the places it "
+            "cannot hire from: \"due to legal, regulatory, and security requirements, we are "
+            "unable to hire individuals who reside in the following countries and regions\" "
+            "— Afghanistan, Belarus, China, Cuba, DR Congo, Hong Kong, Iran, Iraq, Libya, "
+            "Macao, Myanmar, North Korea, Russia, Somalia, South Sudan, Sudan, Syria, Venezuela, "
+            "Ukraine and Yemen. South Africa is not on that list. An exclusion list that leaves "
+            "South Africa out is stronger evidence than any \"remote, global\" tag."
         ),
-        evidence_urls=["https://www.hiresava.com/", "https://www.hiresava.com/jobs"],
+        evidence_urls=["https://micro1.ai/experts",
+                       "https://library.micro1.ai/working/faqs"],
+        intake_note=(
+            "Four steps, in micro1's own words: \"Apply for opportunities\", \"Take the AI "
+            "interview\", \"Get onboarded\", \"Start earning\". The interview is conducted by "
+            "their own AI rather than a person. Some work also needs a certification, which "
+            "\"verifies your expertise through structured evaluation\" — and they are honest "
+            "that it is not a queue ticket: \"Certification does not guarantee immediate "
+            "placement, but it allows you to access and be considered for projects that match "
+            "your verified skills.\" Onboarding then adds a KYC check through Deel and a "
+            "background check through KarmaCheck. Nothing is paid until KYC clears."
+        ),
         pay_note=(
-            "Not published. HireSava sets no rates itself - pay is whatever the individual "
-            "employer offers on each listing, so check each posting. Their marketing to "
-            "employers emphasises hiring \"for a fraction of the cost\" of local staff, which "
-            "is worth knowing when you negotiate."
+            "Not published. Micro1 advertises \"competitive compensation for expert knowledge\" "
+            "and states no rate anywhere on its expert pages, so we do not quote one — and "
+            "the figures in our own old listings were corrupted, so we will not use those "
+            "either. What their FAQ does set out is how you get paid: hourly, on time you track "
+            "and the project team approves; pay-per-task, where an approved task pays your "
+            "hourly rate multiplied by a \"Project Payout Multiple\" no matter how long it "
+            "actually took; or a flat fee per approved task. Which applies is written into your "
+            "contract. Agree the rate before you sign it."
         ),
-        payment_methods=None,
-        signup_url="https://www.hiresava.com/jobs",
+        payment_methods=(
+            "USD, twice a month, through Deel. Micro1's own FAQ: \"Payments are processed in USD "
+            "on a bi-monthly basis (twice per month). As part of the onboarding process, you "
+            "will receive a contract from us via Deel, our payroll platform.\" KYC runs through "
+            "Deel and nothing is paid until it clears; a background check runs through "
+            "KarmaCheck. You work from your own time zone and supply your own laptop — they "
+            "state plainly that equipment is not provided."
+        ),
+        signup_url="https://micro1.ai/experts",
     ),
 ]
 
@@ -150,7 +203,8 @@ def main():
     db = sqlite3.connect(DB_PATH)
     cols = {r[1] for r in db.execute("PRAGMA table_info(companies)")}
     missing = [c for c in ("platform_category", "difficulty", "pay_note",
-                           "signup_url", "verified_at", "sa_quote") if c not in cols]
+                           "signup_url", "verified_at", "sa_quote",
+                           "intake_note") if c not in cols]
     if missing:
         print(f"FAIL: companies table is missing {missing}. Run the schema migration first.")
         sys.exit(1)
@@ -188,6 +242,7 @@ def main():
                 verified_at       = ?,
                 description       = COALESCE(NULLIF(?, ''), description),
                 sa_quote          = ?,
+                intake_note       = COALESCE(NULLIF(?, ''), intake_note),
                 sa_accepted       = 1,
                 payment_methods   = COALESCE(payment_methods, ?),
                 evidence_urls     = ?,
@@ -196,7 +251,7 @@ def main():
                 updated_at        = ?
             WHERE id = ?""",
             (p["platform_category"], p["difficulty"], p["pay_note"], p["signup_url"], now,
-             p["description"], p["sa_quote"], p.get("payment_methods"),
+             p["description"], p["sa_quote"], p.get("intake_note"), p.get("payment_methods"),
              json.dumps(ev), p["signup_url"], p.get("domain"),
              datetime.now(timezone.utc).isoformat(timespec="seconds"), row[0]))
         updated += 1
