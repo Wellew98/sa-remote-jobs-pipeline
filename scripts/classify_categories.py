@@ -47,8 +47,8 @@ def call_model(text):
     """Free providers only. A category is a nice-to-have; it is never worth
     reaching for paid credit to fill one in."""
     content, _meta = llm_provider.complete(SYSTEM, text, temperature=0,
-                                          allow_paid=False, timeout=30)
-    return json.loads(content)
+                                          allow_paid=False, timeout=60)
+    return llm_provider.extract_json(content)
 
 def classify_job(job_row):
     jid, title, desc, specialty, company = job_row

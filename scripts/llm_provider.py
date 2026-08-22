@@ -34,6 +34,7 @@ ASCII-only prints - Windows console is cp1252 (see CLAUDE.md).
 """
 import json
 import os
+import re
 import random
 import time
 from urllib.request import Request, urlopen
@@ -71,29 +72,21 @@ def load_env():
 # normalise_jobs.py understated every cost this pipeline ever printed by ~4x,
 # including the "459 jobs for $0.18" line in CLAUDE.md.
 PROVIDERS = [
-    # Gemini quota is metered PER MODEL PER DAY, not per key. gemini-3.6-flash
-    # exhausted after roughly 20 calls on 2026-08-22 while every other flash
-    # model still answered. So the chain is several models rather than one:
-    # each is its own daily bucket, and a 429 rolls to the next. Lite models
-    # lead because their free allowances are the largest; the verbatim
-    # validator is what keeps a lighter model honest, so the cost of using one
-    # is yield, never a wrong publish.
+    # CHAIN ORDERED BY REAL MEASURED QUOTA, not by model prestige.
+    # From the project's own rate-limit page, 2026-08-22:
     #
-    # Priced at Google's paid rate, NOT zero. A provider priced at zero makes
-    # the cost report print "free" whatever is really happening - that is how a
-    # $0.02 Cerebras charge went unnoticed. If billing is ever switched on for
-    # the project behind this key, this table will show it.
-    {
-        "name": "gemini-lite",
-        "env_key": "GEMINI_API_KEY",
-        "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-        "model": "gemini-flash-lite-latest",
-        "paid": False,
-        "context": 1000000,
-        "pace": {"generativelanguage.googleapis.com": (1, 6.0)},
-        "price": (0.0, 0.30, 2.50),
-        "billable": "no - free tier observed 2026-08-22",
-    },
+    #   Gemini 3.5 / 3.1 Flash Lite   15 RPM   250K TPM   500 RPD   <- workhorses
+    #   Gemma 4 31B                   30 RPM    16K TPM  14400 RPD  <- deep reserve
+    #   Every Flash model              5 RPM   250K TPM     20 RPD  <- near useless
+    #
+    # The flash models allow TWENTY requests a day. Leading with gemini-3.6-flash
+    # is what produced 24 failures in the first bake-off. Two Flash Lite buckets
+    # give 1,000 calls/day against a steady need of ~150; Gemma adds 14,400 more
+    # for clearing a backlog. Flash sits last as a token reserve.
+    #
+    # Priced at Google's paid rate, never zero: a zero price makes the cost line
+    # print "free" whatever is really happening, which is how a $0.02 Cerebras
+    # charge went unnoticed.
     {
         "name": "gemini-lite-35",
         "env_key": "GEMINI_API_KEY",
@@ -101,9 +94,10 @@ PROVIDERS = [
         "model": "gemini-3.5-flash-lite",
         "paid": False,
         "context": 1000000,
-        "pace": {"generativelanguage.googleapis.com": (1, 6.0)},
+        # 15 RPM allowed; 4.5s keeps us at ~13 with room for jitter.
+        "pace": {"generativelanguage.googleapis.com": (1, 4.5)},
         "price": (0.0, 0.30, 2.50),
-        "billable": "no - free tier observed 2026-08-22",
+        "billable": "no - free tier, 500 requests/day",
     },
     {
         "name": "gemini-lite-31",
@@ -112,20 +106,26 @@ PROVIDERS = [
         "model": "gemini-3.1-flash-lite",
         "paid": False,
         "context": 1000000,
-        "pace": {"generativelanguage.googleapis.com": (1, 6.0)},
+        "pace": {"generativelanguage.googleapis.com": (1, 4.5)},
         "price": (0.0, 0.30, 2.50),
-        "billable": "no - free tier observed 2026-08-22",
+        "billable": "no - free tier, 500 requests/day",
     },
     {
-        "name": "gemini-flash",
+        # 14,400 requests/day, but only 16K TPM - the token cap binds long before
+        # the request cap. At ~1,600 tokens a job that is ~10/min, so 6s.
+        # Gemma also ignores response_format and always emits a <thought>
+        # preamble; extract_json() above is what makes it usable.
+        "name": "gemma-31b",
         "env_key": "GEMINI_API_KEY",
         "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-        "model": "gemini-3.5-flash",
+        "model": "gemma-4-31b-it",
         "paid": False,
-        "context": 1000000,
+        "context": 128000,
         "pace": {"generativelanguage.googleapis.com": (1, 6.0)},
-        "price": (0.0, 0.30, 2.50),
-        "billable": "no - free tier observed 2026-08-22",
+        "price": (0.0, 0.0, 0.0),
+        "billable": "no - free tier, 14400 requests/day",
+        "no_response_format": True,
+        "max_tokens": 2000,
     },
     {
         "name": "gemini-flash-36",
@@ -134,9 +134,9 @@ PROVIDERS = [
         "model": "gemini-3.6-flash",
         "paid": False,
         "context": 1000000,
-        "pace": {"generativelanguage.googleapis.com": (1, 6.0)},
+        "pace": {"generativelanguage.googleapis.com": (1, 12.0)},
         "price": (0.0, 0.30, 2.50),
-        "billable": "no - free tier observed 2026-08-22",
+        "billable": "no - free tier, only 20 requests/day",
     },
     {
         "name": "cerebras",
@@ -198,6 +198,30 @@ def _pacer(p):
     return _PACERS[p["name"]]
 
 
+def extract_json(content):
+    """Pull the JSON object out of a model reply.
+
+    Gemma ignores response_format entirely and always prefixes its answer with a
+    <thought> block; some models wrap the object in ```json fences. Both produce
+    perfectly good JSON that json.loads() refuses because of what sits in front
+    of it. Stripping the wrapper is not leniency about content - the object still
+    has to parse, and the verbatim-quote check still has to pass.
+    """
+    if not content:
+        raise ValueError("empty response")
+    text = re.sub(r"<thought>.*?</thought>", "", content, flags=re.S)
+    text = re.sub(r"<thought>.*", "", text, flags=re.S)      # unterminated
+    text = re.sub(r"^\s*```(?:json)?|```\s*$", "", text.strip(), flags=re.M)
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        pass
+    m = re.search(r"\{.*\}", text, re.S)
+    if not m:
+        raise ValueError("no JSON object in response")
+    return json.loads(m.group(0))
+
+
 def estimate_tokens(text):
     """Rough but consistent: 4 characters per token. Only used to decide
     whether a payload needs truncating, never for billing."""
@@ -227,8 +251,11 @@ def _post(provider, system, user, temperature, max_tokens, timeout):
         "temperature": temperature,
         "stream": False,
     }
-    if max_tokens:
-        body["max_tokens"] = max_tokens
+    if provider.get("no_response_format"):
+        body.pop("response_format", None)
+    mt = max_tokens or provider.get("max_tokens")
+    if mt:
+        body["max_tokens"] = mt
     body.update(provider.get("extra_body", {}))
 
     req = Request(

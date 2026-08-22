@@ -111,6 +111,27 @@ ALLOWED_SENIORITY = {"Entry", "Mid", "Senior", "Lead", "Executive"}
 ALLOWED_CURRENCIES = {"USD", "ZAR", "EUR", "GBP"}
 ALLOWED_PERIODS = {"hr", "mo", "yr"}
 
+# Real labels models return that mean one of ours. "Director" alone was
+# rejecting whole jobs: a genuine, SA-eligible, remote role thrown away over a
+# seniority word. These fields are descriptive - they colour a card and drive a
+# filter. Only sa_eligibility and sa_evidence decide whether we publish, so an
+# unmappable value here now becomes NULL and the job survives. See RULE 2: the
+# things worth rejecting a job over are the things that prove eligibility.
+SENIORITY_SYNONYMS = {
+    "director": "Executive", "vp": "Executive", "vice president": "Executive",
+    "c-level": "Executive", "chief": "Executive", "head": "Lead",
+    "principal": "Lead", "staff": "Senior", "sr": "Senior",
+    "junior": "Entry", "jr": "Entry", "intern": "Entry", "internship": "Entry",
+    "graduate": "Entry", "entry-level": "Entry", "associate": "Entry",
+    "mid-level": "Mid", "intermediate": "Mid", "manager": "Mid",
+}
+TYPE_SYNONYMS = {
+    "full time": "Full-time", "fulltime": "Full-time", "permanent": "Full-time",
+    "part time": "Part-time", "parttime": "Part-time",
+    "contractor": "Contract", "temporary": "Contract", "temp": "Contract",
+    "self-employed": "Freelance", "intern": "Internship",
+}
+
 # "description" is deliberately NOT here. It used to be: the model was told to
 # copy the posting back in full, which was ~800 of ~900 output tokens per job -
 # the dearest tokens there are - to reproduce text already sitting in
@@ -266,18 +287,25 @@ def validate(parsed, source_text):
     # label, not misreading the posting - canonicalise it in place rather than
     # throwing away an otherwise valid job. Anything that still doesn't match a
     # known value is a real disagreement and is rejected as before.
-    for field, allowed in (("employment_type", ALLOWED_TYPES),
-                           ("seniority", ALLOWED_SENIORITY),
-                           ("salary_currency", ALLOWED_CURRENCIES),
-                           ("salary_period", ALLOWED_PERIODS)):
+    for field, allowed, synonyms in (
+            ("employment_type", ALLOWED_TYPES, TYPE_SYNONYMS),
+            ("seniority", ALLOWED_SENIORITY, SENIORITY_SYNONYMS),
+            ("salary_currency", ALLOWED_CURRENCIES, {}),
+            ("salary_period", ALLOWED_PERIODS, {})):
         value = parsed.get(field)
         if not value:
             continue
         if value in allowed:
             continue
-        canonical = next((a for a in allowed if a.lower() == str(value).strip().lower()), None)
+        raw = str(value).strip().lower()
+        canonical = next((a for a in allowed if a.lower() == raw), None)
         if canonical is None:
-            return False, f"Invalid {field}: {value}"
+            canonical = synonyms.get(raw)
+        if canonical is None:
+            # Unmappable descriptive value: drop the FIELD, keep the JOB.
+            # This used to `return False` and discard a publishable role.
+            parsed[field] = None
+            continue
         parsed[field] = canonical
 
     return True, None
@@ -340,9 +368,14 @@ def _normalise_one(row, db):
         return {"raw_id": raw_id, "error": error, "source_uid": source_uid}
 
     try:
-        parsed = json.loads(content)
-    except json.JSONDecodeError as e:
-        return {"raw_id": raw_id, "error": f"JSON parse error: {e}", "source_uid": source_uid, "raw_response": content[:200]}
+        # extract_json, not json.loads: Gemma ignores response_format and
+        # prefixes every reply with a <thought> block. The object still has to
+        # parse and still has to survive validate() - only the wrapper is
+        # forgiven.
+        parsed = llm_provider.extract_json(content)
+    except (json.JSONDecodeError, ValueError) as e:
+        return {"raw_id": raw_id, "error": f"JSON parse error: {e}",
+                "source_uid": source_uid, "raw_response": content[:200]}
 
     ok, reason = validate(parsed, posting_text)
     if not ok:
