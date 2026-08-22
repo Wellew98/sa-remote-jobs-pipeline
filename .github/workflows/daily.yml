@@ -1,0 +1,107 @@
+# Daily pipeline run.
+#
+# WHY THIS EXISTS
+# The Windows Task Scheduler job completed 3 of its last 8 attempts. On 08/14,
+# 08/15, 08/20 and 08/21 it wrote a log header and then nothing at all - no
+# output, no exit code, killed mid-run. A laptop that sleeps, running a 28MB
+# SQLite file inside a OneDrive-synced folder, is not a scheduler.
+#
+# The whole pipeline is standard-library Python, so there is nothing to install.
+#
+# SECRETS THIS NEEDS (Wellington creates these; nothing here works without them)
+#   GEMINI_API_KEY    free tier, confirmed billing-free on this key 2026-08-22
+#   SITE_PUSH_TOKEN   fine-grained PAT, contents:write on Wellew98/sa-remote-jobs
+#
+# Deliberately NO Cerebras or DeepSeek key here. Both bill real money, and a
+# nightly unattended job must have no route to an account balance at all.
+name: daily
+
+on:
+  schedule:
+    # 11:00 UTC = 13:00 SAST. Clear of DeepSeek's 06:00-10:00 UTC peak window,
+    # which matters only if the paid fallback is ever deliberately enabled.
+    - cron: "0 11 * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  # Two runs must never touch the same SQLite file.
+  group: daily-pipeline
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out the pipeline
+        uses: actions/checkout@v4
+
+      - name: Check out the published site into site-output/
+        uses: actions/checkout@v4
+        with:
+          repository: Wellew98/sa-remote-jobs
+          path: site-output
+          token: ${{ secrets.SITE_PUSH_TOKEN }}
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # The curated database. Restored from the previous run's cache; if that is
+      # cold, rebuilt from the committed text dump. raw_jobs is NOT in the dump,
+      # so a cold start re-normalises - which is why jobs.source/source_uid had
+      # to exist first (see migrate_db.py), or the rebuild would duplicate every
+      # row instead of matching it.
+      - name: Restore database
+        uses: actions/cache@v4
+        with:
+          path: data/jobs.db
+          key: jobs-db-${{ github.run_id }}
+          restore-keys: |
+            jobs-db-
+
+      - name: Rebuild database from curated.sql if the cache was cold
+        run: |
+          if [ ! -f data/jobs.db ]; then
+            echo "Cache miss - rebuilding from data/curated.sql"
+            python scripts/dump_db.py --restore
+          else
+            echo "Database restored from cache"
+          fi
+          python scripts/migrate_db.py
+
+      - name: Run the pipeline
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: "1"
+        run: python scripts/update_pipeline.py --skip-push
+
+      - name: Publish the site
+        working-directory: site-output
+        run: |
+          git config user.name  "sa-remote-jobs-bot"
+          git config user.email "bot@saremotejobs.co.za"
+          git add -A
+          git diff --cached --quiet || git commit -m "Auto-update $(date -u +%F)"
+          git push
+
+      # curated.sql is the only versioned copy of the normalised layer, and
+      # runs.md is the entire alerting story. Both are committed every run.
+      - name: Commit the data snapshot and run log
+        run: |
+          git config user.name  "sa-remote-jobs-bot"
+          git config user.email "bot@saremotejobs.co.za"
+          git add data/curated.sql data/schema.sql data/runs.md
+          git diff --cached --quiet || git commit -m "Data snapshot $(date -u +%F)"
+          git push
+
+      # Keeps the last good database recoverable even if the cache is evicted.
+      - name: Keep the database as an artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jobs-db-${{ github.run_id }}
+          path: data/jobs.db
+          retention-days: 14

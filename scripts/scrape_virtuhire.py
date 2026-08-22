@@ -3,6 +3,7 @@ PIPELINE PROOF — Step 1: Scrape VirtuHire with full job descriptions.
 Target: https://apply.workable.com/virtuhire/
 API: widget API for listings, detail API for full text.
 """
+import pipeline_guard as G
 import json, sqlite3, hashlib, time, sys, os
 from datetime import datetime, timezone
 from urllib.request import Request, urlopen
@@ -169,17 +170,14 @@ def main():
     # listing (filled/closed at source). Don't wait for the apply URL to
     # eventually 404 at build time - know directly from the listing diff.
     live_codes = set(j["shortcode"] for j in jobs_list)
-    removed = db.execute("""
-        SELECT j.id, j.title, r.source_uid FROM jobs j
-        JOIN raw_jobs r ON r.id = j.raw_job_id
-        WHERE r.source = ? AND j.is_published = 1
-    """, (source,)).fetchall()
-    unpublished_count = 0
-    for job_id, title, shortcode in removed:
-        if shortcode not in live_codes:
-            db.execute("UPDATE jobs SET is_published = 0 WHERE id = ?", (job_id,))
-            print(f"  REMOVED FROM SOURCE: unpublishing '{title}' ({shortcode})")
-            unpublished_count += 1
+    # GUARDED 2026-08-22 - see pipeline_guard.py. This block was missed in
+    # the first sweep because its counter is named unpublished_count, not
+    # unpublished. Same failure: an empty listing emptied all 82 jobs.
+    G.mark_seen(db, source, live_codes)
+    unpublished_count, guard_status, guard_note = G.guard_unpublish(
+        db, source, live_codes, len(jobs_list), stored=stored, unchanged=skipped)
+    if guard_note:
+        print("GUARD: %s" % guard_note)
     db.commit()
     if unpublished_count:
         print(f"  Unpublished {unpublished_count} jobs no longer in VirtuHire's live listing")

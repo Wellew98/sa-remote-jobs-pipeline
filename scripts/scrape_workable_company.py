@@ -24,6 +24,7 @@ Usage:
 
 ASCII-only prints - Windows console is cp1252 (see CLAUDE.md).
 """
+import pipeline_guard as G
 import json, sqlite3, hashlib, time, sys, os, argparse
 from datetime import datetime, timezone
 from urllib.request import Request, urlopen
@@ -192,14 +193,14 @@ def main():
 
     # Unpublish jobs no longer in the live listing (filled/closed at source)
     live_codes = set(j["shortcode"] for j in jobs_list)
-    removed = db.execute("""SELECT j.id, j.title, r.source_uid FROM jobs j
-        JOIN raw_jobs r ON r.id = j.raw_job_id WHERE r.source=? AND j.is_published=1""",
-        (args.source,)).fetchall()
-    unpublished = 0
-    for job_id, title, shortcode in removed:
-        if shortcode not in live_codes:
-            db.execute("UPDATE jobs SET is_published=0 WHERE id=?", (job_id,))
-            unpublished += 1
+    # GUARDED 2026-08-22. This used to unpublish every stored job whose id
+    # was absent from the fetch, with no floor - so a 200 carrying an empty
+    # list emptied the source. See pipeline_guard.py.
+    G.mark_seen(db, args.source, live_codes)
+    unpublished, guard_status, guard_note = G.guard_unpublish(
+        db, args.source, live_codes, len(jobs_list), stored=stored, unchanged=skipped)
+    if guard_note:
+        print("GUARD: %s" % guard_note)
     db.commit()
 
     desc_lengths.sort()

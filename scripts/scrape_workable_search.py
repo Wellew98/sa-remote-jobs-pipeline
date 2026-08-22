@@ -35,6 +35,7 @@ Usage:  python scrape_workable_search.py [--max-pages N] [--dry-run]
 ASCII-only prints - Windows console is cp1252 (see CLAUDE.md).
 """
 
+import pipeline_guard as G
 import json, sqlite3, hashlib, time, sys, os, re
 from datetime import datetime, timezone
 from urllib.parse import quote
@@ -240,6 +241,18 @@ def main():
                 print("  page %d: cursor exhausted (%d unique so far)" % (page, len(seen_ids)))
                 break
         print("")
+
+    # Freshness only - deliberately NO unpublish-by-absence here. This is a
+    # cross-customer SEARCH index, not one employer's board: a job missing from
+    # today's results may simply have fallen out of the query, not closed. Its
+    # 80 published jobs are aged out by expire_jobs.py and killed by the link
+    # gate instead. Marking them seen is what makes that age-out honest.
+    if not dry:
+        G.mark_seen(db, SOURCE, seen_ids)
+        G.record_run(db, SOURCE, fetched=len(seen_ids), stored=stored,
+                     unchanged=skipped, unpublished=0,
+                     status="ok" if seen_ids else "degraded",
+                     note=None if seen_ids else "search returned nothing")
 
     desc_lengths.sort()
     n = len(desc_lengths)

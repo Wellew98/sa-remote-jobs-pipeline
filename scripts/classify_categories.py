@@ -1,11 +1,16 @@
 """
-Classify all published jobs into 8 fixed category buckets via DeepSeek.
-One pass, thinking disabled, JSON output. Cost: under $0.02.
+Classify all published jobs into 8 fixed category buckets.
+
+2026-08-22: routed through llm_provider like the normaliser. It used to call
+DeepSeek directly with its own hard-coded endpoint, so after the move to free
+inference this file would have quietly kept spending DeepSeek credit on every
+nightly run - the one place still holding the old wiring.
 """
 import json, sqlite3, os, re, time
-from urllib.request import Request, urlopen
 
-API_KEY = os.environ.get("DEEPSEEK_API_KEY")
+import llm_provider
+
+llm_provider.load_env()
 DB_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "jobs.db")
 
 CATEGORIES = [
@@ -38,33 +43,18 @@ RULES:
 2. If none clearly fits, return {"category": null} — never invent a category.
 3. Return ONLY the JSON object, no markdown, no commentary."""
 
-def call_deepseek(text):
-    payload = {
-        "model": "deepseek-v4-flash",
-        "messages": [
-            {"role": "system", "content": SYSTEM},
-            {"role": "user", "content": text},
-        ],
-        "response_format": {"type": "json_object"},
-        "temperature": 0,
-        "stream": False,
-        "thinking": {"type": "disabled"},
-    }
-    req = Request(
-        "https://api.deepseek.com/chat/completions",
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Authorization": f"Bearer {API_KEY}", "Content-Type": "application/json"},
-        method="POST",
-    )
-    with urlopen(req, timeout=30) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
-    return json.loads(data["choices"][0]["message"]["content"])
+def call_model(text):
+    """Free providers only. A category is a nice-to-have; it is never worth
+    reaching for paid credit to fill one in."""
+    content, _meta = llm_provider.complete(SYSTEM, text, temperature=0,
+                                          allow_paid=False, timeout=30)
+    return json.loads(content)
 
 def classify_job(job_row):
     jid, title, desc, specialty, company = job_row
     text = f"TITLE: {title}\nSPECIALTY: {specialty or 'Not specified'}\nCOMPANY: {company}\nDESCRIPTION: {desc[:800]}"
     try:
-        result = call_deepseek(text)
+        result = call_model(text)
         cat = result.get("category")
         if cat and cat in CATEGORIES:
             return (jid, cat)

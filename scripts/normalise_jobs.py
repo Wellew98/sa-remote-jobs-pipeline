@@ -1,6 +1,14 @@
 """
-normalise_jobs.py — source-generalised DeepSeek normaliser.
-Reads raw_jobs for any source, calls DeepSeek v4-flash, validates, inserts into jobs.
+normalise_jobs.py — source-generalised LLM normaliser.
+Reads raw_jobs for any source, calls an LLM via llm_provider, validates, inserts
+into jobs.
+
+2026-08-22: no longer DeepSeek-specific. Provider order, pacing, fallback and
+pricing live in llm_provider.py; the free tiers (Cerebras, then Gemini) are
+tried first and a PAID provider is unreachable without --allow-paid. The model
+is also no longer asked to echo the job description back - build_description()
+assembles it from the stored payload, which is free, deterministic and actually
+the employer's own words.
 
 Per NORMALISER_GENERALISATION.md §1:
   1a. --source parameter (default virtuhire), --limit, --dry-run
@@ -14,16 +22,28 @@ South Africa nor worldwide/anywhere/EMEA wording — they can only normalise to
 eligibility.
 """
 import json, sqlite3, hashlib, os, re, time, sys, argparse
+import html as _html
 from datetime import datetime, timezone
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from scrape_workable_search import slugify as company_slugify  # never drift
+import llm_provider
 
-API_KEY = os.environ.get("DEEPSEEK_API_KEY")
-BASE_URL = "https://api.deepseek.com"
-MODEL = "deepseek-v4-flash"
+# Provider choice, pacing, fallback and pricing all live in llm_provider.py.
+# This module no longer knows or cares which service answers - it only knows the
+# free tiers are tried first and that nothing paid runs without --allow-paid.
+llm_provider.load_env()
+
+# Default off, and main() only ever sets it from an explicit --allow-paid.
+# Module-level so a direct import of normalise_one() cannot NameError, and so
+# the safe value is the one you get by doing nothing.
+ALLOW_PAID = False
+
+# Set by main() from --source; read inside worker threads.
+SOURCE_NAME = [""]
+
 DB_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "jobs.db")
 
 SYSTEM_PROMPT = """You extract structured data from job postings. Return ONLY valid JSON matching
@@ -37,7 +57,6 @@ SCHEMA:
 {
   "title": string,
   "company": string,
-  "description": string,
   "summary": string,
   "specialty": string,
   "employment_type": "Full-time"|"Part-time"|"Contract"|"Freelance"|"Internship"|null,
@@ -77,7 +96,14 @@ RULES:
    "remote". "Remote - New York" is excluded.
 5. "countries" may ONLY contain countries explicitly listed in the posting.
    Never infer. Empty array if none are named.
-6. Copy the description in full. Do not shorten it."""
+6. "summary" is 1-2 sentences in your own words. Everything else you return
+   must come from the posting.
+7. A TIME ZONE OR WORKING-HOURS REQUIREMENT IS NOT A LOCATION RESTRICTION.
+   "Time Zone: US Time Zones (EST-PST)", "must work UK hours", "4 hours of
+   overlap with PST" all describe WHEN someone works, not WHERE they may live.
+   A South African can work US hours. Only a requirement about where the person
+   RESIDES or is AUTHORISED TO WORK can make a role "excluded".
+   Rule 4 is about a named work LOCATION. Do not apply it to a clock."""
 
 ALLOWED_ELIGIBILITY = {"explicit", "global", "unknown", "excluded"}
 ALLOWED_TYPES = {"Full-time", "Part-time", "Contract", "Freelance", "Internship"}
@@ -85,8 +111,16 @@ ALLOWED_SENIORITY = {"Entry", "Mid", "Senior", "Lead", "Executive"}
 ALLOWED_CURRENCIES = {"USD", "ZAR", "EUR", "GBP"}
 ALLOWED_PERIODS = {"hr", "mo", "yr"}
 
+# "description" is deliberately NOT here. It used to be: the model was told to
+# copy the posting back in full, which was ~800 of ~900 output tokens per job -
+# the dearest tokens there are - to reproduce text already sitting in
+# raw_jobs.payload. Worse, it did not reproduce it faithfully: measured across
+# all 788 published rows, 37 (mostly VirtuHire) are the model's paraphrase
+# rather than the employer's words, despite the prompt saying "do not shorten".
+# build_description() below assembles it from the payload instead: free,
+# deterministic, and actually the source text. See CLAUDE.md Rule 6.
 REQUIRED_KEYS = [
-    "title", "company", "description", "summary", "specialty",
+    "title", "company", "summary", "specialty",
     "employment_type", "seniority", "salary_min", "salary_max",
     "salary_currency", "salary_period", "salary_note",
     "skills", "countries", "sa_eligibility", "sa_evidence"
@@ -120,42 +154,43 @@ def passes_prefilter(payload):
     return False
 
 
-def call_deepseek(payload_text):
-    """Call DeepSeek v4-flash. Returns (content, usage_dict, error_string)."""
-    req_body = {
-        "model": MODEL,
-        "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": payload_text},
-        ],
-        "response_format": {"type": "json_object"},
-        "temperature": 0,
-        "stream": False,
-        "thinking": {"type": "disabled"},
-    }
+def build_description(raw_data):
+    """Assemble the job description from the payload the scraper already stored.
 
-    req = Request(
-        f"{BASE_URL}/chat/completions",
-        data=json.dumps(req_body).encode("utf-8"),
-        headers={
-            "Authorization": f"Bearer {API_KEY}",
-            "Content-Type": "application/json",
-        },
-        method="POST",
-    )
+    This is what the model used to be paid to echo back. The fields are the same
+    ones fed to it as DESCRIPTION / REQUIREMENTS, in the same order, so a
+    re-normalised row reads as it did before - only now it is the employer's own
+    text rather than a model's copy of it.
 
+    Existing rows are NOT rewritten. A row's description is only rebuilt when its
+    source posting actually changes and it re-normalises, at which point the new
+    text is the current truth anyway.
+    """
+    parts = [
+        (raw_data.get("description") or "").strip(),
+        (raw_data.get("requirementsSection")
+         or raw_data.get("requirements") or "").strip(),
+        (raw_data.get("benefitsSection") or raw_data.get("benefits") or "").strip(),
+    ]
+    return "\n\n".join(p for p in parts if p and p != "<p></p>")
+
+
+def call_model(payload_text, allow_paid=False):
+    """One normalisation call. Returns (content, meta_dict, error_string).
+
+    Routed through llm_provider so the free tiers (Cerebras, then Gemini) are
+    tried in order and a paid provider is unreachable without allow_paid. The
+    old body of this function spoke to DeepSeek directly and hard-coded prices
+    that were four times out of date.
+    """
     try:
-        with urlopen(req, timeout=90) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-    except HTTPError as e:
-        return None, None, f"HTTP {e.code}: {e.read().decode('utf-8', errors='replace')[:200]}"
+        content, meta = llm_provider.complete(
+            SYSTEM_PROMPT, payload_text, temperature=0, allow_paid=allow_paid)
+        return content, meta, None
+    except llm_provider.LLMUnavailable as e:
+        return None, None, "LLMUnavailable: %s" % e
     except Exception as e:
-        return None, None, f"Request error: {e}"
-
-    msg = data["choices"][0]["message"]
-    content = msg.get("content", "")
-    usage = data.get("usage", {})
-    return content, usage, None
+        return None, None, "Request error: %s" % e
 
 
 
@@ -187,6 +222,28 @@ def to_iso_date(value):
     return None
 
 
+# Typographic variants that mean the same character. A model quoting a posting
+# faithfully still renders "&amp;" as "&" and may straighten a curly quote - the
+# substring check used to reject those as fabrications and silently cost us the
+# job. Normalising BOTH sides does not weaken RULE 2: the quote must still be
+# present in the source. It only stops encoding and typography from deciding it.
+_PUNCT_FOLD = {
+    0x2014: "-", 0x2013: "-", 0x2012: "-", 0x2010: "-", 0x2011: "-",  # dashes
+    0x2018: "'", 0x2019: "'", 0x201A: "'", 0x201B: "'",               # single quotes
+    0x201C: '"', 0x201D: '"', 0x201E: '"', 0x201F: '"',               # double quotes
+    0x00A0: " ", 0x2009: " ", 0x202F: " ", 0x200B: "",                # spaces
+    0x2026: "...",
+}
+
+
+def quote_norm(text):
+    """Fold a string to the form the verbatim check compares on."""
+    text = re.sub(r'<[^>]+>', ' ', text or "")
+    text = _html.unescape(text)
+    text = text.translate(_PUNCT_FOLD)
+    return re.sub(r'\s+', ' ', text.lower()).strip()
+
+
 def validate(parsed, source_text):
     """Validate normalised output. Returns (True, None) or (False, reason)."""
     for key in REQUIRED_KEYS:
@@ -202,10 +259,7 @@ def validate(parsed, source_text):
         return False, f"Empty sa_evidence with eligibility={elig}"
 
     if evidence:
-        src_nohtml = re.sub(r'<[^>]+>', ' ', source_text)
-        ev_norm = re.sub(r'\s+', ' ', evidence.lower()).strip()
-        src_norm = re.sub(r'\s+', ' ', src_nohtml.lower()).strip()
-        if ev_norm not in src_norm:
+        if quote_norm(evidence) not in quote_norm(source_text):
             return False, f"Evidence not found in source: \"{evidence[:80]}...\""
 
     # Casing-only drift ("Part-Time" vs "Part-time") is the model formatting a
@@ -240,10 +294,10 @@ def normalise_one(row, db):
         ldb.close()
 
 
-def _normalise_one(row, db):
-    raw_id, source_uid, payload, content_hash, raw_url = row
-    raw_data = json.loads(payload)
-
+def build_posting_text(raw_data):
+    """The exact text the model is shown. Extracted from _normalise_one so
+    llm_bakeoff.py can compare providers on identical input - a bake-off that
+    builds its own prompt measures the prompt, not the model."""
     title = raw_data.get("title", "")
     desc = raw_data.get("description", "")
     reqs = raw_data.get("requirementsSection") or raw_data.get("requirements", "")
@@ -258,7 +312,7 @@ def _normalise_one(row, db):
     emp_type = raw_data.get("employmentType") or raw_data.get("employment_type", "")
     published = raw_data.get("published") or raw_data.get("publishedOn", "")
 
-    posting_text = f"""TITLE: {title}
+    return f"""TITLE: {title}
 DEPARTMENT: {', '.join(dept) if dept else 'Not specified'}
 LOCATION: {city}, {country} ({'Remote' if remote else workplace or 'Not specified'})
 EMPLOYMENT TYPE: {emp_type or 'Not specified'}
@@ -270,7 +324,18 @@ DESCRIPTION:
 REQUIREMENTS:
 {reqs}"""
 
-    content, usage, error = call_deepseek(posting_text)
+
+def _normalise_one(row, db):
+    raw_id, source_uid, payload, content_hash, raw_url = row
+    raw_data = json.loads(payload)
+
+    remote = raw_data.get("remote", None)
+    workplace = str(raw_data.get("workplace", "")).lower()
+    published = raw_data.get("published") or raw_data.get("publishedOn", "")
+
+    posting_text = build_posting_text(raw_data)
+
+    content, meta, error = call_model(posting_text, allow_paid=ALLOW_PAID)
     if error:
         return {"raw_id": raw_id, "error": error, "source_uid": source_uid}
 
@@ -350,10 +415,16 @@ REQUIREMENTS:
 
     job = {
         "raw_job_id": raw_id,
+        # Provenance ON the curated row. Without these two, a job inserted after
+        # 2026-08-22 has no source: mark_seen() cannot match it, so last_seen_at
+        # never advances, so expire_jobs.py retires it at 21 days while it is
+        # still live on the board. The backfill fixed history; this fixes future.
+        "source": SOURCE_NAME[0],
+        "source_uid": source_uid,
         "company_id": cid,
         "slug": slug,
         "title": parsed["title"],
-        "description": parsed["description"],
+        "description": build_description(raw_data),
         "summary": parsed.get("summary") or "",
         "specialty": parsed.get("specialty") or "General",
         "employment_type": parsed.get("employment_type"),
@@ -378,7 +449,7 @@ REQUIREMENTS:
         "is_published": 1 if publishable else 0,
         "skills": parsed.get("skills", []),
         "countries": parsed.get("countries", []),
-        "usage": usage,
+        "meta": meta,
         "content_hash": content_hash,
     }
     return {"job": job, "error": None, "raw_id": raw_id, "source_uid": source_uid}
@@ -391,11 +462,23 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--no-prefilter-for", default="",
                     help="comma-separated company slugs whose rows bypass the §0a prefilter")
+    ap.add_argument("--allow-paid", action="store_true",
+                    help="permit a PAID provider (DeepSeek). Off by default: the free "
+                         "tiers are the budget, and a nightly run must never spend money.")
     args = ap.parse_args()
 
-    if not API_KEY:
-        print("FAIL: DEEPSEEK_API_KEY not set")
+    global ALLOW_PAID
+    ALLOW_PAID = args.allow_paid
+    SOURCE_NAME[0] = args.source
+
+    usable = llm_provider.available(allow_paid=args.allow_paid)
+    if not usable:
+        print("FAIL: no usable LLM provider. Add CEREBRAS_API_KEY / GEMINI_API_KEY "
+              "to .env, or pass --allow-paid to fall back to DeepSeek.")
         sys.exit(1)
+    print("Providers (in order): %s%s" % (
+        ", ".join(p["name"] for p in usable),
+        "" if args.allow_paid else "   [free tiers only]"))
 
     db = sqlite3.connect(DB_PATH)
 
@@ -443,6 +526,9 @@ def main():
     collisions = 0
     usage_total = {"prompt_tokens": 0, "completion_tokens": 0,
                    "prompt_cache_hit_tokens": 0, "prompt_cache_miss_tokens": 0}
+    cost_total = [0.0]          # list so the closure above can mutate it
+    served_by = {}
+    truncated = []
 
     with ThreadPoolExecutor(max_workers=5) as pool:
         futures = {pool.submit(normalise_one, row, db): row for row in raw_rows}
@@ -454,9 +540,15 @@ def main():
                     print(f"  REJECT: [{result['source_uid']}] {result['error'][:100]}")
             else:
                 succeeded.append(result)
-                u = result["job"].pop("usage", {})
+                m = result["job"].pop("meta", None) or {}
+                u = m.get("usage", {}) or {}
                 for k in usage_total:
                     usage_total[k] += u.get(k, 0)
+                cost_total[0] += m.get("cost_usd", 0.0)
+                if m.get("provider"):
+                    served_by[m["provider"]] = served_by.get(m["provider"], 0) + 1
+                if m.get("truncated_chars"):
+                    truncated.append((result["source_uid"], m["truncated_chars"]))
                 content_hash = result["job"].pop("content_hash", "")
                 skills = result["job"].pop("skills", [])
                 countries = result["job"].pop("countries", [])
@@ -469,7 +561,14 @@ def main():
 
                 db.execute("UPDATE raw_jobs SET normalised_hash=? WHERE id=?", (content_hash, raw_id))
 
+                # (source, source_uid) is the real identity of a posting.
+                # raw_job_id is a local autoincrement that changes whenever the
+                # database is rebuilt from data/curated.sql - which is exactly
+                # how GitHub Actions cold-starts. Matching on it alone would
+                # duplicate every job on the first cloud run.
                 existing = db.execute(
+                    "SELECT id FROM jobs WHERE source=? AND source_uid=?",
+                    (job["source"], job["source_uid"])).fetchone() or db.execute(
                     "SELECT id FROM jobs WHERE raw_job_id=?", (job["raw_job_id"],)).fetchone()
 
                 if existing:
@@ -479,13 +578,15 @@ def main():
                         employment_type=?, seniority=?, salary_min=?, salary_max=?,
                         salary_currency=?, salary_period=?, salary_note=?,
                         sa_eligibility=?, sa_evidence=?, workplace_type=?, apply_url=?,
-                        posted_at=?, last_seen_at=?, is_published=?
+                        posted_at=?, last_seen_at=?, is_published=?,
+                        source=?, source_uid=?
                         WHERE id=?""", (
                         job["title"], job["description"], job["summary"], job["specialty"],
                         job["employment_type"], job["seniority"], job["salary_min"], job["salary_max"],
                         job["salary_currency"], job["salary_period"], job["salary_note"],
                         job["sa_eligibility"], job["sa_evidence"], job["workplace_type"], job["apply_url"],
-                        job["posted_at"], job["last_seen_at"], job["is_published"], jid))
+                        job["posted_at"], job["last_seen_at"], job["is_published"],
+                        job["source"], job["source_uid"], jid))
                     db.execute("DELETE FROM job_skills WHERE job_id=?", (jid,))
                     db.execute("DELETE FROM job_countries WHERE job_id=?", (jid,))
                 else:
@@ -495,8 +596,9 @@ def main():
                             employment_type, seniority, salary_min, salary_max,
                             salary_currency, salary_period, salary_note,
                             sa_eligibility, sa_evidence, workplace_type, apply_url,
-                            posted_at, first_seen_at, last_seen_at, is_published
-                        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (
+                            posted_at, first_seen_at, last_seen_at, is_published,
+                            source, source_uid
+                        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (
                             job["raw_job_id"], job["company_id"], job["slug"],
                             job["title"], job["description"], job["summary"], job["specialty"],
                             job["employment_type"], job["seniority"],
@@ -504,7 +606,7 @@ def main():
                             job["salary_currency"], job["salary_period"], job["salary_note"],
                             job["sa_eligibility"], job["sa_evidence"], job["workplace_type"], job["apply_url"],
                             job["posted_at"], job["first_seen_at"], job["last_seen_at"],
-                            job["is_published"]))
+                            job["is_published"], job["source"], job["source_uid"]))
                     except sqlite3.IntegrityError:
                         # slug collision despite retry — unique source_uid full
                         collisions += 1
@@ -514,8 +616,9 @@ def main():
                             employment_type, seniority, salary_min, salary_max,
                             salary_currency, salary_period, salary_note,
                             sa_eligibility, sa_evidence, workplace_type, apply_url,
-                            posted_at, first_seen_at, last_seen_at, is_published
-                        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (
+                            posted_at, first_seen_at, last_seen_at, is_published,
+                            source, source_uid
+                        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (
                             job["raw_job_id"], job["company_id"], full_slug,
                             job["title"], job["description"], job["summary"], job["specialty"],
                             job["employment_type"], job["seniority"],
@@ -523,7 +626,7 @@ def main():
                             job["salary_currency"], job["salary_period"], job["salary_note"],
                             job["sa_eligibility"], job["sa_evidence"], job["workplace_type"], job["apply_url"],
                             job["posted_at"], job["first_seen_at"], job["last_seen_at"],
-                            job["is_published"]))
+                            job["is_published"], job["source"], job["source_uid"]))
                     jid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
 
                 for skill in skills:
@@ -574,9 +677,21 @@ def main():
     hit = usage_total.get("prompt_cache_hit_tokens", 0)
     miss = usage_total.get("prompt_cache_miss_tokens", 0)
     ct = usage_total.get("completion_tokens", 0)
-    cost = (hit / 1e6) * 0.0028 + (miss / 1e6) * 0.14 + (ct / 1e6) * 0.28
-    print(f"\n  DeepSeek usage: in={hit+miss} (hit={hit} miss={miss}) out={ct}")
-    print(f"  Cost: ${cost:.6f}")
+    # Cost comes from llm_provider's per-provider price table, summed per call.
+    # It used to be computed here from 0.0028/0.14/0.28 - DeepSeek's OLD prices -
+    # which understated every figure this pipeline ever printed by about 4x,
+    # including the "459 jobs for $0.18" line in CLAUDE.md.
+    total_in = (hit + miss) or usage_total.get("prompt_tokens", 0)
+    print("\n  Tokens: in=%d (hit=%d miss=%d) out=%d" % (total_in, hit, miss, ct))
+    if served_by:
+        print("  Served by: %s" % ", ".join(
+            "%s x%d" % (k, v) for k, v in sorted(served_by.items(), key=lambda x: -x[1])))
+    print("  Cost: $%.6f%s" % (cost_total[0],
+                               "  (free tier)" if cost_total[0] == 0 else ""))
+    if truncated:
+        print("  TRUNCATED to fit context: %d row(s)" % len(truncated))
+        for uid, n in truncated[:5]:
+            print("    %s: dropped %d chars" % (uid, n))
 
     db.close()
 

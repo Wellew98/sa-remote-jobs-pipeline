@@ -12,6 +12,19 @@ CREATE TABLE companies (
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 , evidence_urls TEXT, blocked INTEGER DEFAULT 0, blocked_reason TEXT, tier TEXT, platform_category TEXT, difficulty TEXT, pay_note TEXT, signup_url TEXT, verified_at TEXT, sa_quote TEXT);
+CREATE TABLE ingest_runs (
+              id INTEGER PRIMARY KEY,
+              run_id TEXT NOT NULL,
+              source TEXT NOT NULL,
+              started_at TEXT NOT NULL,
+              finished_at TEXT,
+              fetched INTEGER DEFAULT 0,
+              stored INTEGER DEFAULT 0,
+              unchanged INTEGER DEFAULT 0,
+              unpublished INTEGER DEFAULT 0,
+              status TEXT NOT NULL DEFAULT 'ok',
+              note TEXT
+            );
 CREATE TABLE job_countries (
   job_id INTEGER, country TEXT,
   PRIMARY KEY (job_id, country)
@@ -44,7 +57,7 @@ CREATE TABLE jobs (
   first_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
   last_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
   is_published INTEGER DEFAULT 0
-, specialty TEXT, hidden_badge INTEGER DEFAULT 0, badge_checked_at TEXT, reviewed_by_human INTEGER DEFAULT 0, reviewed_at TEXT, fx_rate REAL, fx_date TEXT, category TEXT, workplace_type TEXT);
+, specialty TEXT, hidden_badge INTEGER DEFAULT 0, badge_checked_at TEXT, reviewed_by_human INTEGER DEFAULT 0, reviewed_at TEXT, fx_rate REAL, fx_date TEXT, category TEXT, workplace_type TEXT, source TEXT, source_uid TEXT, evidence_basis TEXT, link_dead_streak INTEGER DEFAULT 0);
 CREATE TABLE raw_jobs (
   id INTEGER PRIMARY KEY,
   source TEXT NOT NULL,
@@ -60,3 +73,5 @@ CREATE TABLE specialties (
   name TEXT NOT NULL,
   slug TEXT UNIQUE NOT NULL
 );
+CREATE INDEX idx_ingest_runs_source ON ingest_runs(source, started_at);
+CREATE INDEX idx_jobs_source_uid ON jobs(source, source_uid);

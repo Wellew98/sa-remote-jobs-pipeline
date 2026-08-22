@@ -31,6 +31,7 @@ Usage:
 
 ASCII-only prints - Windows console is cp1252.
 """
+import pipeline_guard as G
 import json, sqlite3, hashlib, os, sys, re, argparse, ssl, time
 from datetime import datetime, timezone
 from urllib.request import Request, urlopen
@@ -217,13 +218,14 @@ def main():
     if not args.dry_run:
         db.commit()
         live = {str((ld.get("identifier") or u.rsplit("/", 1)[-1])) for u, ld in kept}
-        rows = db.execute("""SELECT j.id, r.source_uid FROM jobs j
-            JOIN raw_jobs r ON r.id = j.raw_job_id
-            WHERE r.source=? AND j.is_published=1""", (args.source,)).fetchall()
-        for job_id, uid in rows:
-            if uid not in live:
-                db.execute("UPDATE jobs SET is_published=0 WHERE id=?", (job_id,))
-                unpublished += 1
+        # GUARDED 2026-08-22. This used to unpublish every stored job whose id
+        # was absent from the fetch, with no floor - so a 200 carrying an empty
+        # list emptied the source. See pipeline_guard.py.
+        G.mark_seen(db, args.source, live)
+        unpublished, guard_status, guard_note = G.guard_unpublish(
+            db, args.source, live, len(kept), stored=stored, unchanged=skipped)
+        if guard_note:
+            print("GUARD: %s" % guard_note)
         db.commit()
 
     desc_lengths.sort()

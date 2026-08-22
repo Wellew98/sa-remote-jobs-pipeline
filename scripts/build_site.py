@@ -4,7 +4,7 @@ Restructured: directory-based URLs (/companies/slug/, /jobs/slug/, /categories/s
 Companies lead. City pages removed. Categories from DB column. Stale files cleaned.
 """
 import sqlite3, os, re, shutil, json, ssl, sys, time, random, threading, html as _html
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -375,39 +375,14 @@ HOST_LIMITS = {                       # host: (max concurrent, min seconds betwe
 HOST_DEFAULT = (6, 0.0)
 
 
-class HostPacer:
-    """Keeps each host inside its own concurrency and spacing budget."""
-
-    def __init__(self):
-        self._sems = {}
-        self._gaps = {}
-        self._lock = threading.Lock()
-
-    def _for(self, host):
-        with self._lock:
-            if host not in self._sems:
-                cap, gap = HOST_LIMITS.get(host, HOST_DEFAULT)
-                self._sems[host] = (threading.Semaphore(cap), gap, threading.Lock(), [0.0])
-            return self._sems[host]
-
-    @contextmanager
-    def slot(self, url):
-        host = urlparse(url).netloc
-        sem, gap, lock, last = self._for(host)
-        sem.acquire()
-        try:
-            if gap:
-                with lock:
-                    wait = last[0] + gap - time.monotonic()
-                    if wait > 0:
-                        time.sleep(wait)
-                    last[0] = time.monotonic()
-            yield
-        finally:
-            sem.release()
+# The pacer itself now lives in pacing.py so llm_provider.py can reuse it for
+# Cerebras's 5-requests-a-minute free tier instead of growing a second copy.
+# The host limits above stay here - they are the link checker's policy, not the
+# mechanism.
+from pacing import HostPacer
 
 
-def check_links(jobs):
+def check_links(jobs, verdicts=None):
     ctx = ssl.create_default_context()
     ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
 
@@ -421,7 +396,10 @@ def check_links(jobs):
             return True           # DNS (gaierror), refused, TLS, no route
         return isinstance(exc, OSError)
 
-    pacer = HostPacer()
+    # Limits passed explicitly: with the pacer in its own module a bare
+    # HostPacer() would silently fall back to the module default and stop
+    # pacing Workable - the exact regression that published three 410 Gone jobs.
+    pacer = HostPacer(HOST_LIMITS, HOST_DEFAULT)
 
     def fetch(url, method, timeout):
         """One request. Returns an HTTP status, or UNREACHABLE for a network
@@ -470,6 +448,8 @@ def check_links(jobs):
         futures = {pool.submit(check, j): j for j in jobs}
         for f in as_completed(futures):
             j, status = f.result()
+            if verdicts is not None:
+                verdicts[j["id"]] = status
             if status in (UNREACHABLE, 429, 503):
                 unreachable.append(j)
             elif status in (404, 410, 0):
@@ -965,17 +945,38 @@ def build_job_page(j, siblings=()):
     # 4px pill reading "Open to South Africa" with the evidence nowhere on
     # the page. Rule 2 means nothing publishes without evidence, so there is
     # always something to show.
-    if sa_elig == "explicit":
-        elig_lead = ("This posting names South Africa itself. Here is the line, "
-                     "exactly as it appears on the employer&rsquo;s own page:")
+    # Two kinds of evidence, and the page must not pretend they are the same.
+    # 458 published rows prove eligibility from the board's structured location
+    # field rather than a sentence, and presenting that as a pull-quote produced
+    # "quotes" reading 'South Africa' - or 'LOCATION: , South Africa (Remote)',
+    # stray comma and all. Both are acceptable evidence (the location field is
+    # the employer's own structured answer); only the wording differs.
+    basis = col(j, "evidence_basis") or "quote"
+    if basis == "location_field":
+        elig_lead = ("The employer&rsquo;s own job board lists this role&rsquo;s "
+                     "eligible location as:")
+        elig_body = (f'<p class="floor-listed">{esc(fmt_loc(evidence))}</p>'
+                     if evidence else "")
+        elig_foot = ("Taken from the structured location field on the "
+                     "employer&rsquo;s job board, not from the wording of the "
+                     f"advert, when we checked it on {posted or 'publication'}.")
     else:
-        elig_lead = ("This posting is open globally rather than naming South Africa "
-                     "specifically, so confirm before you spend time on it. What it says:")
+        if sa_elig == "explicit":
+            elig_lead = ("This posting names South Africa itself. Here is the line, "
+                         "exactly as it appears on the employer&rsquo;s own page:")
+        else:
+            elig_lead = ("This posting is open globally rather than naming South Africa "
+                         "specifically, so confirm before you spend time on it. What it says:")
+        elig_body = (f'<blockquote class="floor-quote">{esc(evidence[:600])}</blockquote>'
+                     if evidence else "")
+        elig_foot = ("Quoted from the posting when we checked it on "
+                     f"{posted or 'publication'}.")
+
     elig_html = f"""<div class="floor-block" id="eligibility">
 <h2>Can a South African apply?</h2>
 <p>{elig_lead}</p>
-{evidence and f'<blockquote class="floor-quote">{esc(evidence[:600])}</blockquote>' or ''}
-<p class="job-fineprint">Quoted from the posting when we checked it on {posted or 'publication'}.
+{elig_body}
+<p class="job-fineprint">{elig_foot}
 Employers change eligibility without notice &mdash; the employer&rsquo;s page is the authority, not this one.</p>
 </div>"""
 
@@ -1661,6 +1662,47 @@ def build_redirects(job_slugs, old_categories, old_cities):
                      for l in lines) + '\n'
 
 # ═══════════════════════ MAIN ═══════════════════════
+DEAD_STREAK_TO_UNPUBLISH = 2
+
+
+def persist_link_verdicts(db, verdicts):
+    """Write what the link check actually found, and retire links dead twice.
+
+    One 404 can be a blip - a board mid-deploy, a CDN hiccup, a URL that briefly
+    404s on HEAD. Two consecutive confirmed dead verdicts is not a blip. Counting
+    the streak is what lets the site unpublish honestly instead of re-checking
+    the same corpses every night and quietly rendering 777 of 788 rows.
+
+    Network faults (UNREACHABLE), 429 and 503 are NOT verdicts and reset nothing:
+    a throttled board must not be able to age a job out.
+    """
+    if not verdicts:
+        return
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    dead = alive = retired = 0
+    for job_id, status in verdicts.items():
+        if status in (UNREACHABLE, 429, 503):
+            continue                       # no information; leave the row alone
+        if status in (404, 410, 0):
+            db.execute("""UPDATE jobs SET link_status=?, link_checked_at=?,
+                          link_dead_streak = COALESCE(link_dead_streak,0) + 1
+                          WHERE id=?""", (status, stamp, job_id))
+            dead += 1
+        else:
+            db.execute("""UPDATE jobs SET link_status=?, link_checked_at=?,
+                          link_dead_streak = 0 WHERE id=?""", (status, stamp, job_id))
+            alive += 1
+    cur = db.execute("""UPDATE jobs SET is_published = 0
+                        WHERE is_published = 1 AND link_dead_streak >= ?""",
+                     (DEAD_STREAK_TO_UNPUBLISH,))
+    retired = cur.rowcount
+    db.commit()
+    print("  Link verdicts written: %d alive, %d dead" % (alive, dead))
+    if retired:
+        print("  Unpublished %d job(s) whose apply link has now been dead "
+              "%d runs running" % (retired, DEAD_STREAK_TO_UNPUBLISH))
+
+
 def main():
     # ── Load data ──
     db = sqlite3.connect(DB)
@@ -1701,10 +1743,15 @@ def main():
         if cat and cat in CATEGORY_SLUGS:
             cat_dist[cat] = cat_dist.get(cat, 0) + 1
 
-    db.close()
-
     # ── Link health gate ──
-    jobs = check_links(jobs)
+    # The connection stays OPEN across the gate now. It used to close here, so
+    # every verdict the checker produced was thrown away - which is exactly why
+    # link_status was NULL on 708 of 788 rows and why the DB count and the live
+    # count never agreed.
+    verdicts = {}
+    jobs = check_links(jobs, verdicts)
+    persist_link_verdicts(db, verdicts)
+    db.close()
 
     # ── Clear output directory (fix stale-file bug) ──
     if os.path.exists(OUT_DIR):

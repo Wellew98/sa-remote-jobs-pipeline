@@ -96,9 +96,11 @@ World's first pass). **Identical evidence repeated across rows is the tell.**
 ## PIPELINE
 
 ```
-scrape_* -> raw_jobs -> normalise_jobs.py (DeepSeek) -> jobs
+scrape_* -> raw_jobs -> normalise_jobs.py (Gemini, free) -> jobs
   -> dedupe -> classify_categories -> fetch_logos -> dump_db (4b)
-  -> build_site (link gate) -> site-output/ -> git push -> Cloudflare
+  -> expire_jobs (21-day age-out) -> runs.md
+  -> build_site (link gate, writes link_status back) -> site-output/
+  -> git push -> Cloudflare
 ```
 
 `python scripts/update_pipeline.py [--skip-push]` runs the lot.
@@ -106,11 +108,21 @@ scrape_* -> raw_jobs -> normalise_jobs.py (DeepSeek) -> jobs
 scraper there or it goes stale after one run.** That exact mistake has now
 been made twice.
 
-**DeepSeek** `deepseek-v4-flash`, key in `.env` (gitignored, root).
-`"thinking": {"type": "disabled"}` is mandatory — v4 defaults to thinking and
-wastes 90% of tokens. Cost is trivial: 459 jobs normalised for $0.18.
-Run directly (not via `update_pipeline.py`) needs the key exported:
-`export $(grep -E "^DEEPSEEK_API_KEY=" ../.env | xargs)`
+**Inference is free-tier Gemini** via `scripts/llm_provider.py` — the single
+place every LLM call goes. Ordered fallback across FIVE Gemini models, because
+Google meters free quota **per model per day**: `gemini-3.6-flash` exhausted
+after ~20 calls on 2026-08-22 while every other flash model still answered. A
+429 rolls to the next bucket.
+
+**Nothing paid is reachable without `--allow-paid`.** Cerebras and DeepSeek stay
+configured but gated: Cerebras was measured billing real credit ($5.00 → $4.98
+over 33 calls) despite its published free tier. **Never price a provider at zero
+in that table** — a zero makes the cost report print "free" whatever is actually
+being charged, which is exactly how that charge went unnoticed.
+
+Measured 2026-08-22 on `gemini-flash-lite-latest`: 25/25 returned, 88%
+eligibility agreement with the old DeepSeek answers, **0 verbatim-check
+failures**, ~1,280 in / 290 out tokens per job, 5.8s per job.
 
 **Windows console is cp1252** — no unicode in `print()`, it crashes under Task
 Scheduler. Scripts are ASCII-only in prints.
@@ -122,7 +134,7 @@ Scheduler. Scripts are ASCII-only in prints.
 All code in `scripts/`. Root holds `plan.md`, this file, `.env`,
 `run_update.bat`, `data/`, `site-output/`, `logs/`.
 
-**Core:** `build_site.py` (generator) · `normalise_jobs.py` (DeepSeek, `--source`)
+**Core:** `build_site.py` (generator) · `normalise_jobs.py` (LLM normaliser, `--source`)
 · `update_pipeline.py` (orchestrator) · `dedupe_jobs.py` · `classify_categories.py`
 · `fetch_logos.py` · `guides_content.py` (blog) · `dump_db.py` (text snapshot of
 the curated tables, pipeline step 4b, `--restore` to rebuild)
@@ -181,7 +193,7 @@ See `plan.md` for the detail. Headlines:
 3. Six page shapes still use the pre-v3 classes: `/companies/`, `/agencies/`, `/categories/` (the index, not the category pages), the guides, and `build_company_page` generally.
 4. Homepage still has "Browse by Category" second-to-last; it should be at the top. Currently *hidden* — the band only renders once a second platform category has members — so this is invisible rather than fixed.
 5. Tier-C long tail (~130 employers) still needs demoting and `noindex`.
-6. **Daily run is at 08:00 SAST = 06:00 UTC, inside DeepSeek's peak window.** Moving it to midday halves the bill for free.
+6. **Daily run moves to GitHub Actions** (`.github/workflows/daily.yml`, written, inert until its secrets exist). The Windows task completed 3 of its last 8 attempts.
 7. Task Scheduler reliability was already broken before this session and is untouched.
 8. `update_pipeline.py` pushes `site-output/` nightly but **never commits the code repo**, so `data/curated.sql` regenerates each run (step 4b) and sits uncommitted. Wellington has not decided whether an unattended job should push to his repo.
 9. Remote Raven: three of its apply links died in the 2026-08-21 gate, and its page still cites a 410 posting as eligibility evidence. A pattern now, not a one-off.

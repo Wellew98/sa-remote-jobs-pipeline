@@ -40,6 +40,7 @@ Usage:
       --company-slug alx-africa --company-name "ALX Africa"
 
 Deliberately uses a NEW raw_jobs.source ("greenhouse_alxafrica") distinct
+import pipeline_guard as G
 from the old truncated rows' source ("greenhouse.io/alxafrica") so the old
 rows are easy to identify and retire rather than silently overwritten.
 
@@ -153,14 +154,14 @@ def main():
     live_ids = {str(j.get("id")) for j in jobs
                 if "," not in ((j.get("location") or {}).get("name") or "")
                 and ((j.get("location") or {}).get("name") or "").strip() != ""}
-    removed = db.execute("""SELECT j.id, j.title, r.source_uid FROM jobs j
-        JOIN raw_jobs r ON r.id = j.raw_job_id WHERE r.source=? AND j.is_published=1""",
-        (args.source,)).fetchall()
-    unpublished = 0
-    for job_id, title, uid in removed:
-        if uid not in live_ids:
-            db.execute("UPDATE jobs SET is_published=0 WHERE id=?", (job_id,))
-            unpublished += 1
+    # GUARDED 2026-08-22. This used to unpublish every stored job whose id
+    # was absent from the fetch, with no floor - so a 200 carrying an empty
+    # list emptied the source. See pipeline_guard.py.
+    G.mark_seen(db, args.source, live_ids)
+    unpublished, guard_status, guard_note = G.guard_unpublish(
+        db, args.source, live_ids, len(jobs), stored=stored, unchanged=skipped)
+    if guard_note:
+        print("GUARD: %s" % guard_note)
     db.commit()
 
     desc_lengths.sort()

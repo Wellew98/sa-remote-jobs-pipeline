@@ -15,7 +15,7 @@ replace. This closes that gap - see CLAUDE.md.
 Usage:  python update_pipeline.py [--skip-push]
 """
 import os, sys, subprocess, argparse
-from datetime import datetime
+from datetime import datetime, timezone
 
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))  # this file's own dir
 BASE = os.path.dirname(SCRIPTS)  # project root (.env, data/, site-output/)
@@ -88,6 +88,67 @@ def run(cmd, cwd=SCRIPTS):
         return False
     return True
 
+
+# Sources that failed this pass. A failure is recorded and the run CONTINUES.
+# Before 2026-08-22 every step did `ok &= run(cmd)`, so a single 500 from one
+# company's board stopped the other ~780 healthy jobs from ever reaching the
+# site. One broken source is a bad day for that source, not for the site.
+FAILED_SOURCES = {}
+
+
+def run_source(name, source, cmd):
+    """Run one source's step. Records failure, never aborts the pipeline."""
+    if not run(cmd):
+        FAILED_SOURCES[source] = name
+        print("--- %s failed; continuing with the other sources ---" % name)
+        return False
+    return True
+
+
+def write_runs_md():
+    """Human-readable run log, committed to the repo.
+
+    This is the whole alerting story, by choice: no external service, no signup,
+    no credential. If a source stopped returning anything, it is in this file
+    the next morning.
+    """
+    import sqlite3
+    db_path = os.path.join(BASE, "data", "jobs.db")
+    if not os.path.exists(db_path):
+        return
+    db = sqlite3.connect(db_path)
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' "
+                      "AND name='ingest_runs'").fetchone():
+        db.close()
+        return
+    runs = db.execute("SELECT DISTINCT run_id FROM ingest_runs "
+                      "ORDER BY run_id DESC LIMIT 30").fetchall()
+    out = ["# Pipeline run log", "",
+           "Newest first, last 30 runs. Written by `update_pipeline.py`.",
+           "`degraded` means a guard refused to act on a fetch that looked "
+           "broken - see `pipeline_guard.py`.", ""]
+    for (rid,) in runs:
+        rows = db.execute("SELECT source, fetched, stored, unchanged, "
+                          "unpublished, status, note FROM ingest_runs "
+                          "WHERE run_id=? ORDER BY source", (rid,)).fetchall()
+        bad = [r for r in rows if r[5] not in ("ok", "running")]
+        out.append("## %s%s" % (rid, "   **%d degraded**" % len(bad) if bad else ""))
+        out.append("")
+        out.append("| source | fetched | stored | unchanged | unpublished | status |")
+        out.append("|---|---:|---:|---:|---:|---|")
+        for src, f, st, un, up, status, note in rows:
+            out.append("| %s | %s | %s | %s | %s | %s |" % (src, f, st, un, up, status))
+        for src, f, st, un, up, status, note in rows:
+            if note:
+                out.append("")
+                out.append("- **%s**: %s" % (src, note))
+        out.append("")
+    path = os.path.join(BASE, "data", "runs.md")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(chr(10).join(out) + chr(10))
+    db.close()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--skip-push", action="store_true")
@@ -95,33 +156,53 @@ def main():
 
     load_env()
 
-    if not os.environ.get("DEEPSEEK_API_KEY"):
-        print("ERROR: DEEPSEEK_API_KEY missing (check .env). Aborting.")
-        sys.exit(1)
+    # One id for the whole pass, so ingest_runs and data/runs.md can be read as
+    # a run rather than a pile of unrelated rows. pipeline_guard picks this up.
+    run_stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    os.environ["PIPELINE_RUN_ID"] = run_stamp
 
-    print(f"=== SA REMOTE JOBS UPDATE — {datetime.now().strftime('%Y-%m-%d %H:%M')} ===")
+    # Inference now goes through llm_provider: free tiers first, and nothing
+    # paid is reachable without --allow-paid. The old check demanded a DeepSeek
+    # key and aborted without one, which would now stop a perfectly good free run.
+    sys.path.insert(0, SCRIPTS)
+    import llm_provider
+    providers = llm_provider.available(allow_paid=False)
+    if not providers:
+        print("ERROR: no free LLM provider configured (GEMINI_API_KEY). Aborting.")
+        sys.exit(1)
+    print(f"=== SA REMOTE JOBS UPDATE - {datetime.now().strftime('%Y-%m-%d %H:%M')} ===")
+    print("LLM providers (free only): %s"
+          % ", ".join(p["name"] for p in providers))
 
     ok = True
 
+    # 0. Schema first. A run may start from a database rebuilt by
+    #    dump_db.py --restore (this is how GitHub Actions cold-starts), and that
+    #    database must be migrated before anything reads it.
+    ok &= run(f"{sys.executable} migrate_db.py")
+
     # 1. Scrape sources that have working scrapers
     if os.path.exists(os.path.join(SCRIPTS, "scrape_virtuhire.py")):
-        ok &= run(f"{sys.executable} scrape_virtuhire.py")
+        run_source("VirtuHire", "virtuhire", f"{sys.executable} scrape_virtuhire.py")
     else:
         print("scrape_virtuhire.py missing — skipping")
 
     # 1b. Workable's cross-customer search — the supply engine. Covers the
     # other 43+ companies discovered this way, not just VirtuHire.
     if os.path.exists(os.path.join(SCRIPTS, "scrape_workable_search.py")):
-        ok &= run(f"{sys.executable} scrape_workable_search.py")
+        run_source("Workable search", "workable_search",
+                   f"{sys.executable} scrape_workable_search.py")
     else:
         print("scrape_workable_search.py missing — skipping")
 
     # 2. Normalise anything new or changed (DeepSeek, thinking disabled)
     if os.path.exists(os.path.join(SCRIPTS, "normalise_virtuhire.py")):
-        ok &= run(f"{sys.executable} normalise_virtuhire.py")
+        run_source("VirtuHire normalise", "virtuhire",
+                   f"{sys.executable} normalise_virtuhire.py")
 
     if os.path.exists(os.path.join(SCRIPTS, "normalise_jobs.py")):
-        ok &= run(f"{sys.executable} normalise_jobs.py --source workable_search")
+        run_source("Workable search normalise", "workable_search",
+                   f"{sys.executable} normalise_jobs.py --source workable_search")
 
     # 1c. Per-company scrapers (Ashby/Lever/Greenhouse/Workable-company) -
     # real ATS adapters for specific companies, run + normalised in the same
@@ -134,8 +215,9 @@ def main():
             continue
         print(f"\n--- {c['name']} ({c['source']}) ---")
         cmd = f"{sys.executable} {c['script']}" + (f" {c['args']}" if c["args"] else "")
-        ok &= run(cmd)
-        ok &= run(f"{sys.executable} normalise_jobs.py --source {c['source']}")
+        if run_source(c["name"], c["source"], cmd):
+            run_source(c["name"] + " normalise", c["source"],
+                       f"{sys.executable} normalise_jobs.py --source {c['source']}")
 
     # 2b. Dedupe safety net — workable_search reposts the same job under
     # multiple IDs (per region/team). See CLAUDE.md "Known data quirks".
@@ -144,11 +226,14 @@ def main():
 
     # 3. Category classification for any unclassified published jobs
     if os.path.exists(os.path.join(SCRIPTS, "classify_categories.py")):
-        ok &= run(f"{sys.executable} classify_categories.py")
+        if not run(f"{sys.executable} classify_categories.py"):
+            print("WARNING: category classification failed - some jobs will be "
+                  "uncategorised. Not a reason to withhold the site.")
 
     # 4. Refresh company logos
     if os.path.exists(os.path.join(SCRIPTS, "fetch_logos.py")):
-        ok &= run(f"{sys.executable} fetch_logos.py")
+        if not run(f"{sys.executable} fetch_logos.py"):
+            print("WARNING: logo refresh failed - existing logos still render.")
 
     # 4b. Snapshot the curated tables to text so git versions them.
     # data/jobs.db is gitignored binary, so without this step the only copy of
