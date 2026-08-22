@@ -516,6 +516,11 @@ def main():
     ap.add_argument("--source", default="virtuhire")
     ap.add_argument("--limit", type=int, default=0, help="0 = unlimited")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--raw-ids", default="",
+                    help="comma-separated raw_jobs.id to re-read, ignoring every "
+                         "other pending row for this source. For targeted repairs: "
+                         "a source can have hundreds of legitimately-pending rows "
+                         "that a fix has no business spending quota on.")
     ap.add_argument("--no-prefilter-for", default="",
                     help="comma-separated company slugs whose rows bypass the §0a prefilter")
     ap.add_argument("--allow-paid", action="store_true",
@@ -548,6 +553,19 @@ def main():
         "SELECT id, source_uid, payload, content_hash, url FROM raw_jobs "
         "WHERE source=? AND (normalised_hash IS NULL OR normalised_hash != content_hash)",
         (args.source,)).fetchall()
+
+    # --raw-ids narrows to an explicit set BEFORE the prefilter, so a targeted
+    # repair costs exactly the calls it needs. Reported, never silent: asking
+    # for ids that are not pending should say so rather than quietly do less.
+    if args.raw_ids:
+        wanted = {int(x) for x in args.raw_ids.replace(",", " ").split() if x.strip()}
+        before = len(raw_rows)
+        raw_rows = [r for r in raw_rows if r[0] in wanted]
+        missing = wanted - {r[0] for r in raw_rows}
+        print("--raw-ids: %d of %d pending row(s) selected" % (len(raw_rows), before))
+        if missing:
+            print("  NOT pending (unchanged since last normalise, or wrong source): %s"
+                  % ", ".join(str(i) for i in sorted(missing)))
 
     # §0a pre-filter for workable_search (see spec). Rows whose payload's
     # company slug is in --no-prefilter-for bypass the filter entirely.

@@ -1741,6 +1741,104 @@ def persist_link_verdicts(db, verdicts):
               "%d runs running" % (retired, DEAD_STREAK_TO_UNPUBLISH))
 
 
+def health_block(db_path):
+    """End-of-build health report - what a person needs to see before deploying.
+
+    Reads ingest_runs, not the build's own counters, because the interesting
+    failures are upstream: a source that fetched nothing, one the guard held
+    back, one no longer being scraped at all. A build cannot detect those by
+    looking at the rows it was handed - a collapsed source looks exactly like a
+    small source once the DB is loaded.
+
+    Silent about anything healthy. A wall of "ok" trains people to skip it.
+
+    ASCII-only prints - Windows console is cp1252 (see CLAUDE.md).
+    """
+    import sqlite3 as _sq
+    from datetime import datetime as _dt, timezone as _tz, timedelta as _td
+    try:
+        db = _sq.connect("file:%s?mode=ro" % db_path.replace("\\", "/"), uri=True)
+    except _sq.OperationalError:
+        return
+    db.row_factory = _sq.Row
+    have = {r[0] for r in db.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'")}
+    if "ingest_runs" not in have:
+        db.close()
+        return
+
+    latest = {}
+    for r in db.execute("""SELECT source, status, fetched, unpublished, note, started_at
+                           FROM ingest_runs ORDER BY id ASC"""):
+        latest[r["source"]] = r
+
+    problems = []
+    for src, r in sorted(latest.items()):
+        if r["status"] != "ok":
+            problems.append(("%s: %s" % (src, r["status"].upper()),
+                             r["note"] or "no note recorded"))
+        elif not r["fetched"]:
+            problems.append(("%s: fetched 0" % src,
+                             "scraper ran and returned nothing"))
+        else:
+            hist = [x[0] for x in db.execute(
+                """SELECT fetched FROM ingest_runs WHERE source=? AND status='ok'
+                   ORDER BY id DESC LIMIT 7""", (src,)) if x[0]]
+            if len(hist) >= 3:
+                hist_sorted = sorted(hist)
+                med = hist_sorted[len(hist_sorted) // 2]
+                if med and r["fetched"] < med * 0.40:
+                    problems.append(
+                        ("%s: fetched %d, median %d" % (src, r["fetched"], med),
+                         "under 40% of its recent median - check the source"))
+
+    # A source whose last run is old is not failing, it is absent - which no
+    # per-run status can report, because no run happened to carry the status.
+    stale = []
+    cutoff = (_dt.now(_tz.utc) - _td(days=3)).isoformat()
+    for src, r in sorted(latest.items()):
+        if (r["started_at"] or "") < cutoff:
+            stale.append((src, (r["started_at"] or "?")[:10]))
+
+    dead = db.execute("""SELECT COUNT(*) FROM jobs
+                         WHERE is_published=1 AND link_status='DEAD'""").fetchone()[0]
+    streak = db.execute("""SELECT COUNT(*) FROM jobs
+                           WHERE is_published=1 AND COALESCE(link_dead_streak,0) > 0
+                        """).fetchone()[0]
+    nolink = db.execute("""SELECT COUNT(*) FROM jobs
+                           WHERE is_published=1 AND link_status IS NULL""").fetchone()[0]
+    ageing = db.execute("""SELECT COUNT(*) FROM jobs WHERE is_published=1
+                           AND last_seen_at IS NOT NULL AND last_seen_at < ?""",
+                        ((_dt.now(_tz.utc) - _td(days=14)).isoformat(),)).fetchone()[0]
+    db.close()
+
+    if not (problems or stale or dead or streak or nolink or ageing):
+        print("HEALTH: all sources ok, all published links verified.")
+        return
+
+    print("")
+    print("HEALTH ---------------------------------------------------------")
+    for head, why in problems:
+        print("  %-42s %s" % (head, why))
+    for src, when in stale:
+        print("  %-42s last ingest %s - is it still scheduled?"
+              % ("%s: no run in 3 days" % src, when))
+    if dead:
+        print("  %-42s rendered anyway until a 2nd dead verdict"
+              % ("%d published job(s) with a DEAD link" % dead))
+    if streak:
+        print("  %-42s one more dead verdict unpublishes them"
+              % ("%d published job(s) on a dead-link streak" % streak))
+    if nolink:
+        print("  %-42s built with --skip-links, or never checked"
+              % ("%d published job(s) with no link verdict" % nolink))
+    if ageing:
+        print("  %-42s expire_jobs retires at 21 days"
+              % ("%d published job(s) unseen for 14+ days" % ageing))
+    print("----------------------------------------------------------------")
+
+
+
 def main():
     # ── Load data ──
     db = sqlite3.connect(DB)
@@ -1770,7 +1868,13 @@ def main():
         LEFT JOIN jobs j ON j.company_id = c.id AND j.is_published = 1
         WHERE COALESCE(c.blocked, 0) = 0
         GROUP BY c.id
-        HAVING job_count > 0 OR c.tier = 'A'
+        HAVING job_count > 0 OR c.tier = 'A' OR EXISTS (
+            -- A company we 301 retired listings TO must keep its page, or the
+            -- redirect lands on a 404. Retiring the 39 platform listings took
+            -- all 7 platforms to job_count 0, and without this clause the
+            -- build silently dropped every page those redirects point at.
+            SELECT 1 FROM jobs jr
+            WHERE jr.company_id = c.id AND jr.retired_reason IS NOT NULL)
         ORDER BY job_count DESC
     """).fetchall()
 
@@ -1967,6 +2071,8 @@ def main():
         for slug, title, fig in seen[:10]:
             print("  %-46s %-22s %s" % (title, fig, slug))
     print(f"Jobs: {len(jobs)} | Companies: {len(companies)} | Categories: {len([s for s in CATEGORY_SLUGS if cat_dist.get(s,0)])}")
+
+    health_block(DB)
 
 if __name__ == "__main__":
     main()
