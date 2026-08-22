@@ -40,7 +40,11 @@ ASCII-only prints - Windows console is cp1252 (see CLAUDE.md).
 import pipeline_guard as G
 import json, sqlite3, hashlib, sys, os, re
 from datetime import datetime, timezone
-from urllib.request import Request, urlopen
+from urllib.request import Request
+
+# Sends SARemoteJobsBot, falls back to a browser UA on 403. Every board we
+# scrape was measured accepting the bot string on 2026-08-22.
+from http_client import urlopen
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.path.join(ROOT, "data", "jobs.db")
@@ -76,7 +80,7 @@ ISO3_NAMES = {
 
 
 def fetch(url):
-    req = Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"})
+    req = Request(url)
     with urlopen(req, timeout=20) as resp:
         return resp.read().decode("utf-8", errors="replace")
 

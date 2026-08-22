@@ -37,7 +37,11 @@ import pipeline_guard as G
 import json, sqlite3, hashlib, os, sys, argparse, ssl, time
 import urllib.parse as up
 from datetime import datetime, timezone
-from urllib.request import Request, urlopen
+from urllib.request import Request
+
+# Sends SARemoteJobsBot, falls back to a browser UA on 403. Every board we
+# scrape was measured accepting the bot string on 2026-08-22.
+from http_client import urlopen
 from urllib.error import HTTPError, URLError
 
 from scrape_workable_search import slugify as company_slugify  # never drift
@@ -64,8 +68,6 @@ def fetch_page(cursor):
     payload = {"json": {"query": "", "limit": PAGE_SIZE, "cursor": cursor}}
     url = API + up.quote(json.dumps(payload))
     req = Request(url, headers={
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                      "AppleWebKit/537.36 Chrome/120 Safari/537.36",
         "Referer": "https://www.somewhere.com/",
         "Accept": "application/json",
     })

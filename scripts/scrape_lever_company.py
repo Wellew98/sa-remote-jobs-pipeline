@@ -25,7 +25,11 @@ import pipeline_guard as G
 import json, sqlite3, hashlib, sys, os, argparse, re
 import html as _html
 from datetime import datetime, timezone
-from urllib.request import Request, urlopen
+from urllib.request import Request
+
+# Sends SARemoteJobsBot, falls back to a browser UA on 403. Every board we
+# scrape was measured accepting the bot string on 2026-08-22.
+from http_client import urlopen
 
 from scrape_workable_search import slugify as company_slugify  # never drift
 
@@ -38,7 +42,7 @@ WORKPLACE_MAP = {"remote": "remote", "hybrid": "hybrid", "onsite": "on_site", "o
 
 
 def fetch(url):
-    req = Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
+    req = Request(url, headers={"Accept": "application/json"})
     with urlopen(req, timeout=20) as resp:
         return json.loads(resp.read().decode("utf-8", errors="replace"))
 

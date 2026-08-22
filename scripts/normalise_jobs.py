@@ -265,6 +265,28 @@ def quote_norm(text):
     return re.sub(r'\s+', ' ', text.lower()).strip()
 
 
+def body_text(raw_data):
+    """Everything a human would call 'the posting', excluding our own header."""
+    return " ".join(str(raw_data.get(k) or "") for k in (
+        "description", "requirementsSection", "requirements",
+        "benefitsSection", "benefits", "title"))
+
+
+def basis_for(evidence, raw_data):
+    """How eligibility was proved: a sentence, or the board's location field.
+
+    build_posting_text() prepends a LOCATION: header we construct ourselves, so
+    the verbatim check passes on strings nobody wrote. Both are acceptable
+    evidence - only the wording on the page differs - but build_site.py has to
+    know which it is holding, and it defaults a NULL to 'quote'. Leaving this
+    unset therefore renders a structured location field as a pull-quote, which
+    is the exact dishonesty backfill_evidence_basis.py was written to end.
+    """
+    if not (evidence or "").strip():
+        return None
+    return "quote" if quote_norm(evidence) in quote_norm(body_text(raw_data))         else "location_field"
+
+
 def validate(parsed, source_text):
     """Validate normalised output. Returns (True, None) or (False, reason)."""
     for key in REQUIRED_KEYS:
@@ -469,6 +491,7 @@ def _normalise_one(row, db):
         "salary_note": parsed.get("salary_note"),
         "sa_eligibility": parsed["sa_eligibility"],
         "sa_evidence": parsed["sa_evidence"],
+        "evidence_basis": basis_for(parsed["sa_evidence"], raw_data),
         "workplace_type": workplace_type,
         # The two-step Workable per-company detail endpoint (VirtuHire,
         # scrape_workable_company.py) carries no "url" key in its own JSON -
@@ -610,14 +633,16 @@ def main():
                         title=?, description=?, summary=?, specialty=?,
                         employment_type=?, seniority=?, salary_min=?, salary_max=?,
                         salary_currency=?, salary_period=?, salary_note=?,
-                        sa_eligibility=?, sa_evidence=?, workplace_type=?, apply_url=?,
+                        sa_eligibility=?, sa_evidence=?, evidence_basis=?,
+                        workplace_type=?, apply_url=?,
                         posted_at=?, last_seen_at=?, is_published=?,
                         source=?, source_uid=?
                         WHERE id=?""", (
                         job["title"], job["description"], job["summary"], job["specialty"],
                         job["employment_type"], job["seniority"], job["salary_min"], job["salary_max"],
                         job["salary_currency"], job["salary_period"], job["salary_note"],
-                        job["sa_eligibility"], job["sa_evidence"], job["workplace_type"], job["apply_url"],
+                        job["sa_eligibility"], job["sa_evidence"], job["evidence_basis"],
+                        job["workplace_type"], job["apply_url"],
                         job["posted_at"], job["last_seen_at"], job["is_published"],
                         job["source"], job["source_uid"], jid))
                     db.execute("DELETE FROM job_skills WHERE job_id=?", (jid,))
@@ -628,16 +653,18 @@ def main():
                             raw_job_id, company_id, slug, title, description, summary, specialty,
                             employment_type, seniority, salary_min, salary_max,
                             salary_currency, salary_period, salary_note,
-                            sa_eligibility, sa_evidence, workplace_type, apply_url,
+                            sa_eligibility, sa_evidence, evidence_basis,
+                            workplace_type, apply_url,
                             posted_at, first_seen_at, last_seen_at, is_published,
                             source, source_uid
-                        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (
+                        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (
                             job["raw_job_id"], job["company_id"], job["slug"],
                             job["title"], job["description"], job["summary"], job["specialty"],
                             job["employment_type"], job["seniority"],
                             job["salary_min"], job["salary_max"],
                             job["salary_currency"], job["salary_period"], job["salary_note"],
-                            job["sa_eligibility"], job["sa_evidence"], job["workplace_type"], job["apply_url"],
+                            job["sa_eligibility"], job["sa_evidence"], job["evidence_basis"],
+                            job["workplace_type"], job["apply_url"],
                             job["posted_at"], job["first_seen_at"], job["last_seen_at"],
                             job["is_published"], job["source"], job["source_uid"]))
                     except sqlite3.IntegrityError:
@@ -648,16 +675,18 @@ def main():
                             raw_job_id, company_id, slug, title, description, summary, specialty,
                             employment_type, seniority, salary_min, salary_max,
                             salary_currency, salary_period, salary_note,
-                            sa_eligibility, sa_evidence, workplace_type, apply_url,
+                            sa_eligibility, sa_evidence, evidence_basis,
+                            workplace_type, apply_url,
                             posted_at, first_seen_at, last_seen_at, is_published,
                             source, source_uid
-                        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (
+                        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (
                             job["raw_job_id"], job["company_id"], full_slug,
                             job["title"], job["description"], job["summary"], job["specialty"],
                             job["employment_type"], job["seniority"],
                             job["salary_min"], job["salary_max"],
                             job["salary_currency"], job["salary_period"], job["salary_note"],
-                            job["sa_eligibility"], job["sa_evidence"], job["workplace_type"], job["apply_url"],
+                            job["sa_eligibility"], job["sa_evidence"], job["evidence_basis"],
+                            job["workplace_type"], job["apply_url"],
                             job["posted_at"], job["first_seen_at"], job["last_seen_at"],
                             job["is_published"], job["source"], job["source_uid"]))
                     jid = db.execute("SELECT last_insert_rowid()").fetchone()[0]

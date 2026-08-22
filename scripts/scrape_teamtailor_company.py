@@ -34,7 +34,11 @@ ASCII-only prints - Windows console is cp1252.
 import pipeline_guard as G
 import json, sqlite3, hashlib, os, sys, re, argparse, ssl, time
 from datetime import datetime, timezone
-from urllib.request import Request, urlopen
+from urllib.request import Request
+
+# Sends SARemoteJobsBot, falls back to a browser UA on 403. Every board we
+# scrape was measured accepting the bot string on 2026-08-22.
+from http_client import urlopen
 from urllib.error import HTTPError, URLError
 
 from scrape_workable_search import slugify as company_slugify  # never drift
@@ -47,14 +51,11 @@ _CTX = ssl.create_default_context()
 _CTX.check_hostname = False
 _CTX.verify_mode = ssl.CERT_NONE
 
-UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-      "AppleWebKit/537.36 Chrome/120 Safari/537.36")
-
 LD_RE = re.compile(r'<script type="application/ld\+json">(.*?)</script>', re.S)
 
 
 def fetch(url, timeout=30):
-    req = Request(url, headers={"User-Agent": UA})
+    req = Request(url)
     with urlopen(req, timeout=timeout, context=_CTX) as resp:
         return resp.read(3_000_000).decode("utf-8", errors="replace")
 

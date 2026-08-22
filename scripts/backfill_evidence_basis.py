@@ -37,18 +37,7 @@ DB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                   "data", "jobs.db")
 
 
-def body_text(raw_data):
-    """Everything a human would call 'the posting', excluding our own header."""
-    return " ".join(str(raw_data.get(k) or "") for k in (
-        "description", "requirementsSection", "requirements",
-        "benefitsSection", "benefits", "title"))
-
-
-def basis_for(evidence, raw_data):
-    if not (evidence or "").strip():
-        return None
-    return "quote" if N.quote_norm(evidence) in N.quote_norm(body_text(raw_data)) \
-        else "location_field"
+basis_for = N.basis_for
 
 
 def main():

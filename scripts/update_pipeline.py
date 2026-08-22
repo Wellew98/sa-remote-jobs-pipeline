@@ -248,6 +248,24 @@ def main():
         if not run(f"{sys.executable} dump_db.py"):
             print("WARNING: DB snapshot failed - data/curated.sql is now stale")
 
+    # 4c. Age out anything no source has re-confirmed. Runs AFTER every scraper,
+    # so a job confirmed live this morning is not expired by this morning's
+    # clock, and it skips sources whose latest run was degraded or failed - a
+    # broken scraper must never be mistaken for a closed job.
+    if os.path.exists(os.path.join(SCRIPTS, "expire_jobs.py")):
+        if not run(f"{sys.executable} expire_jobs.py"):
+            print("WARNING: expiry step failed - stale jobs may still be listed")
+
+    # 4d. The run log, written whether or not the build succeeds. This is the
+    # whole alerting story: no service, no signup, readable the next morning.
+    write_runs_md()
+
+    if FAILED_SOURCES:
+        print("")
+        print("--- %d source(s) failed this run: %s ---"
+              % (len(FAILED_SOURCES), ", ".join(sorted(FAILED_SOURCES.values()))))
+        print("Continuing: the remaining sources still build and deploy.")
+
     # 5. Build the site (link health gate inside; aborts if <40 alive)
     ok &= run(f"{sys.executable} build_site.py")
 

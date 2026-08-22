@@ -117,6 +117,18 @@ def record_run(db, source, fetched=0, stored=0, unchanged=0, unpublished=0,
     if not _has_table(db, "ingest_runs"):
         return
     stamp = now_iso()
+    # If a board refused SARemoteJobsBot and we fell back to a browser string,
+    # say so here. Every scraper reaches ingest_runs through this function, so
+    # this is the one place that cannot be forgotten - and a silent downgrade
+    # is exactly the kind of thing that is only ever noticed years later.
+    try:
+        import http_client
+        ua = http_client.ua_note()
+    except Exception:
+        ua = None
+    if ua:
+        note = "%s; %s" % (note, ua) if note else ua
+
     db.execute("""INSERT INTO ingest_runs
         (run_id, source, started_at, finished_at, fetched, stored, unchanged,
          unpublished, status, note) VALUES (?,?,?,?,?,?,?,?,?,?)""",

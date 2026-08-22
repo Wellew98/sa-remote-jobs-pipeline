@@ -35,7 +35,11 @@ import pipeline_guard as G
 import json, sqlite3, hashlib, os, sys, re, argparse, ssl, time
 import html as _html
 from datetime import datetime, timezone
-from urllib.request import Request, urlopen
+from urllib.request import Request
+
+# Sends SARemoteJobsBot, falls back to a browser UA on 403. Every board we
+# scrape was measured accepting the bot string on 2026-08-22.
+from http_client import urlopen
 from urllib.error import HTTPError, URLError
 
 from scrape_lever_company import html_to_text  # shared helper
@@ -51,12 +55,10 @@ COMPANY_NAME = "Cherry Assistant"
 _CTX = ssl.create_default_context()
 _CTX.check_hostname = False
 _CTX.verify_mode = ssl.CERT_NONE
-UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-      "AppleWebKit/537.36 Chrome/120 Safari/537.36")
 
 
 def fetch(url, timeout=30):
-    with urlopen(Request(url, headers={"User-Agent": UA}), timeout=timeout, context=_CTX) as r:
+    with urlopen(Request(url), timeout=timeout, context=_CTX) as r:
         return r.read(3_000_000).decode("utf-8", errors="replace")
 
 

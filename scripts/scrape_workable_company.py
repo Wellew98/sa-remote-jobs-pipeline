@@ -27,7 +27,11 @@ ASCII-only prints - Windows console is cp1252 (see CLAUDE.md).
 import pipeline_guard as G
 import json, sqlite3, hashlib, time, sys, os, argparse
 from datetime import datetime, timezone
-from urllib.request import Request, urlopen
+from urllib.request import Request
+
+# Sends SARemoteJobsBot, falls back to a browser UA on 403. Every board we
+# scrape was measured accepting the bot string on 2026-08-22.
+from http_client import urlopen
 from urllib.error import HTTPError
 
 from scrape_workable_search import slugify as company_slugify  # never drift
@@ -42,7 +46,7 @@ GLOBAL_TERMS = ["worldwide", "anywhere", "emea", "all countries", "any country",
 
 
 def fetch(url, retries=2):
-    req = Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
+    req = Request(url, headers={"Accept": "application/json"})
     for attempt in range(retries + 1):
         try:
             with urlopen(req, timeout=15) as resp:

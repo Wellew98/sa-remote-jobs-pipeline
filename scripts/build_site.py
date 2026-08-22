@@ -967,7 +967,7 @@ def build_job_page(j, siblings=()):
         else:
             elig_lead = ("This posting is open globally rather than naming South Africa "
                          "specifically, so confirm before you spend time on it. What it says:")
-        elig_body = (f'<blockquote class="floor-quote">{esc(evidence[:600])}</blockquote>'
+        elig_body = (f'<blockquote class="floor-quote">{esc(evidence_excerpt(evidence))}</blockquote>'
                      if evidence else "")
         elig_foot = ("Quoted from the posting when we checked it on "
                      f"{posted or 'publication'}.")
@@ -1662,6 +1662,33 @@ def build_redirects(job_slugs, old_categories, old_cities):
                      for l in lines) + '\n'
 
 # ═══════════════════════ MAIN ═══════════════════════
+def evidence_excerpt(evidence, limit=600):
+    """Quote the part of the evidence that actually proves the point.
+
+    Some boards list every eligible country alphabetically. Truncating that at
+    600 characters produced a page reading "This posting names South Africa
+    itself. Here is the line:" followed by a list ending at Ethiopia - the
+    reader is promised South Africa and shown text that appears to contradict
+    it. Centre the window on the mention instead, and mark both ends so it is
+    visibly an extract rather than the whole sentence.
+    """
+    text = re.sub(r"\s+", " ", (evidence or "").strip())
+    if len(text) <= limit:
+        return text
+    m = re.search(r"south\s+africa", text, re.I) or re.search(r"africa", text, re.I)
+    if not m:
+        return text[:limit].rsplit(" ", 1)[0] + " ..."
+    half = limit // 2
+    start = max(0, m.start() - half)
+    end = min(len(text), m.end() + half)
+    out = text[start:end]
+    if start:
+        out = "... " + out.split(" ", 1)[-1]
+    if end < len(text):
+        out = out.rsplit(" ", 1)[0] + " ..."
+    return out
+
+
 DEAD_STREAK_TO_UNPUBLISH = 2
 
 
