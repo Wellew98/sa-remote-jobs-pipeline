@@ -33,3 +33,5 @@ logs/*.log
 
 # seeded design canvas (regenerate from design/*.dc.html + canvas.json)
 design/sa-remote-jobs-redesign.html
+data/jobs.db-shm
+data/jobs.db-wal

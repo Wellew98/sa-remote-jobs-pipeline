@@ -1604,7 +1604,8 @@ def build_sitemap(slugs):
     lines.append('</urlset>')
     return '\n'.join(lines)
 
-def build_redirects(job_slugs, old_categories, old_cities):
+def build_redirects(job_slugs, old_categories, old_cities,
+                    retired_platform_jobs=()):
     """Generate _redirects for Cloudflare Pages — all 301 permanent."""
     lines = [
         "# RESTRUCTURE: old flat URLs → new directory URLs (301 permanent)",
@@ -1646,6 +1647,16 @@ def build_redirects(job_slugs, old_categories, old_cities):
     # Individual job redirects (old .html → new /)
     for slug in job_slugs:
         lines.append(f"/jobs/{slug}.html           /jobs/{slug}/")
+    # Retired platform listings -> the platform's own page (decision 4).
+    # Emitted after the per-job .html rules above so a retired job's old flat
+    # URL still lands on the directory URL, which then lands on the platform.
+    for slug, company_slug in retired_platform_jobs:
+        lines.append(f"/jobs/{slug}/               /companies/{company_slug}/")
+        # The .html form too. job_slugs only holds PUBLISHED jobs, so a retired
+        # job loses its .html -> directory rule; without this its old flat URL
+        # 404s. Sent straight to the platform so it is one hop, not two.
+        lines.append(f"/jobs/{slug}.html           /companies/{company_slug}/")
+
     # Doorway pages
     for page in [
         "customer-service", "data-entry-and-admin", "design-and-creative",
@@ -1778,6 +1789,26 @@ def main():
     verdicts = {}
     jobs = check_links(jobs, verdicts)
     persist_link_verdicts(db, verdicts)
+
+    # Decision 4: platforms get a page, not a job feed. Their listings are
+    # unpublished by retire_platform_listings.py, but the URLs are in the live
+    # sitemap - so each one 301s to its platform page rather than 404ing.
+    # Read here because the connection closes on the next line.
+    # retired_reason is the filter that matters. Selecting on is_published=0
+    # alone would sweep in every platform job that was NEVER published - 456
+    # rows against the 39 that were actually live - and emit 912 redirect rules
+    # for URLs Google has never seen. Cloudflare caps _redirects at 2,000 static
+    # rules and silently drops the rest; this file is already 874 in.
+    retired_platform_jobs = [
+        (r["slug"], r["company_slug"]) for r in db.execute("""
+            SELECT j.slug, c.slug AS company_slug
+            FROM jobs j JOIN companies c ON c.id = j.company_id
+            WHERE j.retired_reason IS NOT NULL
+              AND j.is_published = 0
+              AND j.slug IS NOT NULL
+              AND c.slug IS NOT NULL
+        """).fetchall()]
+
     db.close()
 
     # ── Clear output directory (fix stale-file bug) ──
@@ -1898,7 +1929,8 @@ def main():
     job_slugs = [j["slug"] for j in jobs if j["slug"]]
     old_cities = ["cape-town", "johannesburg", "pretoria", "durban", "stellenbosch", "remote-anywhere"]
     old_cats = CATEGORY_SLUGS
-    pages["_redirects"] = build_redirects(job_slugs, old_cats, old_cities)
+    pages["_redirects"] = build_redirects(job_slugs, old_cats, old_cities,
+                                          retired_platform_jobs)
 
     # robots.txt
     # /go/ is the tracked apply redirect. Crawling it would inflate click counts

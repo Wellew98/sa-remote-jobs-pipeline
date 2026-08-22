@@ -79,6 +79,23 @@ def main():
         do("add jobs.link_dead_streak",
            "ALTER TABLE jobs ADD COLUMN link_dead_streak INTEGER DEFAULT 0")
 
+    # --- H1: why a job stopped being published ----------------------------
+    # NULL for a job that was never published in the first place. Set to a
+    # reason string when a job that WAS live comes down.
+    #
+    # This exists because build_site.py has to answer one question at build
+    # time: does this unpublished job need a 301, or did its URL never exist?
+    # "is_published = 0" cannot tell those apart. Today 456 platform jobs are
+    # unpublished while only 39 were ever live - Mercor alone was scraped 353
+    # times and published twice. Redirecting all 456 would emit 912 rules for
+    # URLs Google has never seen, against a Cloudflare ceiling of 2,000 static
+    # redirects that the site is already 874 into.
+    if "retired_reason" not in jc:
+        do("add jobs.retired_reason",
+           "ALTER TABLE jobs ADD COLUMN retired_reason TEXT")
+    if "retired_at" not in jc:
+        do("add jobs.retired_at", "ALTER TABLE jobs ADD COLUMN retired_at TEXT")
+
     if "idx_jobs_source_uid" not in indexes(db):
         do("index jobs(source, source_uid)",
            "CREATE INDEX idx_jobs_source_uid ON jobs(source, source_uid)")

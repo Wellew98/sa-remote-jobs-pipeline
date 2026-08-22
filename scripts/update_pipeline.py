@@ -43,9 +43,6 @@ COMPANY_SCRAPERS = [
     {"name": "ALX Africa", "script": "scrape_greenhouse_company.py",
      "args": '--account alxafrica --source greenhouse_alxafrica --company-slug alx-africa --company-name "ALX Africa"',
      "source": "greenhouse_alxafrica"},
-    {"name": "Vetto", "script": "scrape_greenhouse_company.py",
-     "args": '--account vetto --source greenhouse_vetto --company-slug vetto --company-name Vetto',
-     "source": "greenhouse_vetto"},
     # Cherry Assistant's Workable board (account "cherry-assistant") exists but
     # is EMPTY - their real listings are on their own Webflow site. The old
     # Workable entry here shared the source name "cherry_assistant", so on the
@@ -53,7 +50,15 @@ COMPANY_SCRAPERS = [
     # every Cherry Assistant job. Replaced 2026-08-20, do not restore it.
     {"name": "Cherry Assistant", "script": "scrape_cherryassistant.py", "args": "",
      "source": "cherry_assistant"},
-    {"name": "Mercor", "script": "scrape_mercor_v2.py", "args": "", "source": "mercor_v2"},
+    # DECISION 4 (2026-08-22): platforms get a page, not a job feed - so we no
+    # longer scrape or normalise their postings. Mercor and Vetto are the only
+    # two platform boards that were ever registered here; between them they had
+    # produced 430 raw rows for 3 published jobs, every normalisation of which
+    # spent free-tier Gemini quota that the agencies actually need. The scrapers
+    # themselves are kept - platform_pulse.py will reuse their fetch paths for
+    # the live role count that replaces the listings.
+    #   removed: Vetto  (scrape_greenhouse_company.py --account vetto)
+    #   removed: Mercor (scrape_mercor_v2.py)
 
     # Added 2026-08-20 with the agency sweep. Registering them here is the
     # whole point - a scraper that nothing schedules goes stale after one
