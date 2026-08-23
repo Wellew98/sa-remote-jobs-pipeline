@@ -1665,11 +1665,18 @@ def build_redirects(job_slugs, old_categories, old_cities):
         "/disclaimer.html              /disclaimer/",
         "/privacy-policy.html          /privacy/",
         "/terms-conditions.html        /terms/",
-        # Platform categories moved to the top level 2026-08-21. Both of these
-        # are live and served, so they redirect rather than 404.
-        "/platforms/                   /agencies/",
+        # Platform categories moved to the top level 2026-08-21, so the old
+        # nested URL redirects rather than 404s.
         "/platforms/agencies/          /agencies/",
     ]
+    # /platforms/ is BOTH a retired URL and, once a second category is
+    # populated, the live browse hub. Emitting the rule unconditionally shadows
+    # the hub: Cloudflare answers the redirect and the page never renders. That
+    # shipped on 2026-08-23 and took the nav item, the homepage hero CTA and the
+    # startbar with it - every one of them points at PLATFORM_BROWSE. Only send
+    # /platforms/ away when nothing is being built there.
+    if PLATFORM_BROWSE[0] != "/platforms/":
+        lines.append("/platforms/                   /agencies/")
     # Old category redirects
     for old_slug, new_slug in [
         ("ai-data-training", "ai-data-training"),
