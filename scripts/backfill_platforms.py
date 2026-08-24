@@ -36,6 +36,10 @@ CATEGORY_AGENCIES = "agencies"
 # Must match a key in PLATFORM_CATEGORIES in build_site.py, or the company gets
 # the platform template but appears in no browse listing.
 CATEGORY_AI_TRAINING = "ai-training"
+CATEGORY_TESTING = "testing"
+CATEGORY_MICROTASK = "microtask"
+CATEGORY_TRANSCRIPTION = "transcription"
+CATEGORY_DEVELOPER = "developer-platforms"
 
 PLATFORMS = [
     dict(
@@ -365,6 +369,193 @@ PLATFORMS = [
         ),
         signup_url="https://www.prolific.com/participants",
     ),
+
+    # ---- 2026-08-23 research pass: Testing, Microtask, Transcription, Developer ----
+    # Each entry below either has no company row yet (kind/tier set here, at
+    # INSERT time) or reclassifies an existing zero-job tier-A "employer" row
+    # that was really always a platform (kind/tier set here too, applied via
+    # UPDATE). Everything else in this list leaves kind/tier alone.
+    dict(
+        slug="respondent", name="Respondent",
+        platform_category=CATEGORY_TESTING,
+        domain="respondent.io", kind="platform", tier="B",
+        difficulty="medium",
+        description=(
+            "US research-recruitment platform that pays people to take part in paid research "
+            "studies, interviews and surveys for other companies' UX and market-research teams. "
+            "You are not hired — you apply to individual studies as they are published and are "
+            "paid per session you are accepted into."
+        ),
+        sa_quote=(
+            "South Africa is named directly among Respondent's primary target markets: "
+            "\"Australia, Brazil, Canada, Colombia, France, Germany, Italy, India, Indonesia, "
+            "Ireland, Kenya, Mexico, Netherlands, New Zealand, Philippines, Singapore, South "
+            "Africa, Spain, the United Kingdom, and the United States.\""
+        ),
+        evidence_urls=[
+            "https://help.respondent.io/en/articles/5471299-what-countries-can-i-recruit-in-on-respondent",
+            "https://www.respondent.io/participants",
+        ],
+        pay_note=(
+            "Their own participant page states it plainly: \"Most sessions pay $50–$250 "
+            "depending on length and seniority. Senior B2B roles regularly pay $400+.\" Paid "
+            "per study, not hourly, and only once a researcher approves the session."
+        ),
+        payment_methods=(
+            "Tremendous, once your session is verified — not PayPal, despite what most "
+            "third-party reviews of the platform claim."
+        ),
+        signup_url="https://app.respondent.io/next/participants/signup",
+    ),
+    dict(
+        slug="testbirds", name="Testbirds",
+        platform_category=CATEGORY_TESTING,
+        domain="testbirds.com", kind="platform", tier="B",
+        difficulty="easy",
+        description=(
+            "German crowdtesting platform — paid to find usability issues and bugs in websites, "
+            "apps and connected devices, testing on your own equipment on your own schedule."
+        ),
+        sa_quote=(
+            "Their own public tester count states it directly: \"South Africa: 12,957 testers, "
+            "22,009 devices\" registered."
+        ),
+        evidence_urls=[
+            "https://www.testbirds.com/en/why-testbirds/testing-with-the-crowd/crowdtesters-in-numbers/",
+            "https://nest.testbirds.com/faq/list",
+        ],
+        pay_note=(
+            "Their own FAQ: bug tests pay per unique bug found, \"usually between 1 Euro for "
+            "low severity Bugs and 5 Euros for critical Bugs\", with a stated rule of thumb — "
+            "\"if you work at a normal speed you are usually going to earn 10 Euros or more per "
+            "hour\". Usability tests pay a fixed fee per test."
+        ),
+        payment_methods=(
+            "SEPA bank transfer (IBAN/SWIFT) for EU residents; PayPal for everyone else, "
+            "including South Africa. Minimum payout is a €6 account balance."
+        ),
+        signup_url="https://nest.testbirds.com/home/tester",
+    ),
+    dict(
+        slug="way-with-words", name="Way With Words",
+        platform_category=CATEGORY_TRANSCRIPTION,
+        domain="waywithwords.net", kind="platform", tier="B",
+        difficulty="hard",
+        description=(
+            "Transcription, captioning and data-annotation services company hiring South "
+            "African freelance transcribers directly, paid in Rand into a local bank account."
+        ),
+        sa_quote=(
+            "\"highly proficient English first language speakers from the following countries "
+            "and regions: South Africa, the United Kingdom, countries in the European Union, "
+            "the United States, Canada, Australia, New Zealand, Malaysia, Singapore and Hong "
+            "Kong.\""
+        ),
+        evidence_urls=["https://waywithwordsjobs.com/"],
+        pay_note=(
+            "Their own careers site states a figure directly in Rand: \"Earn between R5.00 - "
+            "R10.71 per audio minute based on project turnaround time.\" No prior transcription "
+            "experience is required."
+        ),
+        payment_methods=(
+            "Paid monthly, direct to a South African bank account — their own words: \"Our "
+            "transcribers are paid monthly directly into their South African Bank Account, "
+            "irrespective of who their account is with.\""
+        ),
+        intake_note=(
+            "Registrations are currently closed. Their own site: \"Registrations have "
+            "therefore been temporarily suspended, and we won't be accepting any new "
+            "applications.\" Worth rechecking periodically — the eligibility and pay above are "
+            "real, the door just isn't open right now."
+        ),
+        intake_open=False,
+        signup_url="https://waywithwordsjobs.com/",
+    ),
+    dict(
+        slug="appen", name="Appen",
+        platform_category=CATEGORY_MICROTASK,
+        domain="crowdgen.com", kind="platform", tier="B",
+        difficulty="easy",
+        description=(
+            "Appen's crowd/gig arm, now branded CrowdGen. Short paid microtasks — data "
+            "labelling, audio recording, image and search-quality work — taken from a queue "
+            "rather than assigned. Casual, task-based hours, not a job."
+        ),
+        sa_quote=(
+            "\"Residing in South Africa.\" — the stated location requirement on their live "
+            "\"Project Coffee\" data-labelling posting."
+        ),
+        evidence_urls=["https://crowdgen.com/coffee-en-za/"],
+        pay_note=(
+            "Pay is per posting, not platform-wide. Their live \"Project Coffee\" role states: "
+            "\"Earn $8.50 USD/hour (about R146) remotely.\" A separately-tagged posting found in "
+            "an earlier pass, \"Data Labeling Specialist - South Africa\", listed roughly $5/hr — "
+            "rates move with the project, not a fixed platform rate."
+        ),
+        payment_methods=(
+            "\"PayPal, Payoneer, Airtm, or directly to your bank account\", depending on "
+            "location — their own words."
+        ),
+        signup_url="https://crowdgen.com/",
+    ),
+    dict(
+        slug="telus-digital", name="TELUS Digital",
+        platform_category=CATEGORY_MICROTASK,
+        domain="telusdigital.com", kind="platform", tier="B",
+        difficulty="medium",
+        description=(
+            "Crowd/microtask arm of TELUS Digital's \"AI Community\" platform — short, "
+            "self-serve tasks like online data analysis, search-quality rating and data "
+            "collection, posted with an explicit South Africa residency requirement rather than "
+            "a general worldwide call."
+        ),
+        sa_quote=(
+            "\"living in South Africa for the last 2 consecutive years\" — the stated residency "
+            "requirement on their live \"Online Data Analyst - South Africa\" posting, alongside "
+            "full professional English proficiency. TELUS's own domain has twice blocked a "
+            "direct fetch (403) across two separate research passes; this quote is drawn from "
+            "cached listing text, not a page we could load ourselves."
+        ),
+        evidence_urls=["https://jobs.telusdigital.com/search/jobs/in/country/south-africa"],
+        pay_note=(
+            "Not published. The listing states pay follows \"the terms of the contributor "
+            "agreement\" with no figure given, and an earlier pass found the same on sibling "
+            "SA-tagged roles (Media Search Analyst, Personalized Internet Assessor)."
+        ),
+        payment_methods=None,
+        signup_url="https://jobs.telusdigital.com/search/jobs/in/country/south-africa",
+    ),
+    dict(
+        slug="arc-dev", name="Arc.dev",
+        platform_category=CATEGORY_DEVELOPER,
+        domain="arc.dev", kind="platform", tier="B",
+        difficulty="medium",
+        description=(
+            "Vetted freelance and full-time developer marketplace and job board — a profile "
+            "screening, a behavioural interview and a technical interview or pair-programming "
+            "round before you are listed to companies."
+        ),
+        sa_quote=(
+            "Arc's own South Africa page lists real, named South African developers available "
+            "for hire — Emmanuel M., Adekunle U., Kudakwashe T. and others — rather than a "
+            "written eligibility policy. It is the clearest evidence found that South African "
+            "developers are actively placed through Arc, though no formal \"who can join\" "
+            "statement was located."
+        ),
+        evidence_urls=[
+            "https://arc.dev/en-za/hire-developers",
+            "https://arc.dev/salaries/software-engineers-in-south-africa",
+        ],
+        pay_note=(
+            "For freelance placements, their own FAQ: \"you pay an hourly rate set by the "
+            "freelancer based on their skills, experience, and location. Rates range from $15 "
+            "to $110+.\" That range is global, not South-Africa-specific. Their separate salary "
+            "page reports South-Africa-based remote developers on Arc self-reporting an average "
+            "of $68,956/year."
+        ),
+        payment_methods=None,
+        signup_url="https://arc.dev/talent",
+    ),
 ]
 
 ALLOWED_DIFFICULTY = {"easy", "medium", "hard"}
@@ -405,13 +596,31 @@ def main():
         sys.exit(1)
 
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    updated = 0
+    now_iso = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    updated = inserted = 0
     for p in PLATFORMS:
         row = db.execute("SELECT id, description, evidence_urls FROM companies WHERE slug=?",
                          (p["slug"],)).fetchone()
         if not row:
-            print(f"  SKIP {p['slug']}: no company row (scrape it first)")
-            continue
+            # A platform found through research, not through a scraper, has no
+            # company row to update - insert a bare one first, same pattern
+            # backfill_tier.py already uses for TIER_A. 'kind' is required for a
+            # new row (there is nothing to preserve); everything else below
+            # fills in via the same UPDATE every other entry goes through.
+            if not p.get("kind"):
+                print(f"  SKIP {p['slug']}: no company row, and no kind given to create one")
+                continue
+            print(f"  INSERT {p['slug']:<16} kind={p['kind']} tier={p.get('tier', 'B')} (new row)")
+            if not dry:
+                db.execute("""INSERT INTO companies (slug, name, domain, kind, tier, created_at, updated_at)
+                              VALUES (?,?,?,?,?,?,?)""",
+                           (p["slug"], p["name"], p.get("domain"), p["kind"], p.get("tier", "B"),
+                            now_iso, now_iso))
+            row = db.execute("SELECT id, description, evidence_urls FROM companies WHERE slug=?",
+                             (p["slug"],)).fetchone()
+            if not row:  # dry-run: nothing was actually inserted, stop here
+                continue
+            inserted += 1
 
         # The eligibility quote belongs with the evidence, so the page can show
         # the sentence and the link that backs it.
@@ -430,6 +639,13 @@ def main():
 
         db.execute("""
             UPDATE companies SET
+                -- Only overwritten when THIS entry names one. The 16 entries
+                -- above this batch never set kind/tier, so COALESCE(NULLIF(?,''),..)
+                -- leaves them exactly as their original scrape/backfill_tier
+                -- set them - this must never become a blanket "kind=platform"
+                -- or it silently reclassifies every agency in the list too.
+                kind               = COALESCE(NULLIF(?, ''), kind),
+                tier               = COALESCE(NULLIF(?, ''), tier),
                 platform_category = ?,
                 difficulty        = ?,
                 pay_note          = ?,
@@ -445,6 +661,10 @@ def main():
                 -- renders nothing from it - do not rely on it to tell the
                 -- reader anything; sa_quote is what the page shows.)
                 sa_accepted       = ?,
+                -- Same idea as sa_accepted, one door down: this platform DOES
+                -- take South Africans, just not applications this week. NULL/1
+                -- default to open so nothing already in the table regresses.
+                intake_open       = ?,
                 -- Supplied value WINS, as description does. It used to be
                 -- COALESCE(payment_methods, ?), so existing text could never be
                 -- corrected here - and Mercor's said rates "commonly run
@@ -457,16 +677,18 @@ def main():
                 domain            = COALESCE(NULLIF(domain, ''), ?),
                 updated_at        = ?
             WHERE id = ?""",
-            (p["platform_category"], p["difficulty"], p["pay_note"], p["signup_url"], now,
+            (p.get("kind"), p.get("tier"),
+             p["platform_category"], p["difficulty"], p["pay_note"], p["signup_url"], now,
              p["description"], p["sa_quote"], p.get("intake_note"),
-             1 if p.get("sa_accepted", 1) else 0, p.get("payment_methods"),
+             1 if p.get("sa_accepted", 1) else 0,
+             1 if p.get("intake_open", 1) else 0, p.get("payment_methods"),
              json.dumps(ev), p["signup_url"], p.get("domain"),
              datetime.now(timezone.utc).isoformat(timespec="seconds"), row[0]))
         updated += 1
 
     if not dry:
         db.commit()
-    print(f"\n{'DRY RUN - ' if dry else ''}Updated {updated} of {len(PLATFORMS)} platforms")
+    print(f"\n{'DRY RUN - ' if dry else ''}Inserted {inserted}, updated {updated} of {len(PLATFORMS)} platforms")
     db.close()
 
 

@@ -133,6 +133,18 @@ def main():
         do("add companies.intake_note",
            "ALTER TABLE companies ADD COLUMN intake_note TEXT")
 
+    # --- H5: a platform can accept South Africans and still be shut right now -
+    # sa_accepted already covers the permanent "no" (Prolific). Way With Words
+    # is a different case: eligible, real pay, real payout rail - but its own
+    # site says "we won't be accepting any new applications" today. Without
+    # this flag the sidebar kept printing an active "Sign up on X" button over
+    # a form that was not accepting sign-ups, caught only by screenshotting the
+    # built page. NULL/1 means open; 0 means the CTA must say so instead of
+    # implying a route in that is not there today.
+    if "intake_open" not in cols(db, "companies"):
+        do("add companies.intake_open",
+           "ALTER TABLE companies ADD COLUMN intake_open INTEGER")
+
     # --- H3: widen companies.kind to allow 'board' ------------------------
     # HireSava is a job board: its own listings carry a "Cherry Assistant"
     # company badge against roles from a company we already list directly.

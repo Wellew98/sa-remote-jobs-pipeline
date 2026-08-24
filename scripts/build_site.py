@@ -633,6 +633,8 @@ def ent_card(c, entry_count=0, job_count=None):
                 % (n, "" if n == 1 else "s"))
         if entry_count:
             foot += '<span class="chip">%d entry-level</span>' % entry_count
+    elif col(c, "intake_open") == 0:
+        foot = '<span class="ent-card__none">Registrations closed</span>'
     else:
         foot = '<span class="ent-card__none">Sign-up open</span>'
     return f"""<a href="/companies/{slug}/" class="ent-card">
@@ -944,6 +946,10 @@ def build_job_page(j, siblings=()):
     pay_note = (col(j, "salary_note") or "").strip()
     category = j["category"] or ""
     cat_label = CATEGORY_LABELS.get(category, "")
+    # Point at the platform category when this job's category was absorbed, so
+    # no internal link lands on a redirect.
+    cat_href = ("/%s/" % ABSORBED_JOB_CATS[category]) if category in ABSORBED_JOB_CATS \
+        else "/categories/%s/" % category
     company_desc = (col(j, "company_desc") or "").strip()
     company_kind = KIND_LABELS.get(j["company_kind"] or "", "")
 
@@ -1054,7 +1060,7 @@ Employers change eligibility without notice &mdash; the employer&rsquo;s page is
 <div class="plat-head__tags"><a href="/companies/{company_slug}/" class="job-co">{company}</a>
 {company_kind and f'<span class="company-card__badge">{company_kind}</span>' or ''}
 {seniority_badge_html(seniority)}
-{cat_label and f'<a href="/categories/{category}/" class="job-cat">{cat_label}</a>' or ''}</div></div>
+{cat_label and f'<a href="{cat_href}" class="job-cat">{cat_label}</a>' or ''}</div></div>
 </div>
 
 {summary and f'<p class="plat-intro">{esc(summary)}</p>' or ''}
@@ -1282,6 +1288,11 @@ def build_platform_page(comp, jobs):
 {name} is not currently open to people living in South Africa &mdash; read the section above
 before you spend time on it.</p>
 <p style="margin-top:10px">Nothing stops you registering, but expect to wait rather than to start.</p>"""
+        elif col(comp, "intake_open") == 0:
+            empty_body = f"""<p><strong>We list no roles here, because there is nowhere to send you yet.</strong>
+{name} accepts South Africans, but is not taking new applications right now &mdash; read
+&ldquo;How hard is it to get in?&rdquo; above.</p>
+<p style="margin-top:10px">Nothing to sign up for today. Check back once registrations reopen.</p>"""
         else:
             empty_body = f"""<p><strong>Nothing open here right now &mdash; and that is normal.</strong> {name} is a platform you
 join, not a queue you wait in. Roles come and go faster than we re-check them, so an empty list here
@@ -1306,11 +1317,22 @@ does not mean an empty board there.</p>
         # Do not offer "Sign up" where signing up is not what happens. On a
         # platform closed to South African residents the honest button is the
         # waitlist, and the note has to say so rather than implying a route in.
+        # Two independent doors, not one: sa_accepted is about WHO can ever
+        # apply (Prolific - a permanent no for South Africa). intake_open is
+        # about WHETHER applications are open THIS WEEK (Way With Words - a
+        # real yes that is temporarily shut). Checking only the first one kept
+        # printing a live "Sign up" button over a form that was not accepting
+        # sign-ups; caught by screenshotting the built page, not by any DB check.
         if col(comp, "sa_accepted") == 0:
             cta_label = f"Join the {name} waitlist &rarr;"
             cta_note = (f"{name} does not currently accept people living in South Africa. "
                         "You can register, but expect a wait. We are not the employer and "
                         "never charge you.")
+        elif col(comp, "intake_open") == 0:
+            cta_label = f"{name} &mdash; registrations closed"
+            cta_note = (f"{name} accepts South Africans, but is not taking new applications "
+                        "right now. Check back, or read why on the right. We are not the "
+                        "employer and never charge you.")
         else:
             cta_label = f"Sign up on {name} &rarr;"
             cta_note = (f"You apply on {name}&rsquo;s own site. We are not the employer "
@@ -1481,15 +1503,67 @@ PLATFORM_CATEGORIES = {
                     "You join the platform, not a company. They match you to AI training and "
                     "evaluation work &mdash; paid by the task or by the hour, project to project "
                     "rather than as a job."),
+    # ---- Declared but not yet researched (Wellington, 2026-08-23) ----
+    # These render as "not checked yet" cards on the hub and have NO page of
+    # their own: main() only builds a category that has members, so a card that
+    # linked anywhere would 404 - the exact trap Prolific found. They become
+    # real the moment a researched platform is filed against one.
+    #
+    # Named for what you JOIN, per the rule at the top of this file. That is why
+    # customer support is "support-platforms" and not "customer-support", which
+    # is already a job category at /categories/customer-support/.
+    "testing": ("Testing & Research Platforms",
+                "You are paid to try things and answer questions &mdash; usability tests, "
+                "surveys and research studies, priced per study rather than per hour."),
+    "microtask": ("Microtask Platforms",
+                  "Short, self-serve tasks you pick up as they appear: search rating, image "
+                  "and audio labelling, small verification jobs. Paid per task."),
+    "transcription": ("Transcription & Writing Platforms",
+                      "You are paid per audio minute or per word to transcribe, caption or "
+                      "write. Work is claimed from a queue rather than assigned."),
+    "tutoring": ("Tutoring Platforms",
+                 "You teach or tutor online, usually setting your own rate and hours. The "
+                 "platform brings the students and takes a cut."),
+    "support-platforms": ("Support Platforms",
+                          "You join a support provider that staffs customer service for other "
+                          "companies, working their queues on a shift or a roster."),
+    "freelance-marketplaces": ("Freelance Marketplaces",
+                               "You list your own services and bid for work. The platform "
+                               "handles the contract and the payment, and takes a fee."),
+    "developer-platforms": ("Developer Platforms",
+                            "Vetted talent networks for engineers. You pass a technical screen "
+                            "once, then they match you to longer-term contract roles."),
 }
+
+# The one platform category that also owns a job category.
+#
+# ai-training is named for what you DO, breaking the naming rule at the top of
+# this file ("named for what you JOIN, never for what you do"). So it landed on
+# the same topic as the ai-data-training JOB category and the two pages competed
+# for it - /categories/ai-data-training/ showed nine scraped rows from Lionbridge,
+# Volga and Welo Data, none of them the four platforms, while /ai-training/ showed
+# the platforms and claimed "0 open roles". The job category now redirects here
+# and its roles render underneath the platform cards.
+#
+# This stays a one-entry map on purpose. The other planned categories - Testing
+# and Microtask - have no job-category counterpart and cannot acquire one, because
+# CATEGORY_LABELS is a closed list of eight. Do not generalise it until something
+# actually needs it.
+PLATFORM_CAT_ABSORBS = {"ai-training": "ai-data-training"}
+# Reverse lookup: job category -> the platform category that now owns it.
+ABSORBED_JOB_CATS = {v: k for k, v in PLATFORM_CAT_ABSORBS.items()}
 
 
 def platform_card(c, job_count):
     """Card for the category index. Leads with the two things a beginner
     actually needs: how hard it is to get in, and whether there is work now."""
     diff = col(c, "difficulty") or ""
-    roles = (f'<span class="platform-card__stat">{job_count} open role{"s" if job_count != 1 else ""}</span>'
-             if job_count else '<span class="platform-card__stat platform-card__stat--none">Sign-up open</span>')
+    if job_count:
+        roles = f'<span class="platform-card__stat">{job_count} open role{"s" if job_count != 1 else ""}</span>'
+    elif col(c, "intake_open") == 0:
+        roles = '<span class="platform-card__stat platform-card__stat--none">Registrations closed</span>'
+    else:
+        roles = '<span class="platform-card__stat platform-card__stat--none">Sign-up open</span>'
     return f"""<a href="/companies/{c['slug']}/" class="platform-card">
 <div class="platform-card__head">{logo_img_html(c['slug'], c['name'], 40)}
 <div><h3>{esc(c['name'])}</h3>{difficulty_badge_html(diff)}</div></div>
@@ -1507,35 +1581,94 @@ def build_platform_category_page(cat_slug, companies, jobs):
     members.sort(key=lambda c: (-(c["job_count"] or 0), not col(c, "platform_category"),
                                 (c["name"] or "").lower()))
     counts = {c["slug"]: sum(1 for j in jobs if j["company_slug"] == c["slug"]) for c in members}
-    total = sum(counts.values())
     cards = ''.join(platform_card(c, counts[c["slug"]]) for c in members)
+
+    # Roles from the absorbed job category. Selected by job CATEGORY, not by
+    # platform membership: these are employers hiring for this kind of work, not
+    # the platforms themselves. Counting only members is why this page read
+    # "0 open roles" while nine AI jobs sat on a duplicate page.
+    absorbed = PLATFORM_CAT_ABSORBS.get(cat_slug)
+    cat_jobs = [j for j in jobs if j["category"] == absorbed] if absorbed else []
+    # A platform that is also an employer would otherwise be counted twice.
+    member_slugs = {c["slug"] for c in members}
+    total = sum(counts.values()) + sum(1 for j in cat_jobs if j["company_slug"] not in member_slugs)
+
+    roles_band = ""
+    if cat_jobs:
+        # Same three helpers the job-category page uses, so the band is
+        # indistinguishable from every other job list on the site.
+        entry, rest = sort_entry_first(cat_jobs)
+        roles_band = '<section class="section section--alt"><div class="container">'
+        roles_band += ('<div class="sec-head"><div class="sec-head__text"><h2>Also hiring now</h2>'
+                       '<p>Employers with an opening today for this kind of work. The platforms '
+                       'above take you on directly; these are individual roles.</p></div></div>')
+        if entry:
+            roles_band += f"""<div class="cat-band">
+<div class="roles__tag"><b>No experience required</b><i>{len(entry)}</i></div>
+<div class="rolelist">{''.join(role_row(x) for x in entry)}</div></div>"""
+        ledger_jobs = rest if entry else cat_jobs
+        if ledger_jobs:
+            roles_band += f"""<div class="cat-band">
+<div class="roles__tag"><b class="is-plain">{"Everything else" if entry else "All roles"}</b><i>{len(ledger_jobs)}</i></div>
+<div class="ledger">
+<div class="ledger__row ledger__head"><span>Role</span><span>Company</span><span>Level</span><span>Posted</span></div>
+{''.join(ledger_row(x, show_pay=True) for x in ledger_jobs)}</div></div>"""
+        roles_band += "</div></section>"
+
+    any_open = any(col(c, "intake_open") != 0 for c in members)
+    roles_label = (f"{total} open role{'s' if total != 1 else ''}" if total
+                   else "sign-up open, no roles listed today" if any_open
+                   else "registrations closed, no roles listed today")
     body = f"""<section class="section"><div class="container">
 <p style="margin-bottom:10px"><a href="/companies/" style="color:var(--brand);font-size:0.9rem">&larr; All companies</a></p>
 <h1 style="font-size:2.1rem;margin-bottom:8px">{heading}</h1>
 <p style="color:var(--body);max-width:660px;margin-bottom:26px">{blurb}</p>
-<p style="font-family:var(--font-mono);color:var(--body);margin-bottom:20px">{len(members)} platforms &middot; {total} open roles</p>
+<p style="font-family:var(--font-mono);color:var(--body);margin-bottom:20px">{len(members)} platforms &middot; {roles_label}</p>
 <div class="platform-grid">{cards}</div>
-</div></section>"""
+</div></section>{roles_band}"""
     return page(f"{heading} Hiring South Africans | SA Remote Jobs",
-                f"{len(members)} agencies and talent platforms that place South Africans in remote roles with overseas companies.",
+                f"{len(members)} platforms South Africans can join for this kind of remote work, checked against their own sites.",
                 f"/{cat_slug}/", body)
 
 
 def build_platforms_index(companies, jobs):
     blocks = ""
+    pending = ""
     for cat_slug, (heading, blurb) in PLATFORM_CATEGORIES.items():
         members = [c for c in companies if in_platform_category(c, cat_slug)]
         if not members:
+            # Declared but not yet researched. Deliberately a div, not a link:
+            # main() builds no page for a category with no members, so anything
+            # clickable here would 404. Says what is true - we have not checked
+            # these yet - rather than implying an empty category is a finished one.
+            pending += f"""<div class="cat-card cat-card--pending">
+<h3>{heading}</h3><div class="cat-card__count">Not checked yet</div></div>"""
             continue
-        n = sum(1 for j in jobs if any(j["company_slug"] == c["slug"] for c in members))
+        # Must match what the category page itself counts, absorbed roles
+        # included, or the hub advertises "0 roles" for a page showing nine.
+        member_slugs = {c["slug"] for c in members}
+        absorbed = PLATFORM_CAT_ABSORBS.get(cat_slug)
+        n = sum(1 for j in jobs if j["company_slug"] in member_slugs
+                or (absorbed and j["category"] == absorbed))
         blocks += f"""<a href="/{cat_slug}/" class="cat-card">
 <h3>{heading}</h3><div class="cat-card__count">{len(members)} platforms &middot; {n} roles</div></a>"""
+
+    # Built separately: an f-string cannot nest another triple-quoted f-string.
+    pending_section = ""
+    if pending:
+        pending_section = f"""<div class="pending-head"><h2>Categories we are still checking</h2>
+<p>Named, not yet researched. Nothing is listed under one of these until we have read the
+platform&rsquo;s own site and can say whether a South African can join, what it pays and how
+the money reaches you. An empty shelf beats a guess.</p></div>
+<div class="cat-grid cat-grid--pending">{pending}</div>"""
+
     body = f"""<section class="section"><div class="container">
 <h1 style="font-size:2.1rem;margin-bottom:8px">Where South Africans Find Remote Work</h1>
 <p style="color:var(--body);max-width:680px;margin-bottom:28px">Every platform here has been checked
 against its own site: whether South Africans can join, what it pays, and how the money reaches you.
 Pick a category to start.</p>
 <div class="cat-grid">{blocks}</div>
+{pending_section}
 </div></section>"""
     return page("Remote Work Platforms for South Africans | SA Remote Jobs",
                 "Browse platforms and agencies that hire South Africans for remote work, by category.",
@@ -1577,9 +1710,12 @@ def build_companies_index(companies):
                 "/companies/", body)
 
 def build_categories_index(categories):
+    # Absorbed slugs are skipped: their page 301s to the platform category that
+    # owns the topic, and an index that links to a redirect is a dead click.
     items = ''.join(
         f'<a href="/categories/{s}/" class="cat-card"><h3>{CATEGORY_LABELS[s]}</h3><div class="cat-card__count">{categories.get(s, 0)} jobs</div></a>'
-        for s in CATEGORY_SLUGS if categories.get(s, 0) >= 3
+        for s in CATEGORY_SLUGS
+        if categories.get(s, 0) >= 3 and s not in ABSORBED_JOB_CATS
     )
     body = f"""<section class="section"><div class="container">
 <h1 style="font-size:2rem;margin-bottom:6px">Browse by Category</h1>
@@ -1677,6 +1813,9 @@ def build_redirects(job_slugs, old_categories, old_cities):
     # /platforms/ away when nothing is being built there.
     if PLATFORM_BROWSE[0] != "/platforms/":
         lines.append("/platforms/                   /agencies/")
+    # A job category absorbed by a platform category no longer has a page.
+    for job_cat, plat_cat in ABSORBED_JOB_CATS.items():
+        lines.append(f"/categories/{job_cat}/     /{plat_cat}/")
     # Old category redirects
     for old_slug, new_slug in [
         ("ai-data-training", "ai-data-training"),
@@ -1688,7 +1827,12 @@ def build_redirects(job_slugs, old_categories, old_cities):
         ("remote-jobs", None),
     ]:
         if new_slug:
-            lines.append(f"/category-{old_slug}.html       /categories/{new_slug}/")
+            # Resolve through an absorption rather than emitting a chain: this
+            # rule pointed at /categories/ai-data-training/, which now redirects
+            # again. Two hops loses PageRank and Google reports it as an error.
+            target = ("/%s/" % ABSORBED_JOB_CATS[new_slug]) if new_slug in ABSORBED_JOB_CATS \
+                else "/categories/%s/" % new_slug
+            lines.append(f"/category-{old_slug}.html       {target}")
         else:
             lines.append(f"/category-{old_slug}.html       /categories/")
     # City redirects
@@ -2033,6 +2177,11 @@ def main():
     os.makedirs(os.path.join(OUT_DIR, "categories"), exist_ok=True)
     pages["categories/index.html"] = build_categories_index(cat_dist)
     for slug in CATEGORY_SLUGS:
+        # An absorbed category has no page of its own - the platform category
+        # renders its roles and the URL 301s there. It is left out of the
+        # sitemap too: listing a URL that redirects is a crawl error.
+        if slug in ABSORBED_JOB_CATS:
+            continue
         cat_jobs = [j for j in jobs if j["category"] == slug]
         if cat_jobs:
             os.makedirs(os.path.join(OUT_DIR, "categories", slug), exist_ok=True)

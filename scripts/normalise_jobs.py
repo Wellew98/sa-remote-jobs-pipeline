@@ -657,7 +657,15 @@ def main():
                         salary_currency=?, salary_period=?, salary_note=?,
                         sa_eligibility=?, sa_evidence=?, evidence_basis=?,
                         workplace_type=?, apply_url=?,
-                        posted_at=?, last_seen_at=?, is_published=?,
+                        posted_at=?, last_seen_at=?,
+                        -- A deliberately retired row must never come back to life.
+                        -- This UPDATE used to set is_published straight from the
+                        -- freshly-computed value, so a re-scrape republished anything
+                        -- retired by hand: the 39 platform listings retired 2026-08-22
+                        -- and the 9 AI-training listings retired 2026-08-23 would all
+                        -- have returned on the next run. retired_reason is the record
+                        -- of a human decision; clear it to undo one.
+                        is_published=CASE WHEN retired_reason IS NOT NULL THEN 0 ELSE ? END,
                         source=?, source_uid=?
                         WHERE id=?""", (
                         job["title"], job["description"], job["summary"], job["specialty"],

@@ -11,7 +11,7 @@ CREATE TABLE "companies" (
   payment_methods TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-, evidence_urls TEXT, blocked INTEGER DEFAULT 0, blocked_reason TEXT, tier TEXT, platform_category TEXT, difficulty TEXT, pay_note TEXT, signup_url TEXT, verified_at TEXT, sa_quote TEXT, open_roles_count INTEGER, open_roles_audience TEXT, open_roles_note TEXT, open_roles_checked_at TEXT, intake_note TEXT);
+, evidence_urls TEXT, blocked INTEGER DEFAULT 0, blocked_reason TEXT, tier TEXT, platform_category TEXT, difficulty TEXT, pay_note TEXT, signup_url TEXT, verified_at TEXT, sa_quote TEXT, open_roles_count INTEGER, open_roles_audience TEXT, open_roles_note TEXT, open_roles_checked_at TEXT, intake_note TEXT, intake_open INTEGER);
 CREATE TABLE ingest_runs (
               id INTEGER PRIMARY KEY,
               run_id TEXT NOT NULL,
