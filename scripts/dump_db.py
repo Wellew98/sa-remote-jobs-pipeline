@@ -1,9 +1,23 @@
 """Dump the curated tables of data/jobs.db to text SQL so git can version them.
 
 data/jobs.db is a 13 MB binary blob -- committing it directly bloats history and
-diffs to nothing useful. raw_jobs is a scraper cache (re-derivable, ~11 MB of
-payloads) so it is excluded. What cannot be re-derived is the DeepSeek-normalised,
-human-curated layer: companies, jobs, and their join tables. Those go to text.
+diffs to nothing useful. raw_jobs payloads are a scraper cache (re-derivable,
+~11 MB) so the payload TEXT is excluded. What cannot be re-derived is the
+normalised, human-curated layer: companies, jobs, and their join tables.
+
+raw_jobs' IDENTITY AND HASH COLUMNS ARE DUMPED, with an empty payload.
+Excluding the table entirely was what broke GitHub Actions. A cold start
+rebuilt the DB with no raw_jobs at all, so every scraped row looked new: the
+2026-08-24 run queued 837 normalisations, took over 90 minutes, hit
+timeout-minutes and was cancelled - and because actions/cache only saves on a
+job that finishes, the next run started cold too. It could never converge.
+
+Carrying content_hash and normalised_hash costs a few hundred KB and lets a
+rebuilt database skip everything already normalised. normalise_jobs.py selects
+on `normalised_hash IS NULL OR normalised_hash != content_hash`, so a row whose
+hashes match is never read and its empty payload never parsed. A genuinely
+changed row gets its real payload rewritten by the scraper before use.
+Dumping raw_jobs.id also keeps jobs.raw_job_id pointing at a real row.
 
 Writes:
   data/schema.sql   full CREATE statements, all tables including raw_jobs
@@ -25,6 +39,9 @@ from pathlib import Path
 DB = Path(__file__).resolve().parent.parent / "data" / "jobs.db"
 OUT = DB.parent
 CURATED = ["companies", "specialties", "jobs", "job_countries", "job_skills"]
+# raw_jobs, minus the payload. Order matters only for readability.
+RAW_HASH_COLS = ["id", "source", "source_uid", "content_hash",
+                 "normalised_hash", "url", "scraped_at"]
 
 
 def restore():
@@ -41,9 +58,13 @@ def restore():
     conn.executescript((OUT / "curated.sql").read_text(encoding="utf-8"))
     conn.commit()
     n = conn.execute("SELECT count(*) FROM jobs").fetchone()[0]
+    has_raw = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' "
+                           "AND name='raw_jobs'").fetchone()
+    raw = conn.execute("SELECT count(*) FROM raw_jobs").fetchone()[0] if has_raw else 0
     conn.close()
-    print("Restored %s with %d jobs. raw_jobs is empty - re-run the scrapers."
-          % (DB, n))
+    print("Restored %s with %d jobs and %d raw_jobs hash rows (payloads empty - "
+          "the scrapers refill those; already-normalised rows are skipped)."
+          % (DB, n, raw))
 
 
 def main():
@@ -74,6 +95,23 @@ def main():
             lines.append(f'INSERT INTO "{table}" ({collist}) VALUES ({vals});')
             rows += 1
         counts[table] = rows
+
+    # raw_jobs: hashes only. payload is NOT NULL in the schema, so it is written
+    # as an empty string - see the module docstring for why this table is here.
+    have_raw = [r[1] for r in conn.execute("PRAGMA table_info(raw_jobs)")]
+    if have_raw:
+        cols = [c for c in RAW_HASH_COLS if c in have_raw]
+        collist = ",".join(f'"{c}"' for c in cols + ["payload"])
+        rows = 0
+        for row in conn.execute("SELECT %s FROM raw_jobs"
+                                % ",".join(f'"{c}"' for c in cols)):
+            vals = ",".join(_lit(v) for v in row) + ",''"
+            lines.append(f'INSERT INTO "raw_jobs" ({collist}) VALUES ({vals});')
+            rows += 1
+        counts["raw_jobs (hashes)"] = rows
+    else:
+        print("  WARNING: raw_jobs not found - a cold start will re-normalise everything")
+
     lines.append("COMMIT;")
     (OUT / "curated.sql").write_text("\n".join(lines) + "\n", encoding="utf-8")
 

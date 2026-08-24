@@ -40,7 +40,6 @@ Usage:
       --company-slug alx-africa --company-name "ALX Africa"
 
 Deliberately uses a NEW raw_jobs.source ("greenhouse_alxafrica") distinct
-import pipeline_guard as G
 from the old truncated rows' source ("greenhouse.io/alxafrica") so the old
 rows are easy to identify and retire rather than silently overwritten.
 
@@ -55,6 +54,14 @@ from urllib.request import Request
 from http_client import urlopen
 
 from scrape_workable_search import slugify as company_slugify  # never drift
+
+# The unpublish guard. This import spent 2026-08-22 to 08-24 pasted into the
+# middle of a sentence in the docstring above, so it never executed and every
+# run of this scraper died at G.mark_seen() with NameError after a clean fetch.
+# run_source() records a source failure and continues, so the pipeline looked
+# healthy and ALX Africa simply stopped being ingested. Found by running the
+# pipeline rather than reading it.
+import pipeline_guard as G
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.path.join(ROOT, "data", "jobs.db")

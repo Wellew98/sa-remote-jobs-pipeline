@@ -14,7 +14,7 @@ replace. This closes that gap - see CLAUDE.md.
 
 Usage:  python update_pipeline.py [--skip-push]
 """
-import os, sys, subprocess, argparse
+import os, sys, subprocess, argparse, collections
 from datetime import datetime, timezone
 
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))  # this file's own dir
@@ -85,11 +85,36 @@ def load_env():
                 os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
 def run(cmd, cwd=SCRIPTS):
-    print(f"\n>>> {cmd}")
-    r = subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True)
-    print(r.stdout[-3000:] if r.stdout else "")
-    if r.returncode != 0:
-        print(f"!!! FAILED ({r.returncode}): {r.stderr[-2000:]}")
+    """Run one stage, streaming its output as it happens.
+
+    This used to be subprocess.run(capture_output=True), which holds everything
+    until the child exits. On GitHub Actions that made the first seventy minutes
+    of a run appear at a single timestamp, so a pipeline that was quietly
+    grinding through 837 normalisations looked identical to one that had hung -
+    and the 90-minute cancellation gave no clue where it died. A long stage has
+    to report while it is running or an unattended run cannot be diagnosed at
+    all. stderr is merged so a traceback lands in sequence with the output that
+    preceded it, and the tail is kept so a failure still prints a summary.
+    """
+    print(f"\n>>> {cmd}", flush=True)
+    tail = collections.deque(maxlen=40)
+    # PYTHONUNBUFFERED is the other half of streaming. Reading the child's
+    # pipe line by line achieves nothing while the child itself block-buffers,
+    # which CPython does whenever stdout is a pipe rather than a terminal.
+    # Without this, build_site.py sat silent through its entire twenty-minute
+    # link check and looked hung - the same symptom this function was written
+    # to cure, one layer down.
+    env = dict(os.environ, PYTHONUNBUFFERED="1")
+    proc = subprocess.Popen(cmd, shell=True, cwd=cwd, text=True,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            bufsize=1, env=env)
+    for line in proc.stdout:
+        line = line.rstrip()
+        tail.append(line)
+        print(line, flush=True)
+    code = proc.wait()
+    if code != 0:
+        print(f"!!! FAILED ({code}); last {len(tail)} line(s) above", flush=True)
         return False
     return True
 
@@ -108,6 +133,27 @@ def run_source(name, source, cmd):
         print("--- %s failed; continuing with the other sources ---" % name)
         return False
     return True
+
+
+def normalise_limit_arg():
+    """Per-source cap on LLM normalisation, from NORMALISE_LIMIT. '' = no cap.
+
+    A run that is cancelled part-way loses everything: on GitHub Actions the
+    cache only saves on a job that finishes, so a timeout throws away both the
+    normalisation work and the database that would have made tomorrow cheap.
+    Capping the rows per source means the run always reaches the end, and any
+    backlog drains over successive days instead of being retried from scratch
+    every night. normalise_jobs.py already has --limit; this just supplies it.
+    """
+    raw = (os.environ.get("NORMALISE_LIMIT") or "").strip()
+    if not raw:
+        return ""
+    try:
+        n = int(raw)
+    except ValueError:
+        print("NORMALISE_LIMIT=%r is not a number - ignoring" % raw)
+        return ""
+    return " --limit %d" % n if n > 0 else ""
 
 
 def write_runs_md():
@@ -207,7 +253,8 @@ def main():
 
     if os.path.exists(os.path.join(SCRIPTS, "normalise_jobs.py")):
         run_source("Workable search normalise", "workable_search",
-                   f"{sys.executable} normalise_jobs.py --source workable_search")
+                   f"{sys.executable} normalise_jobs.py --source workable_search"
+                   + normalise_limit_arg())
 
     # 1c. Per-company scrapers (Ashby/Lever/Greenhouse/Workable-company) -
     # real ATS adapters for specific companies, run + normalised in the same
@@ -222,7 +269,8 @@ def main():
         cmd = f"{sys.executable} {c['script']}" + (f" {c['args']}" if c["args"] else "")
         if run_source(c["name"], c["source"], cmd):
             run_source(c["name"] + " normalise", c["source"],
-                       f"{sys.executable} normalise_jobs.py --source {c['source']}")
+                       f"{sys.executable} normalise_jobs.py --source {c['source']}"
+                       + normalise_limit_arg())
 
     # 2b. Dedupe safety net — workable_search reposts the same job under
     # multiple IDs (per region/team). See CLAUDE.md "Known data quirks".

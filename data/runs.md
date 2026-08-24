@@ -3,6 +3,29 @@
 Newest first, last 30 runs. Written by `update_pipeline.py`.
 `degraded` means a guard refused to act on a fetch that looked broken - see `pipeline_guard.py`.
 
+## 2026-08-24T15:40:38Z   **1 degraded**
+
+| source | fetched | stored | unchanged | unpublished | status |
+|---|---:|---:|---:|---:|---|
+| assist_world | 109 | 2 | 98 | 0 | ok |
+| cherry_assistant | 23 | 0 | 23 | 0 | ok |
+| hire_hangar | 104 | 9 | 68 | 11 | ok |
+| hire_overseas | 372 | 0 | 63 | 0 | ok |
+| ray_ai | 5 | 0 | 5 | 0 | ok |
+| scalesource | 130 | 0 | 30 | 0 | ok |
+| somewhere | 449 | 4 | 445 | 4 | ok |
+| virtuhire | 118 | 4 | 114 | 0 | ok |
+| welo_data | 607 | 0 | 3 | 0 | ok |
+| workable_search | 0 | 0 | 0 | 0 | degraded |
+
+- **workable_search**: search returned nothing
+
+## 2026-08-22T14:02:26Z
+
+| source | fetched | stored | unchanged | unpublished | status |
+|---|---:|---:|---:|---:|---|
+| assist_world | 107 | 0 | 98 | 0 | ok |
+
 ## 2026-08-22T12:30:45Z
 
 | source | fetched | stored | unchanged | unpublished | status |

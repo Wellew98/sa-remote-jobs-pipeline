@@ -37,7 +37,13 @@ permissions:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    # 90 was not enough and the failure mode was silent-then-fatal: the run was
+    # cancelled mid-normalisation on 08-23 and 08-24, and because actions/cache
+    # only saves on a job that FINISHES, each cancellation guaranteed the next
+    # run started cold too. It could never converge. 330 (GitHub's ceiling is
+    # 360) gives the accumulated backlog room to drain once; drop it back to
+    # ~120 after a run has succeeded and the steady-state cost is known.
+    timeout-minutes: 330
     steps:
       - name: Check out the pipeline
         uses: actions/checkout@v4
@@ -82,7 +88,12 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PYTHONIOENCODING: utf-8
           PYTHONUTF8: "1"
-        run: python scripts/update_pipeline.py --skip-push
+          # Cap LLM normalisation per source so the job always reaches its end.
+          # Finishing matters more than finishing everything: a cancelled run
+          # saves no cache and loses the work, a capped run banks both and
+          # drains the rest tomorrow.
+          NORMALISE_LIMIT: "250"
+        run: python -u scripts/update_pipeline.py --skip-push
 
       - name: Publish the site
         working-directory: site-output
