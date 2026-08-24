@@ -40,6 +40,8 @@ CATEGORY_TESTING = "testing"
 CATEGORY_MICROTASK = "microtask"
 CATEGORY_TRANSCRIPTION = "transcription"
 CATEGORY_DEVELOPER = "developer-platforms"
+CATEGORY_TUTORING = "tutoring"
+CATEGORY_FREELANCE = "freelance-marketplaces"
 
 PLATFORMS = [
     dict(
@@ -555,6 +557,71 @@ PLATFORMS = [
         ),
         payment_methods=None,
         signup_url="https://arc.dev/talent",
+    ),
+    dict(
+        slug="superprof", name="Superprof",
+        platform_category=CATEGORY_TUTORING,
+        domain="superprof.co.za", kind="platform", tier="B",
+        difficulty="easy",
+        description=(
+            "Local/online tutoring marketplace for any subject, from school subjects to "
+            "music and languages. You set your own rate and are paid directly by the "
+            "student - Superprof takes no commission."
+        ),
+        sa_quote=(
+            "\"you can only register as a tutor on our platform when you have reached the "
+            "legal working age in South Africa\" - Superprof's own support team, replying "
+            "to a prospective tutor on their South Africa blog. Superprof also runs a "
+            "dedicated superprof.co.za domain with South Africa-specific pricing and "
+            "listings, not a generic global site."
+        ),
+        evidence_urls=[
+            "https://www.superprof.co.za/blog/how-to-start-tutoring-south-africa/",
+            "https://www.superprof.co.za/",
+        ],
+        pay_note=(
+            "Fully tutor-set - you choose your own hourly rate. Their own South Africa "
+            "blog states: \"the average hourly wage for a tutor in South Africa is R140 "
+            "per hour.\""
+        ),
+        payment_methods=None,
+        signup_url="https://www.superprof.co.za/tutor/",
+    ),
+    dict(
+        slug="upwork", name="Upwork",
+        platform_category=CATEGORY_FREELANCE,
+        domain="upwork.com", kind="platform", tier="B",
+        difficulty="medium",
+        description=(
+            "General freelance marketplace spanning almost every skill category. You "
+            "build a profile, buy \"Connects\" credits, and bid on client-posted jobs - "
+            "some jobs invite qualified freelancers automatically instead."
+        ),
+        sa_quote=(
+            "Upwork's own eligibility article names a short, specific list of places the "
+            "platform is unavailable - Iran, North Korea, Cuba, the Crimea, Luhansk and "
+            "Donetsk regions of Ukraine, and (since May 2022) Russia and Belarus. South "
+            "Africa is not on it. Upwork separately publishes a South-Africa-specific VAT "
+            "guide for freelancers, confirming it treats South Africa as a real operating "
+            "market rather than an omission."
+        ),
+        evidence_urls=[
+            "https://support.upwork.com/hc/en-us/articles/211067778-Who-s-eligible-to-join-and-use-Upwork",
+            "https://support.upwork.com/hc/en-us/articles/15158822865427-South-Africa-VAT-for-freelancers",
+        ],
+        pay_note=(
+            "Freelancer-set rates - no platform-wide figure. Upwork deducts its own "
+            "service fee from earnings before payout; the exact rate depends on your plan "
+            "and lifetime billings with each client, not independently confirmed this pass."
+        ),
+        payment_methods=(
+            "Upwork's own support articles describe \"Direct to Local Bank\" transfers in "
+            "your local currency, alongside PayPal and Payoneer (outside the US) - these "
+            "titles come from Upwork's help center, but the pages themselves blocked a "
+            "direct fetch, so this is not independently confirmed as available in South "
+            "Africa specifically."
+        ),
+        signup_url="https://www.upwork.com/nx/signup",
     ),
 ]
 
