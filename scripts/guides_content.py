@@ -1,98 +1,138 @@
 """
 Guides (blog) content for SA Remote Jobs.
-Every factual claim must trace to the jobs DB, COMPANIES_TIER_A.md research, or a cited primary source.
-Payment-rail articles (PayPal/Payoneer/Wise) are deliberately ABSENT — they require Wellington's review.
+Every factual claim must trace to the jobs DB, a platform record in
+`companies` (sa_quote / pay_note / payment_methods / intake_note), or a cited
+primary source.
+Payment-rail articles (PayPal/Payoneer/Wise) are deliberately ABSENT — they
+require Wellington's review.
+
+2026-08-24 — both posts rewritten after an audit found Rule 1 and Rule 6
+breaches serving live. The AI-training post had asserted South African
+eligibility for seven platforms with NO eligibility evidence in the database
+(Braintrust, Turing, Ethos, SME Careers, RemoExperts, Vetto, Lionbridge), and
+quoted "$50–$200 per hour" for micro1 as "observed rates in our current data"
+when micro1 has 26 rows and not one of them carries any salary figure at all.
+It also contradicted the site's own platform pages: the guide said Mercor and
+AfterQuery accept South Africans while /companies/mercor/ says in terms that
+"Mercor does not name South Africa, and we will not pretend otherwise".
+
+RULE FOR ANY FUTURE EDIT: a platform may be named here as accepting South
+Africans only if companies.sa_quote holds a verbatim published statement. If
+you cannot quote it, do not claim it. "We could not verify this one" is a
+valid and useful thing to tell the reader.
+
+KNOWN WEAKNESS: the counts and pay figures below are a hand-written snapshot,
+date-stamped in the copy. They do not update with the build, which is exactly
+how "189 live listings" survived into a board of 830. Re-check them whenever
+you touch this file.
 """
 
 POSTS = [
     {
         "slug": "ai-training-platforms-that-accept-south-africans",
         "title": "Which AI Training Platforms Actually Accept South Africans",
-        "date": "2026-08-12",
-        "excerpt": "A verified list of the AI training and data annotation platforms that take South African applicants right now, what they pay, and how to apply.",
+        "date": "2026-08-24",
+        "excerpt": "Four AI training platforms, checked against their own published words: what each says about South African eligibility, what it pays, and how the money reaches you. Including the big one that says no.",
         "body": """
 <h2>The problem with AI training job lists</h2>
 <p>Most &ldquo;AI training jobs for Africans&rdquo; articles are written by people who have never applied. They list platforms that quietly reject South African applicants at signup, quote pay rates that do not exist, and recommend routes that dead-end at a &ldquo;country not supported&rdquo; screen.</p>
-<p>This list is different. Every platform below is one we hold live job data for on this site, or one whose own careers page names South Africa. We do not list a platform unless it demonstrably takes South Africans.</p>
+<p>This list works differently. A platform appears below only if we can point at its own published words about who may join, and we quote those words rather than summarise them. Where a platform does not name South Africa, we say so instead of implying otherwise. Where it publishes no pay rate, we leave the number out rather than estimate one.</p>
+<p>That leaves four platforms. One of them is here to tell you not to bother. Everything below was checked on 22&ndash;24 August 2026.</p>
 
-<h2>The platforms we can verify today</h2>
+<h2>Micro1 &mdash; the clearest evidence of the four</h2>
+<p>A US AI data-research company that hires contractors worldwide as &ldquo;experts&rdquo; to train and evaluate AI models. You do not get hired into a job: you join the platform, sit an AI interview, and are matched to client projects across engineering, science, medicine, law and other domains. It is part-time by design &mdash; micro1 expects roughly 15&ndash;20 hours a week and says outright that you may keep your day job.</p>
+<p><strong>Can a South African join?</strong> Yes, and the evidence is unusually good. Their FAQ answers it directly &mdash; &ldquo;Yes. We hire talent from around the world&rdquo; &mdash; and then names the places it cannot hire from: Afghanistan, Belarus, China, Cuba, DR Congo, Hong Kong, Iran, Iraq, Libya, Macao, Myanmar, North Korea, Russia, Somalia, South Sudan, Sudan, Syria, Venezuela, Ukraine and Yemen. South Africa is not on that list. An exclusion list that leaves South Africa out is stronger evidence than any &ldquo;remote, global&rdquo; tag.</p>
+<p><strong>What it pays:</strong> not published. Micro1 advertises &ldquo;competitive compensation for expert knowledge&rdquo; and states no rate anywhere on its expert pages, so we do not quote one. What their FAQ does set out is the structure: hourly on time you track and the project team approves; pay-per-task, where an approved task pays your hourly rate multiplied by a &ldquo;Project Payout Multiple&rdquo; no matter how long it actually took; or a flat fee per approved task. Which one applies is written into your contract. Agree the rate before you sign it.</p>
+<p><strong>How the money reaches you:</strong> USD, twice a month, through Deel. Their FAQ: &ldquo;Payments are processed in USD on a bi-monthly basis (twice per month). As part of the onboarding process, you will receive a contract from us via Deel, our payroll platform.&rdquo; KYC runs through Deel and nothing is paid until it clears. You supply your own laptop.</p>
+<p><a href="/companies/micro1/">Full micro1 breakdown &rarr;</a></p>
 
-<h3>Micro1 — expert contract roles, global</h3>
-<p>Micro1 posts expert contract roles (engineering, science, finance, law) with published hourly rates. Listings on their board are global remote and South Africans can apply. Observed rates in our current data: $50&ndash;$200 per hour depending on speciality, with most expert roles in the $60&ndash;$130 range.</p>
-<p>Apply through their opportunities board at micro1.ai.</p>
+<h2>AfterQuery &mdash; open worldwide, but it does not name us</h2>
+<p>A San Francisco applied research lab that pays professionals to turn their working knowledge into AI training data. The expert marketplace is a separate site from the corporate one &mdash; the work is at experts.afterquery.com, not afterquery.com.</p>
+<p><strong>Can a South African join?</strong> Step one of their own sign-up says &ldquo;We welcome experts worldwide (availability of projects may vary by country)&rdquo;, under the headline &ldquo;Work From Anywhere in the World&rdquo;. AfterQuery does not name South Africa anywhere, and we have found no South African testimonial. Treat it as a platform that is open worldwide rather than one recruiting here. Their own caveat is the honest part and worth reading twice: being welcome to join is not the same as projects being available in your country.</p>
+<p><strong>What it pays:</strong> published per role, which is rarer than it should be. Rates on their expert site on 22 August 2026: Medical MD Expert $120&ndash;$200/hr; Finance Expert (Undergraduate / Early Career) $50/hr; Content Writer and AI Evaluation Specialist $35&ndash;$50/hr; General Expert / Data Annotator $25&ndash;$60/hr; and a global content evaluation role at $15. The spread is wide because it tracks the expertise, not the hours &mdash; read the individual role.</p>
+<p><strong>How the money reaches you:</strong> per task or per project. Their FAQ promises &ldquo;fast, reliable payouts with multiple payment options available&rdquo; but names no rail anywhere on the site. Confirm how money would reach a South African account before you take work on.</p>
+<p><strong>Getting in:</strong> create an account, then an interview or an asynchronous video, then a short skills assessment. Credential checks are real, but they also say plainly: &ldquo;No prior AI experience required.&rdquo; The bar is your existing profession, not AI. One current role is openly titled Undergraduate / Early Career, which is unusual on these platforms.</p>
+<p><a href="/companies/afterquery/">Full AfterQuery breakdown &rarr;</a></p>
 
-<h3>Mercor — global AI evaluation work</h3>
-<p>Mercor runs AI evaluation and expert consulting tasks, paid per hour or per task. Their current listings include generalist work from $50&ndash;$60/hr, expert consulting at $2,000 per task, and specialist roles (law, finance, CUDA engineering) at up to $150/hr. South Africans are accepted on the platform.</p>
-<p>Apply through the Mercor work platform at work.mercor.com.</p>
+<h2>Mercor &mdash; eligible by absence, and not an entry-level platform</h2>
+<p>A San Francisco marketplace that matches professionals to AI training and evaluation projects for AI labs. You apply once and are matched to projects rather than hired into a job.</p>
+<p><strong>Can a South African join?</strong> Mercor does not name South Africa, and we will not pretend otherwise. What it says is &ldquo;work on your schedule from anywhere you choose&rdquo;. What its own listings show is better evidence than the slogan: of 408 live roles we read on 22 August 2026, 263 carried no country restriction at all and are therefore open to a South African. Of the 145 that were restricted, 97 were United States only, and exactly one named South Africa among about 180 eligible countries. So you are eligible for most of the board by the absence of a restriction, not because Mercor invites South Africans. Check the eligible countries on the individual listing before you spend time on it.</p>
+<p><strong>What it pays:</strong> Mercor advertises an &ldquo;average contracted rate $109/hr&rdquo;. The live board is lower than that headline. Across the 392 hourly roles we read, the midpoint of the advertised range had a median of $80/hr; across the 254 hourly roles with no country restriction &mdash; the ones a South African can actually take &mdash; a median of $72/hr, ranging $14 to $250. US-restricted roles pay better, at a median of $84. Their $109 figure may reflect rates actually agreed rather than advertised; we quote what the listings say.</p>
+<p><strong>How the money reaches you:</strong> weekly. Their experts page says &ldquo;Get paid weekly for contributing your expertise&rdquo;. The rail itself is not published &mdash; no Deel, Wise, PayPal or wire is named on any page we could reach, and their terms and FAQ pages return 404. Ask how you will be paid into South Africa before you accept a contract.</p>
+<p><strong>Be realistic about the bar.</strong> The board runs to biostatisticians, pharmacologists, clinical regulatory specialists, lawyers and senior engineers. This is not a first-remote-job platform. You are assessed by their AI rather than interviewed &mdash; only 3 of the 408 roles we read had a scheduled interview attached &mdash; and 291 of them hid the client&rsquo;s name.</p>
+<p><a href="/companies/mercor/">Full Mercor breakdown &rarr;</a></p>
 
-<h3>Vetto — AI evaluation and safety work</h3>
-<p>Vetto runs freelance AI evaluation and safety projects, including role-play actors and clinical specialists for safety testing. Contract, task-based pay. Global remote, SA applicants accepted.</p>
+<h2>Prolific &mdash; the one that says no</h2>
+<p>Prolific is recommended in almost every list like this one. It should not be, not for a South African signing up today, and knowing that before you spend an evening on it is the single most useful thing on this page.</p>
+<p>South Africa is not on Prolific&rsquo;s supported-country list. Their eligibility page names 48 countries and South Africa is not among them: &ldquo;Prolific is open to participants from most Organisation for Economic Co-operation and Development (OECD) countries&rdquo; &mdash; and South Africa is not an OECD member. Their waitlist page is blunter still: &ldquo;You may also be added to the waitlist if you don&rsquo;t meet Prolific&rsquo;s prescreening criteria, or if you reside in a country not supported by Prolific, such as a non OECD country.&rdquo;</p>
+<p>Everyone now joins through that waitlist, and Prolific states it &ldquo;isn&rsquo;t a queue, so your position doesn&rsquo;t change over time&rdquo;. South Africans who joined years ago are still working and being paid &mdash; the restriction tightened later &mdash; but someone signing up from South Africa today should expect to wait rather than to start. Eligibility is judged on where you live, not your passport.</p>
+<p><a href="/companies/prolific/">Full Prolific breakdown &rarr;</a></p>
 
-<h3>AfterQuery — AI training and annotation</h3>
-<p>AfterQuery sources general AI data annotation, content evaluation and coding data work. Their roles are remote and open to South Africans.</p>
-
-<h3>Braintrust, Turing, Ethos, SME Careers, RemoExperts</h3>
-<p>All five operate global AI/tech talent platforms with open roles in our current data. All accept South African applicants. Braintrust and Turing specialise in software and AI/ML roles; Ethos, SME Careers and RemoExperts focus on AI training and evaluation.</p>
-
-<h3>Lionbridge</h3>
-<p>Lionbridge, one of the longest-running language and AI data companies, holds a standing global AI data training application open to South Africans. Pay varies by project and is not published up front.</p>
-
-<h2>Platforms whose own pages name South Africa</h2>
-<p>Two companies go further and name South Africa explicitly on their careers pages:</p>
-<ul>
-<li><strong>RAY AI</strong> — places AI-literate executive assistants with founders and operators in the US and Europe. Their careers page lists South Africa on three of four hiring tracks, with 19 open SA-eligible roles at the time of our last check. Their clients pay &euro;2,520&ndash;&euro;3,000 per month per assistant; what the assistant is paid is not published.</li>
-<li><strong>Somewhere</strong> (formerly Support Shepherd) — a US staffing firm that runs a dedicated South Africa hiring page. Their own site states placements of South Africans at US companies with salaries around $18,000 USD per year. They also post on PNet, so expect competition.</li>
-</ul>
+<h2>Platforms we could not verify</h2>
+<p>Plenty of other names get recommended for AI training work &mdash; Braintrust, Turing, Ethos, Vetto, RemoExperts, Clickworker and Toloka among them. They are absent from this list for one reason: we could not find a published statement from any of them about whether a South African may join. That is not an accusation. It means we looked, found nothing quotable, and will not tell you a platform accepts you on the strength of a &ldquo;global remote&rdquo; tag.</p>
+<p>If you try one of them anyway, the sequence that saves the most time is: find their eligible-countries page before you build a profile, and stop if there is not one.</p>
 
 <h2>What to watch out for</h2>
 <ul>
 <li><strong>&ldquo;Remote&rdquo; does not mean South Africa.</strong> Many global boards advertise &ldquo;remote&rdquo; roles that are US-only or EU-only. Always check the eligible-countries section before applying.</li>
-<li><strong>Unpublished pay.</strong> Some platforms never publish rates. That is normal for project-based work, but never pay a fee to apply or to &ldquo;unlock&rdquo; a listing. Legitimate platforms do not charge applicants.</li>
-<li><strong>This list changes.</strong> Platform availability for South Africans shifts. We re-check listings regularly and update this post when a platform changes policy.</li>
+<li><strong>&ldquo;Worldwide&rdquo; is not the same as available.</strong> AfterQuery says it best in its own caveat: projects may or may not exist in your country even when the door is open.</li>
+<li><strong>Unpublished pay is normal, invented pay is not.</strong> Two of these four publish no rate at all. That is ordinary for project-based work &mdash; but never accept a rate you have not seen in writing, and never pay a fee to apply or to &ldquo;unlock&rdquo; a listing. Legitimate platforms do not charge applicants.</li>
+<li><strong>Ask how you get paid before you start.</strong> Only micro1 names an actual payment rail. On the others, establish how money reaches a South African account before you do the work, not after.</li>
+<li><strong>This list changes.</strong> Platform availability for South Africans shifts. Every figure above was checked on the date given, and we update this post when a platform changes policy.</li>
 </ul>
 """,
     },
     {
         "slug": "remote-jobs-south-africans-can-get-2026",
         "title": "What Remote Work Can South Africans Actually Get in 2026",
-        "date": "2026-08-12",
-        "excerpt": "The real breakdown of remote jobs open to South Africans right now, by category and pay — from our own verified board, not speculation.",
+        "date": "2026-08-24",
+        "excerpt": "The real breakdown of remote work open to South Africans right now, by category and by who is hiring — counted off our own board, with the gaps stated rather than glossed.",
         "body": """
 <h2>The honest picture</h2>
-<p>South Africans are not short of remote job boards. We are short of boards that only show jobs South Africans can actually get. Most aggregators dump thousands of listings that quietly exclude us at the application stage.</p>
-<p>This breakdown is drawn from the 189 live listings on this site on 12 August 2026 &mdash; every one filtered for SA or global-remote eligibility, with apply links checked before publishing.</p>
+<p>South Africans are not short of remote job boards. We are short of boards that only show work South Africans can actually get. Most aggregators dump thousands of listings that quietly exclude us at the application stage.</p>
+<p>This breakdown is counted off the 830 listings live on this site on 24 August 2026. Every one of them is remote, and every one carries evidence that a South African may apply &mdash; either the employer&rsquo;s own words or the eligible-location field on their job board. Nothing is published here on a guess.</p>
+<p>One number up front, because it shapes everything below: <strong>271 of those 830 listings state what they pay.</strong> The other 559 do not. That is the honest state of this market, and any site that quotes you a confident salary range for remote work from South Africa is filling in the blanks.</p>
 
-<h2>Where the jobs actually are</h2>
-<p>The remote work genuinely open to South Africans today clusters in eight areas:</p>
+<h2>Where the work actually is</h2>
+<p>Counted by category on 24 August 2026:</p>
 <ul>
-<li><strong>AI &amp; Data Training</strong> — the biggest single cluster. Platforms like Micro1, Mercor, Vetto and AfterQuery pay $15&ndash;$200/hr for annotation, evaluation and expert consulting. No degree required for entry-level annotation; expert tracks pay the top rates.</li>
-<li><strong>Software &amp; IT</strong> — developers, QA and data engineers hired remotely by foreign companies through VirtuHire and Braintrust, often on UK or US hours.</li>
-<li><strong>Sales &amp; Business Development</strong> — SDR and closer roles for foreign companies, typically base plus commission, US/UK hours.</li>
-<li><strong>Admin &amp; Virtual Assistance</strong> — executive assistants and operations support for founders abroad, via VirtuHire, RAY AI and Somewhere.</li>
-<li><strong>Marketing &amp; Content</strong> — PPC, SEO, content and social roles for UK and US clients.</li>
-<li><strong>Finance &amp; Accounting</strong> — bookkeepers, accountants and FP&amp;A analysts for foreign SMEs, $18K&ndash;$24K/yr observed.</li>
-<li><strong>Customer Support</strong> — support and client-success roles, remote from SA.</li>
-<li><strong>Design &amp; Creative</strong> — design, video editing and artwork for international brands.</li>
+<li><strong>Admin &amp; virtual assistance &mdash; 231 roles.</strong> The largest cluster by a distance. Executive assistants, operations and back-office support for founders and small businesses abroad. This is where most first remote jobs are.</li>
+<li><strong>Sales &amp; business development &mdash; 154 roles.</strong> SDR, appointment-setting and closing roles for foreign companies, usually base plus commission on US or UK hours.</li>
+<li><strong>Marketing &amp; content &mdash; 122 roles.</strong> Paid ads, SEO, content and social for UK and US clients.</li>
+<li><strong>Finance &amp; accounting &mdash; 91 roles.</strong> Bookkeepers, accountants and analysts for foreign small and mid-sized businesses.</li>
+<li><strong>Software &amp; IT &mdash; 71 roles.</strong> Developers, QA and data engineers hired remotely, often on UK or US hours.</li>
+<li><strong>Design &amp; creative &mdash; 52 roles.</strong> Design, video editing and artwork for international brands.</li>
+<li><strong>Customer support &mdash; 46 roles.</strong> Support and client-success work, remote from South Africa.</li>
+<li><strong>AI &amp; data training &mdash; 9 roles.</strong> Small as a job count, because this work is not really advertised as jobs &mdash; you join a platform and are matched to projects. See <a href="/guides/ai-training-platforms-that-accept-south-africans/">the AI training platform guide</a> for the four we have verified.</li>
 </ul>
 
 <h2>Who is actually hiring South Africans</h2>
-<p>Our board's largest verified sources:</p>
+<p>The board&rsquo;s largest sources on 24 August 2026:</p>
 <ul>
-<li><strong>VirtuHire</strong> — a South African Employer of Record placing SA talent with UK/US clients. Over 100 open roles across all eight categories. This is currently the largest single verified supply of foreign-currency remote work for South Africans.</li>
-<li><strong>Micro1 and Mercor</strong> — the two largest global AI training platforms open to SA applicants.</li>
-<li><strong>ALX Africa</strong> — pan-African roles in tech, L&amp;D and operations.</li>
-<li><strong>INFUSE</strong> — B2B demand generation roles open to SA.</li>
+<li><strong>Somewhere &mdash; 430 roles.</strong> A US recruiting agency (formerly Shepherd) that places South Africans, Latin Americans and Filipinos into full-time remote roles at US companies. They run the search; the US company hires you. Free for candidates.</li>
+<li><strong>Assist World &mdash; 96 roles.</strong> A US virtual-assistant agency placing contractors onto single American client accounts across accounting, legal, healthcare, real estate and e-commerce.</li>
+<li><strong>VirtuHire &mdash; 83 roles.</strong> Places South African talent with UK and US clients across most of the categories above.</li>
+<li><strong>Hire Hangar &mdash; 75 roles.</strong> Sales, marketing and operations roles for foreign companies.</li>
+<li><strong>Cherry Assistant &mdash; 22 roles.</strong> Smaller, but the only source on this board where every single listing states its pay.</li>
 </ul>
 
 <h2>What the pay looks like</h2>
-<p>Observed rates in our data: entry AI annotation from $15/hr, generalist AI work $50&ndash;$70/hr, expert consulting $80&ndash;$200/hr, and salaried roles from $18,000&ndash;$24,000/yr. Converted at R18/$ that is R21,600&ndash;R28,800 a month for salaried roles and R260&ndash;R2,800 an hour for contract work. Rates are indicative and move with the exchange rate.</p>
+<p>Only the 271 listings that state a figure are counted here. Of those, 219 quote a monthly figure in US dollars:</p>
+<ul>
+<li>The middle of the market is <strong>$2,000 a month</strong>.</li>
+<li>The lower end sits around <strong>$1,350</strong>, the upper end around <strong>$3,250</strong>. The highest on the board is $8,500.</li>
+<li>A further 37 listings quote rand directly, from <strong>R3,750 to R64,000 a month</strong>, with a midpoint of R20,000.</li>
+</ul>
+<p>We are not converting the dollar figures to rand here. The exchange rate moves, a converted number goes stale the day it is written, and you can do the sum against today&rsquo;s rate better than a static page can. What matters more is that dollar-denominated pay is the point: it is why remote work for a foreign company is worth more than the same job locally.</p>
+<p>And the caveat that belongs next to every one of these numbers: two thirds of the listings on this board publish no figure at all. Ask early, and ask before you invest hours in an assessment.</p>
 
 <h2>What to do next</h2>
 <ol>
-<li>Pick one category and one company from the lists above &mdash; do not spray applications everywhere.</li>
-<li>Read the job description in full before applying; confirm the country list mentions South Africa or global remote.</li>
-<li>For AI training platforms, apply through the platform signup, not through a middleman.</li>
-<li>Never pay anyone to apply for a job. All listings on this site are free to apply to.</li>
+<li>Pick one category and one or two companies from the lists above &mdash; do not spray applications everywhere.</li>
+<li>Read the listing in full before applying, and check the eligibility line on the page. Every listing here shows where its eligibility evidence came from.</li>
+<li>For platform work rather than jobs, apply through the platform&rsquo;s own signup, never through a middleman.</li>
+<li>Check the posting date. Some sources keep roles listed for a long time; anything we hold that is over six months old is marked as such on the listing.</li>
+<li>Never pay anyone to apply for a job. Everything on this site is free to apply to.</li>
 </ol>
 """,
     },

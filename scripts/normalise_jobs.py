@@ -265,11 +265,32 @@ def quote_norm(text):
     return re.sub(r'\s+', ' ', text.lower()).strip()
 
 
+# A requirementsSection that is nothing but this line was composed by us, not
+# by the employer. scrape_cherryassistant.py writes "Eligible locations: {x}"
+# into that field on purpose, so the model reads Cherry Assistant's structured
+# eligibility field instead of inferring from the client-timezone copy in the
+# body (see that scraper's header - a job whose body says "Americas" is
+# eligible in South Africa). Good evidence, but our sentence.
+COMPOSED_REQS_RE = re.compile(r'^\s*eligible locations\s*:', re.IGNORECASE)
+
+
 def body_text(raw_data):
-    """Everything a human would call 'the posting', excluding our own header."""
-    return " ".join(str(raw_data.get(k) or "") for k in (
-        "description", "requirementsSection", "requirements",
-        "benefitsSection", "benefits", "title"))
+    """Everything a human would call 'the posting', excluding anything we wrote.
+
+    Excludes our own LOCATION: header by never reading it, and excludes a
+    requirementsSection we composed. Counting that composed line as body text
+    made basis_for() return 'quote' for all 20 published Cherry Assistant
+    rows, so their job pages rendered a string nobody wrote inside quotation
+    marks - the exact dishonesty backfill_evidence_basis.py exists to end.
+    """
+    parts = []
+    for k in ("description", "requirementsSection", "requirements",
+              "benefitsSection", "benefits", "title"):
+        v = str(raw_data.get(k) or "")
+        if k == "requirementsSection" and COMPOSED_REQS_RE.match(v):
+            continue
+        parts.append(v)
+    return " ".join(parts)
 
 
 def basis_for(evidence, raw_data):

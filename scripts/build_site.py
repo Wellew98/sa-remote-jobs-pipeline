@@ -222,6 +222,57 @@ def fmt_date(posted):
     # Legacy format "Aug 8, 2026" — keep as-is, no truncation
     return posted
 
+
+OLD_POSTING_DAYS = 180
+
+
+def posting_age_days(posted):
+    """Days since the employer posted it, or None if undated/unparseable."""
+    if not posted:
+        return None
+    m = re.match(r"(\d{4})-(\d{2})-(\d{2})", str(posted).strip())
+    if not m:
+        return None
+    try:
+        d = datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)),
+                     tzinfo=timezone.utc)
+    except ValueError:
+        return None
+    return (datetime.now(timezone.utc) - d).days
+
+
+def age_label(posted):
+    """'over 6 months old' for a stale posting, '' for a current one.
+
+    178 published rows were posted more than 180 days ago - 151 of them
+    Somewhere's, the oldest 2024-08-06. Their sources still list them, so
+    expire_jobs.py correctly leaves them published: they age on last_seen_at,
+    which is what "is this still on the board" actually means. But a bare
+    '2024-09-27' in a ledger column does not read as a warning to anyone
+    skimming, so say it in words. Wellington's call 2026-08-24: warn, do not
+    unpublish and do not silently demote.
+    """
+    days = posting_age_days(posted)
+    if days is None or days < OLD_POSTING_DAYS:
+        return ""
+    if days >= 730:
+        return "over 2 years old"
+    if days >= 365:
+        return "over a year old"
+    return "over 6 months old"
+
+
+def age_flag_html(posted, short=False):
+    """The age warning as markup, or '' when the posting is current."""
+    label = age_label(posted)
+    if not label:
+        return ""
+    short_label = label.replace("over ", "").replace("a year", "1 yr")                        .replace("2 years", "2 yr").replace("6 months", "6 mo")                        .replace(" old", "")
+    text = short_label if short else label
+    return (f'<span class="age-flag" title="Posted {esc(fmt_date(posted))} '
+            f'&mdash; {esc(label)}">{esc(text)}</span>')
+
+
 def fmt_loc(evidence, limit=0):
     """Clean raw sa_evidence for display. Evidence strings leak structured
     text like 'LOCATION: , South Africa (Remote)' or 'LOCATION: None, ...'.
@@ -304,7 +355,7 @@ def job_card(j, company_link=False):
 <div class="job-card__top"><div class="job-card__logo">{logo}</div><div class="job-card__head"><div class="job-card__title">{title}</div><div class="job-card__company">{company}</div></div></div>
 <div class="job-card__meta"><span>{loc}</span><span>{emp_type}</span>{seniority_badge_html(seniority)}</div>
 <div class="job-card__desc">{desc}</div>
-<div class="job-card__footer"><span class="job-card__source">{posted}</span><span class="job-card__view">View &rarr;</span></div>
+<div class="job-card__footer"><span class="job-card__source">{posted}{age_flag_html(j["posted_at"], short=True)}</span><span class="job-card__view">View &rarr;</span></div>
 </a>"""
 
 def job_ld_json(j):
@@ -728,7 +779,7 @@ def ledger_row(j, show_pay=False):
 {pay and f'<span class="ledger__pay">{pay}</span>' or ''}</span>
 <span class="ledger__co">{esc((j['company_name'] or '')[:32])}</span>
 <span class="ledger__lvl{lvl_cls}">{esc(sen or '')}</span>
-<span class="ledger__date">{fmt_date(j['posted_at'])}</span>
+<span class="ledger__date">{fmt_date(j['posted_at'])}{age_flag_html(j['posted_at'], short=True)}</span>
 </a>"""
 
 
@@ -996,6 +1047,15 @@ def build_job_page(j, siblings=()):
     emp_type = j["employment_type"] or ""
     seniority = col(j, "seniority")
     posted = fmt_date(j["posted_at"])
+    # When WE last confirmed the listing, which is not when the employer posted
+    # it. These were the same variable until 2026-08-24, so every job page
+    # dated its own verification to posted_at - one Somewhere role re-scraped
+    # on 2026-08-22 told the reader "we checked it on 2024-09-27", and the 192
+    # rows with no posted_at degraded to "on publication". last_seen_at is the
+    # scraper re-observing the row; link_checked_at is the link gate. Both are
+    # on the row already (the jobs query is SELECT j.*).
+    checked = (fmt_date(col(j, "last_seen_at"))
+               or fmt_date(col(j, "link_checked_at")))
     sa_elig = j["sa_eligibility"] or "global"
     evidence = (j["sa_evidence"] or "").strip()
     pay = fmt_pay(j)
@@ -1028,7 +1088,10 @@ def build_job_page(j, siblings=()):
                      if evidence else "")
         elig_foot = ("Taken from the structured location field on the "
                      "employer&rsquo;s job board, not from the wording of the "
-                     f"advert, when we checked it on {posted or 'publication'}.")
+                     f"advert, when we last checked it on {checked}."
+                     if checked else
+                     "Taken from the structured location field on the "
+                     "employer&rsquo;s job board, not from the wording of the advert.")
     else:
         if sa_elig == "explicit":
             elig_lead = ("This posting names South Africa itself. Here is the line, "
@@ -1038,8 +1101,8 @@ def build_job_page(j, siblings=()):
                          "specifically, so confirm before you spend time on it. What it says:")
         elig_body = (f'<blockquote class="floor-quote">{esc(evidence_excerpt(evidence))}</blockquote>'
                      if evidence else "")
-        elig_foot = ("Quoted from the posting when we checked it on "
-                     f"{posted or 'publication'}.")
+        elig_foot = (f"Quoted from the posting when we last checked it on {checked}."
+                     if checked else "Quoted from the posting.")
 
     elig_html = f"""<div class="floor-block" id="eligibility">
 <h2>Can a South African apply?</h2>
@@ -1095,7 +1158,8 @@ Employers change eligibility without notice &mdash; the employer&rsquo;s page is
     spec = [("Pay", f"<strong>{pay}</strong>" if pay else "<em>Not published</em>"),
             ("Level", f"<strong>{esc(seniority)}</strong>" if seniority else "<em>Not stated</em>"),
             ("Type", f"<strong>{esc(emp_type)}</strong>" if emp_type else "<em>Not stated</em>"),
-            ("Posted", f"<strong>{posted}</strong>" if posted else "<em>Unknown</em>")]
+            ("Posted", (f"<strong>{posted}</strong>{age_flag_html(j['posted_at'])}"
+                        if posted else "<em>Unknown</em>"))]
     if loc:
         spec.insert(3, ("Where", f"<strong>{loc}</strong>"))
     spec_html = "".join(
@@ -2177,6 +2241,7 @@ def main():
     db.close()
 
     # ── Clear output directory (fix stale-file bug) ──
+    pruned = 0
     if os.path.exists(OUT_DIR):
         # Remove all HTML files but keep .git
         for root, dirs, files in os.walk(OUT_DIR):
@@ -2185,7 +2250,25 @@ def main():
             for f in files:
                 if f.endswith('.html') or f.endswith('.xml') or f == '_redirects' or f == 'robots.txt':
                     os.remove(os.path.join(root, f))
-    print("Cleared old output files")
+        # Deleting the file left the folder. 367 empty jobs/<slug>/ directories
+        # had accumulated that way - invisible to git (it does not track empty
+        # directories, which is why `git status` read clean while `git clean -nd`
+        # listed 519) but enough to make `ls jobs/ | wc -l` disagree with the
+        # published count and send an audit chasing phantom stale pages.
+        for root, dirs, files in os.walk(OUT_DIR, topdown=False):
+            if '.git' in root.split(os.sep):
+                continue
+            if root == OUT_DIR:
+                continue
+            try:
+                if not os.listdir(root):
+                    os.rmdir(root)
+                    pruned += 1
+            except OSError:
+                pass
+    print("Cleared old output files%s"
+          % (" (+%d empty director%s pruned)" % (pruned, "y" if pruned == 1 else "ies")
+             if pruned else ""))
 
     os.makedirs(OUT_DIR, exist_ok=True)
 

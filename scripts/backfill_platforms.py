@@ -52,9 +52,10 @@ PLATFORMS = [
         description=(
             "US virtual-assistant agency placing vetted VAs with American businesses across "
             "accounting, legal, healthcare, real estate, e-commerce, logistics and other "
-            "industries. You are hired as a contractor onto one client account rather than "
-            "into Assist World itself. South Africa is one of their main hiring markets "
-            "alongside the Philippines."
+            "industries. In their own words you are \"employed by Assist World and "
+            "contracted to the client\" - you work on one client account, but Assist World "
+            "is the employer. South Africa is one of their main hiring markets alongside "
+            "the Philippines."
         ),
         sa_quote=(
             "Their public Lever board lists \"South Africa\" as an eligible location on 96 of "
@@ -67,7 +68,15 @@ PLATFORMS = [
             "pay, and none of the 94 South African postings we currently list state a figure. "
             "Expect pay to be agreed per role at offer stage - ask before accepting."
         ),
-        payment_methods=None,
+        payment_methods=(
+            "Assist World pays you, not the client. Their own posting sets the structure "
+            "out: \"All HR, payroll, and employment matters are managed by Assist World... "
+            "The candidate will be employed by Assist World and contracted to the client.\" "
+            "The rail itself is not published - no Deel, Wise, Payoneer or bank transfer is "
+            "named on their site or in any of the 98 postings we hold, and not one of them "
+            "states a currency either. Ask how, in what currency, and on what schedule you "
+            "would be paid before you accept."
+        ),
         signup_url="https://jobs.lever.co/assist-world",
     ),
     dict(
@@ -97,7 +106,17 @@ PLATFORMS = [
             "salary. One outlier sales role quotes far higher and is likely an annual figure "
             "mislabelled as monthly - check the listing itself."
         ),
-        payment_methods=None,
+        payment_methods=(
+            "Somewhere does not pay you - the US company that hires you does, so the rail is "
+            "set per role rather than by the platform. Their model is a one-time recruiting "
+            "fee to the client, after which \"you join them full-time\"; they separately sell "
+            "an employer-of-record service to \"handle payroll, benefits, and compliance\" for "
+            "clients who want it, so which entity actually pays you depends on the route your "
+            "employer took. Where the postings we hold say anything at all they say it per "
+            "role - \"paid biweekly\", \"on-time direct deposit pay 2x/month\", and in one case "
+            "\"paid via Payoneer in two installments\". Pay is quoted in USD. Confirm the payer, "
+            "the rail and the currency at offer stage."
+        ),
         signup_url="https://www.somewhere.com/jobs",
     ),
     # HireSava was REMOVED from this list on 2026-08-22 and its platform_category
@@ -524,7 +543,16 @@ PLATFORMS = [
             "agreement\" with no figure given, and an earlier pass found the same on sibling "
             "SA-tagged roles (Media Search Analyst, Personalized Internet Assessor)."
         ),
-        payment_methods=None,
+        payment_methods=(
+            "Not confirmed from TELUS's own words. Their domain has now blocked a direct "
+            "fetch (403) on three separate research passes, so there is nothing of theirs "
+            "to quote. Multiple independent contributor accounts describe the same "
+            "arrangement - payment raised through the AI Community platform and settled via "
+            "Hyperwallet, withdrawn from there to PayPal or a bank account, processed around "
+            "the middle of the following month - but that is third-party reporting, not "
+            "TELUS's published policy. Treat it as likely rather than established, and "
+            "confirm it during onboarding before you rely on it."
+        ),
         signup_url="https://jobs.telusdigital.com/search/jobs/in/country/south-africa",
     ),
     dict(
@@ -555,7 +583,17 @@ PLATFORMS = [
             "page reports South-Africa-based remote developers on Arc self-reporting an average "
             "of $68,956/year."
         ),
-        payment_methods=None,
+        payment_methods=(
+            "Not published. Arc's terms confirm only the shape of it: \"Freelancers are paid "
+            "on a 'time' basis, meaning they are compensated for the time spent working on "
+            "Freelance Jobs and approved expenses\"; \"All Freelancers are required to "
+            "complete a tax form to receive payouts\"; and \"Arc is not responsible for any "
+            "additional fees or charges that the Clients or Freelancers incur from their "
+            "banks or financial institutions\". No payout rail is named on any page we could "
+            "reach. Arc's blog does run a general comparison of freelance payment methods - "
+            "that is market commentary, not a list of what Arc itself pays through, and must "
+            "not be read as one. Ask before you take a contract."
+        ),
         signup_url="https://arc.dev/talent",
     ),
     dict(
@@ -584,7 +622,18 @@ PLATFORMS = [
             "blog states: \"the average hourly wage for a tutor in South Africa is R140 "
             "per hour.\""
         ),
-        payment_methods=None,
+        payment_methods=(
+            "Not through Superprof, and that cuts both ways. Their own South Africa page is "
+            "explicit: \"It is not possible to receive payment via the Superprof platform in "
+            "South Africa.\" The student pays you directly - \"Superprof is not involved in "
+            "the payment process between tutors and students\" - by whatever the two of you "
+            "agree, \"whether this is in cash, by bank transfer (EFT), or using another "
+            "payment mechanism\", and they suggest Wise where a student is paying from "
+            "abroad. No commission is taken: \"you will receive 100% of the lesson fee the "
+            "student pays.\" The other side of that is no protection - nothing holds the "
+            "money in escrow and Superprof will not chase a student who does not pay, so "
+            "agree terms before the first lesson."
+        ),
         signup_url="https://www.superprof.co.za/tutor/",
     ),
     dict(
