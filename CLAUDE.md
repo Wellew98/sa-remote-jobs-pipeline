@@ -32,8 +32,11 @@ African can join, what it pays, how the money reaches you, how hard it is to
 get in, how to sign up. Jobs sit underneath their platform as the freshness
 layer.
 
-Categories: Agencies & Talent (built), AI Training, Testing, Microtask, plus
-five recommended more. Full list and the reasoning in `plan.md`.
+Categories: 8 of 9 populated (Agencies & Talent, AI Training, Testing,
+Microtask, Transcription & Writing, Tutoring, Freelance Marketplaces,
+Developer Platforms). Support Platforms is the one still empty — nothing
+named for it has cleared a verbatim eligibility quote yet. Full list and the
+reasoning in `plan.md`.
 
 **Model to copy:** paidproperly.co.za — platform-first nav, difficulty tags,
 payment-rail tags, entry-level routing. **Not** hirezar.co.za, whose nav item
@@ -80,35 +83,50 @@ World's first pass). **Identical evidence repeated across rows is the tell.**
 
 ---
 
-## STATE (verified 2026-08-22 against the DB)
+## STATE (verified 2026-08-24 against the DB, live and deployed)
 
-- **838 published in the DB. The live site is OLDER than this** — nothing has
-  been deployed since 2026-08-21. Every build on 08-22 used `--skip-links` and
-  is deliberately not deployable; a full `update_pipeline.py` run gates a deploy.
-- The link gate now **writes `link_status` back** and unpublishes on the second
-  consecutive dead verdict, so the old 788-vs-777 gap is closed by design.
-- **6 companies hold the content floor**, up from 3: Assist World and Somewhere
-  (agencies), micro1, Mercor, AfterQuery and Prolific (AI training).
-- **Platform job listings are retired.** 39 listings across 7 platforms were
-  unpublished on 08-22 and stamped `retired_reason='platform_listing'`. 35 of
-  them cited `Remote (Global)`, a label our own importer wrote. Platforms get a
-  page, not a feed. Their old URLs 404 — redirects were removed deliberately
-  because the site has no traffic and is not indexed.
-- **Prolific is listed and does NOT accept South Africans** (`sa_accepted=0`) —
-  the first such entry. South Africa is absent from their 48-country supported
-  list. Listed because saying "we checked, the answer is no" is the point.
-- **HireSava is `kind='board'`, not an agency.** It republishes other companies'
-  listings — its job pages carry a "Cherry Assistant" badge against roles from a
-  company we already list directly. Zero jobs in our DB, no scraper.
-- **Somewhere is ~50% of inventory.** Accepted deliberately; the cure is more
-  sources, not fewer jobs.
+- **830 published in the DB, and the live site matches it.** Every build this
+  session ran the real link-health gate (not `--skip-links`) before pushing;
+  both repos are pushed and verified live with curl after every deploy.
+- **14 companies hold the platform content floor** (`platform_category` set),
+  spanning 8 of 9 named categories: Somewhere, Assist World (agencies);
+  Micro1, Mercor, AfterQuery, Prolific (AI training); Respondent, Testbirds
+  (testing); Appen, TELUS Digital (microtask); Way With Words (transcription);
+  Arc.dev (developer platforms); Superprof (tutoring); Upwork (freelance
+  marketplaces). **Support Platforms is the one category still empty** —
+  every named candidate (ModSquad, SupportNinja, Working Solutions, TTEC,
+  Concentrix, Foundever) was either a confirmed exclusion or nothing beyond
+  inference, which does not clear Rule 1.
+- **`intake_open` distinguishes "never accepts SA" from "accepts SA but shut
+  right now".** `sa_accepted=0` is the permanent no (Prolific). Way With Words
+  is the first `intake_open=0` case: eligible, real pay, real payout rail, but
+  its own site says registrations are suspended. This turned out to need
+  fixing in **five separate render paths** before it stopped lying anywhere —
+  see the hard-won detail below.
+- **`/categories/ai-data-training/` is gone**, merged into `/ai-training/`
+  (platforms lead, its job listings render underneath). 301 in place, sitemap
+  no longer lists the old URL, no built page still links to it.
+- **`/platforms/` hub reviewed and iterated on directly by Wellington** across
+  several rounds this session: card size now matches the homepage's "checked
+  by hand" cards (real description text per category, count pinned to a
+  footer line), category back-links point to `/platforms/` not `/companies/`,
+  and every "0 roles" / "no roles listed today" / "Open Roles (0)" instance
+  sitewide now says something true instead of a bare zero.
+- **Logos exist for the 7 newest zero-job platforms** (Prolific, Respondent,
+  Testbirds, Way With Words, Arc.dev, Superprof, Upwork) — `fetch_logos.py`'s
+  routine sweep silently skips any tier-B company with zero jobs, so a new
+  platform needs `--only <slug>` the first time or it renders initials forever.
+- **`normalise_jobs.py` no longer re-publishes a retired row on re-scrape.**
+  The UPDATE path set `is_published` unconditionally, ignoring
+  `retired_reason` — found while restoring 9 AI-training jobs that had been
+  wrongly unpublished, fixed for the 39 `platform_listing` retirements too.
 - 92 orphan jobs (company_id pointing at deleted companies). Pre-existing, none
   published.
-- **Both repos have remotes and are clean.**
-  `sa-remote-jobs` (public) is `site-output/` → Cloudflare.
-  `sa-remote-jobs-pipeline` (**private**) is the code + `data/curated.sql`.
-  Private because that dump is the whole curated database — the asset is the
-  data, not the code.
+- **Both repos have remotes and are clean, pushed and verified live.**
+  `sa-remote-jobs` (public) is `site-output/` → Cloudflare, head `3faec50a`.
+  `sa-remote-jobs-pipeline` (**private**) is the code + `data/curated.sql`,
+  head `e623e6b`. Private because that dump is the whole curated database —
+  the asset is the data, not the code.
 
 ---
 
@@ -196,13 +214,31 @@ list, refuses to write unless every floor field is present**) ·
 - **A platform's public ATS board is usually its own staff hiring.** AfterQuery, Braintrust and Turing all run public boards full of "Chief of Staff" and "Cloud Infrastructure Engineer" — San Francisco jobs, not contributor work. Vetto's is the opposite: every posting is an expert gig. Never present a board count as work the reader can take without reading the titles first. A 200 response is not identity: a Greenhouse board named `ethos` returning 0 jobs proves nothing about which Ethos it is.
 - **The expert site is often a different site.** `afterquery.com` is corporate; the work lives at `experts.afterquery.com`, a client-rendered app that returns nothing but a `<title>` to curl. When a fetch comes back empty, drive it with Playwright (`C:/Users/DELL/AppData/Local/Python/bin/python.exe`) and read `document.body.innerText`. **Encode prints ASCII-safe** — a stray `\u200b` killed a run outright on the cp1252 console.
 - **The identical-evidence tell struck twice more on 08-22.** 16 Mercor rows shared one `sa_evidence` string that no posting contains, and 35 of the 39 retired platform listings cited `Remote (Global)` — a label our own importer wrote. Both had been on the site. **When evidence repeats verbatim across rows, it was synthesised, not quoted.**
-- **`companies.platform_category` is not a label — it is the switch** at `build_company_page()` that hands a company the full platform template, and since 08-22 it also **guarantees the page is built at all**. Prolific found that: tier B, zero jobs, full floor, and the build silently wrote no page — the screenshot was a 404 that looked like a short page. Always open the page you just claimed to have made. Set it only when the content floor is genuinely present, or the page renders "Evidence pending verification" with no sign-up button. Directory listing is a separate question: `in_platform_category()` selects on `kind` so all 13 agencies list while only 3 have the floor.
+- **`companies.platform_category` is not a label — it is the switch** at `build_company_page()` that hands a company the full platform template, and since 08-22 it also **guarantees the page is built at all**. Prolific found that: tier B, zero jobs, full floor, and the build silently wrote no page — the screenshot was a 404 that looked like a short page. Always open the page you just claimed to have made. Set it only when the content floor is genuinely present, or the page renders "Evidence pending verification" with no sign-up button. Directory listing is a separate question: `in_platform_category()` selects on `kind` so all 12 agencies list while only 2 (Somewhere, Assist World) have the floor.
 - **The link gate filters at build time and writes nothing back.** A job with a dead apply link keeps `is_published=1` and just stops rendering, so the DB count and the live page count legitimately differ.
 - **`scripts/dump_db.py` is the only versioned copy of the curated data** (`data/jobs.db` is gitignored binary). It runs as pipeline step 4b. It once sat at the repo root and silently stopped working when the cleanup moved scripts into `scripts/` without re-pointing its path — check it still runs after any reorganisation. `--restore` rebuilds the DB from the two text files and refuses to overwrite an existing one.
 - **Python's `http.server` ignores `_redirects`.** Redirect behaviour is only testable against the deployed site, so verify it after a push, never before.
 - **saremotejobs.co.za 403s the default Python urllib user-agent.** Use curl, or set a browser UA, when fetching the live site to verify.
 - `site-output/assets/style.css` is hand-maintained — edit it directly, it is not regenerated.
 - **`site-output/` is its own git repo**, deployed by Cloudflare Pages on push to `master`.
+- **"Show nothing/zero honestly" is not one code path, it is at least five.** A
+  zero-job company's card/CTA/empty-state text is independently generated by
+  `ent_card()` (homepage spotlight), `platform_card()` (category pages, also
+  serves `/agencies/` via the kind-fallback), `company_card()` and
+  `company_card_featured()` (`/companies/` index, three tiers), **and**
+  `build_company_page()`'s own pre-floor fallback template (`build_platform_page()`
+  is a *different* function reached only when `platform_category` is set — a
+  company without the floor renders through the older branch instead, with its
+  own separate "Open Roles (N)" heading and empty job-grid). Fixing the text in
+  one does nothing for the other four; each was found only by clicking through
+  to a specific company after the "fix" and finding the bug still there. Grep
+  for the literal string before claiming a zero-state bug is closed.
+- **CSS column count is not card size.** `.cat-grid` at 3 columns still read as
+  "smaller" than the homepage's `.ent-grid` cards at the same 3 columns,
+  because a category card had a heading and one line while an ent-card has a
+  logo, badges, a description and a footer stat. Matching the grid math is not
+  matching the visual weight — measure actual rendered height, don't assume
+  parity from matching CSS.
 
 ---
 
@@ -216,20 +252,35 @@ See `plan.md` for the detail. Headlines:
    platforms "all accept South African applicants" with nothing behind it. It
    also needs Prolific corrected. Every fact needed to fix it now exists on the
    four platform pages. **Highest priority: it is a Rule 6 breach serving now.**
-1. **Six platform-kind companies still need the floor**, one at a time with
-   Wellington approving each: Braintrust, Turing, Vetto, Ethos, SME Careers,
-   RemoExperts. Expect some to come back unevidenceable — that is a valid
-   answer. Ten agencies also still lack it, including VirtuHire (83 live jobs)
-   and Hire Hangar (75). **`platform_category` grants the floor template AND now
-   guarantees a page — never set it speculatively.**
+1. **Four platform-kind companies confirmed still lacking the floor:**
+   Braintrust, Turing, Ethos, SME Careers — each still renders the plain
+   pre-floor template (verified 08-24). Vetto and RemoExperts unchecked this
+   session. Ten agencies also still lack it, including VirtuHire (83 live jobs)
+   and Hire Hangar (75). Beyond those: ~24 platforms from the 08-23 research
+   pass never cleared a verbatim quote and stayed unpublished — italki, Cambly,
+   AmazingTalker, Verbling, Preply (tutoring, beyond Superprof); Fiverr, Contra,
+   Malt (freelance, beyond Upwork); ModSquad, SupportNinja (support platforms —
+   the whole category is still empty); UserTesting (testing, beyond
+   Respondent/Testbirds); Clickworker, Toloka (microtask, beyond
+   Appen/TELUS Digital); Rev, TranscribeMe, GoTranscript, Scribie
+   (transcription, beyond Way With Words); Toptal, Lemon.io, Proxify, Gun.io
+   (developer, beyond Arc.dev). **`platform_category` grants the floor template
+   AND guarantees a page — never set it speculatively.**
 2. **Referral codes go on all outbound links** (Wellington, 2026-08-22).
-   AfterQuery's is live. This **contradicts the monetisation line above**, which
-   he has changed — update it rather than reverting the work. He supplies every
-   code; never sign him up for anything.
-3. Six page shapes still use the pre-v3 classes: `/companies/`, `/agencies/`, `/categories/` (the index, not the category pages), the guides, and `build_company_page` generally.
-4. The `/platforms/` browse hub went live on 08-22 when AI Training became the
-   second populated category — **nobody has reviewed it.** Homepage still has
-   "Browse by Category" second-to-last; it should be at the top.
+   AfterQuery's is live, the rest still pending. This **contradicts the
+   monetisation line above**, which he has changed — update it rather than
+   reverting the work. He supplies every code; never sign him up for anything.
+3. `/companies/`, `/agencies/`'s own card style (`.platform-card`, via
+   `build_platform_category_page()`), the guides, and `build_company_page`'s
+   pre-floor fallback still use the older card classes. `/platforms/` (the hub)
+   and `/categories/` (the index) got a real pass on 08-24 — bigger cards with
+   actual description text, matching the homepage's `.ent-card` sizing — so
+   check those two off before assuming this item is still all-open.
+4. **Homepage "Browse by Category" is still second-to-last** in `build_home()`
+   (`scripts/build_site.py`). Wellington asked for it at the top, sliced by
+   **platform category**, with AI Training as its own section. Untouched this
+   session — only the role-count math inside that section got fixed (it was
+   silently showing 0 for AI Training instead of the 9 absorbed roles).
 5. Tier-C long tail (~130 employers) still needs demoting and `noindex`.
 6. **Daily run moves to GitHub Actions** (`.github/workflows/daily.yml`, written, inert until its secrets exist). The Windows task completed 3 of its last 8 attempts.
 7. Task Scheduler reliability was already broken before this session and is untouched.
