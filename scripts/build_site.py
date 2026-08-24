@@ -528,13 +528,22 @@ def company_card(c):
     count = c["job_count"]
     kind_badge = KIND_LABELS.get(kind, "")
     logo = logo_img_html(slug, name, 44)
+    if count:
+        count_html = f'{count} <span class="company-card__count-label">jobs</span>'
+    elif col(c, "intake_open") == 0:
+        count_html = '<span class="company-card__count-label">Registrations closed</span>'
+    else:
+        # A sign-up platform (Prolific, Upwork, Superprof...) never has a job
+        # feed to begin with - "0 jobs" reads like the platform is dead rather
+        # than like what it is, a place you join instead of apply to.
+        count_html = '<span class="company-card__count-label">Sign-up open</span>'
     return f"""<a href="/companies/{slug}/" class="company-card">
 <div class="company-card__logo-wrap">{logo}</div>
 <div class="company-card__body">
 <div class="company-card__name">{name}</div>
 <div class="company-card__meta"><span class="company-card__badge">{kind_badge}</span></div>
 </div>
-<div class="company-card__count">{count} <span class="company-card__count-label">jobs</span></div>
+<div class="company-card__count">{count_html}</div>
 </a>"""
 
 def company_card_featured(c, entry_count=0):
@@ -545,17 +554,29 @@ def company_card_featured(c, entry_count=0):
     slug = c["slug"]
     kind = c["kind"] or ""
     count = c["job_count"]
-    kind_badge = {"agency": "Agency", "platform": "Platform", "employer": "Employer"}.get(kind, "")
+    kind_badge = KIND_LABELS.get(kind, "")
     logo = logo_img_html(slug, name, 52)
     desc = excerpt(c["description"] if "description" in c.keys() else "", 110)
     chip = f'<span class="chip">{entry_count} entry-level</span>' if entry_count else ""
+    if count:
+        count_html = f'{count} <span class="company-card__count-label">jobs</span>'
+    elif col(c, "intake_open") == 0:
+        count_html = '<span class="company-card__count-label">Registrations closed</span>'
+    elif kind == "platform":
+        # A sign-up platform never has a job feed to begin with - "0 jobs"
+        # reads like it's dead rather than like what it is.
+        count_html = '<span class="company-card__count-label">Sign-up open</span>'
+    else:
+        # Agency/board/employer with nothing live right now - real, not an
+        # error, so say that rather than print a bare zero.
+        count_html = '<span class="company-card__count-label">No live roles</span>'
     return f"""<a href="/companies/{slug}/" class="company-card company-card--featured">
 <span class="stamp">{STAMP_SVG}Verified</span>
 <div class="company-card__logo-wrap">{logo}</div>
 <div class="company-card__name">{name}</div>
 <div class="company-card__meta"><span class="company-card__badge">{kind_badge}</span></div>
 {desc and f'<p class="company-card__excerpt">{esc(desc)}</p>' or '<p class="company-card__excerpt">&nbsp;</p>'}
-<div class="company-card__footer-row"><span class="company-card__count">{count} <span class="company-card__count-label">jobs</span></span>{chip}</div>
+<div class="company-card__footer-row"><span class="company-card__count">{count_html}</span>{chip}</div>
 </a>"""
 
 # ── PAGE BUILDERS ──
@@ -635,8 +656,10 @@ def ent_card(c, entry_count=0, job_count=None):
             foot += '<span class="chip">%d entry-level</span>' % entry_count
     elif col(c, "intake_open") == 0:
         foot = '<span class="ent-card__none">Registrations closed</span>'
-    else:
+    elif kind == "platform":
         foot = '<span class="ent-card__none">Sign-up open</span>'
+    else:
+        foot = '<span class="ent-card__none">No live roles</span>'
     return f"""<a href="/companies/{slug}/" class="ent-card">
 <div class="ent-card__top"><div class="ent-card__logo">{logo_img_html(slug, c['name'], 52)}</div>{stamp}</div>
 <h3>{name}</h3>
@@ -1562,8 +1585,13 @@ def platform_card(c, job_count):
         roles = f'<span class="platform-card__stat">{job_count} open role{"s" if job_count != 1 else ""}</span>'
     elif col(c, "intake_open") == 0:
         roles = '<span class="platform-card__stat platform-card__stat--none">Registrations closed</span>'
-    else:
+    elif (c["kind"] or "") == "platform":
         roles = '<span class="platform-card__stat platform-card__stat--none">Sign-up open</span>'
+    else:
+        # This card also serves /agencies/, where members are matched on kind,
+        # not the platform_category floor - "sign up" is the wrong verb for
+        # an agency you apply to, so say what's actually true instead.
+        roles = '<span class="platform-card__stat platform-card__stat--none">No live roles</span>'
     return f"""<a href="/companies/{c['slug']}/" class="platform-card">
 <div class="platform-card__head">{logo_img_html(c['slug'], c['name'], 40)}
 <div><h3>{esc(c['name'])}</h3>{difficulty_badge_html(diff)}</div></div>
