@@ -1681,7 +1681,8 @@ def build_platform_category_page(cat_slug, companies, jobs):
 <div class="platform-grid">{cards}</div>
 </div></section>{roles_band}"""
     return page(f"{heading} Hiring South Africans | SA Remote Jobs",
-                f"{len(members)} platforms South Africans can join for this kind of remote work, checked against their own sites.",
+                f"{len(members)} platform{'s' if len(members) != 1 else ''} South Africans can join "
+                f"for this kind of remote work, checked against their own sites.",
                 f"/{cat_slug}/", body)
 
 
