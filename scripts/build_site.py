@@ -773,9 +773,19 @@ def build_home(jobs, companies, categories):
         members = [c for c in companies if in_platform_category(c, cat_slug)]
         if not members:
             continue
-        n_roles = sum(c["job_count"] or 0 for c in members)
+        # Must match the hub's count, absorbed roles included - AI Training's
+        # 9 roles belong to Lionbridge/Volga/Welo Data, not to the four
+        # zero-job platforms themselves, so summing member job_count alone
+        # silently printed 0 here while the hub correctly said 9.
+        member_slugs = {c["slug"] for c in members}
+        absorbed = PLATFORM_CAT_ABSORBS.get(cat_slug)
+        n_roles = sum(1 for j in jobs if j["company_slug"] in member_slugs
+                     or (absorbed and j["category"] == absorbed))
+        platform_word = f"{len(members)} platform{'s' if len(members) != 1 else ''}"
+        count_text = (f"{platform_word} &middot; {n_roles} role{'s' if n_roles != 1 else ''}"
+                      if n_roles else platform_word)
         cat_blocks.append(f"""<a href="/{cat_slug}/" class="cat-card">
-<h3>{esc(heading)}</h3><div class="cat-card__count">{len(members)} platforms &middot; {n_roles} roles</div></a>""")
+<h3>{esc(heading)}</h3><div class="cat-card__count">{count_text}</div></a>""")
     cat_section = ""
     if len(cat_blocks) > 1:
         cat_section = f"""<section class="section section--alt"><div class="container">
@@ -1449,6 +1459,18 @@ def build_company_page(comp, jobs):
     def roles_section_html():
         """Verified companies surface entry-level roles in their own
         subsection, above the rest, instead of raw date order."""
+        if not jobs:
+            # An empty job-grid with a "(0)" heading above it looks broken,
+            # not honest - say what's actually true instead. This is the
+            # pre-floor template (no platform_category), so none of the
+            # sa_accepted/intake_open nuance from build_platform_page applies
+            # here - just "you join this" vs "you'd apply, nothing to apply to".
+            if kind == "platform":
+                return (f'<p style="color:var(--body)"><strong>Nothing open here right now.</strong> '
+                        f'{name} is a platform you join, not a queue you wait in &mdash; sign up '
+                        f'directly and you will be considered as roles come in.</p>')
+            return (f'<p style="color:var(--body)"><strong>No live roles right now.</strong> '
+                    f'Check back, or apply directly on their own site.</p>')
         if not is_tier_a:
             return f'<div class="job-grid">{"".join(job_card(j) for j in jobs)}</div>'
         entry, rest = sort_entry_first(jobs)
@@ -1471,7 +1493,7 @@ def build_company_page(comp, jobs):
 <span style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">{verified_html}<span class="company-card__badge">{kind_badge}</span>
 {domain and f'<span style="color:var(--body);font-family:var(--font-mono);font-size:0.85rem">{domain}</span>' or ''}</span>
 {referral and f'<div style="margin-top:16px"><a href="{esc(referral)}" class="btn btn--primary" target="_blank" rel="noopener">View on {name} &rarr;</a></div>' or ''}
-<h2 style="font-size:1.3rem;margin-top:24px">Open Roles ({len(jobs)})</h2>
+<h2 style="font-size:1.3rem;margin-top:24px">Open Roles{f" ({len(jobs)})" if jobs else ""}</h2>
 {roles_section_html()}
 </div></section>"""
     else:
@@ -1497,12 +1519,13 @@ def build_company_page(comp, jobs):
 
 {referral and f'<div style="margin-top:24px"><a href="{esc(referral)}" class="btn btn--primary btn--lg" target="_blank" rel="noopener">Apply / Sign Up on {name} &rarr;</a></div>' or ''}
 
-<h2 style="font-size:1.3rem;margin-top:32px">Open Roles ({len(jobs)})</h2>
+<h2 style="font-size:1.3rem;margin-top:32px">Open Roles{f" ({len(jobs)})" if jobs else ""}</h2>
 {roles_section_html()}
 </div></section>"""
 
     return page(f"{name} — Remote Jobs for South Africans | SA Remote Jobs",
-                f"{name} hires South Africans for remote work. {len(jobs)} open roles. {'Foreign currency pay.' if salaries else ''}",
+                f"{name} hires South Africans for remote work."
+                f"{f' {len(jobs)} open roles.' if jobs else ''} {'Foreign currency pay.' if salaries else ''}",
                 f"/companies/{comp['slug']}/", body)
 
 # Three sections, named for what they actually are to a visitor — not a
@@ -1644,14 +1667,17 @@ def build_platform_category_page(cat_slug, companies, jobs):
         roles_band += "</div></section>"
 
     any_open = any(col(c, "intake_open") != 0 for c in members)
+    # A category with nothing live isn't missing anything - these are
+    # sign-up platforms, not job boards, so "no roles listed today" reads
+    # like a gap. Just say whether you can join right now.
     roles_label = (f"{total} open role{'s' if total != 1 else ''}" if total
-                   else "sign-up open, no roles listed today" if any_open
-                   else "registrations closed, no roles listed today")
+                   else "sign-up open" if any_open
+                   else "registrations closed")
     body = f"""<section class="section"><div class="container">
-<p style="margin-bottom:10px"><a href="/companies/" style="color:var(--brand);font-size:0.9rem">&larr; All companies</a></p>
+<p style="margin-bottom:10px"><a href="/platforms/" style="color:var(--brand);font-size:0.9rem">&larr; All platforms</a></p>
 <h1 style="font-size:2.1rem;margin-bottom:8px">{heading}</h1>
 <p style="color:var(--body);max-width:660px;margin-bottom:26px">{blurb}</p>
-<p style="font-family:var(--font-mono);color:var(--body);margin-bottom:20px">{len(members)} platforms &middot; {roles_label}</p>
+<p style="font-family:var(--font-mono);color:var(--body);margin-bottom:20px">{len(members)} platform{'s' if len(members) != 1 else ''} &middot; {roles_label}</p>
 <div class="platform-grid">{cards}</div>
 </div></section>{roles_band}"""
     return page(f"{heading} Hiring South Africans | SA Remote Jobs",
@@ -1678,8 +1704,13 @@ def build_platforms_index(companies, jobs):
         absorbed = PLATFORM_CAT_ABSORBS.get(cat_slug)
         n = sum(1 for j in jobs if j["company_slug"] in member_slugs
                 or (absorbed and j["category"] == absorbed))
+        platform_word = f"{len(members)} platform{'s' if len(members) != 1 else ''}"
+        # These are sign-up platforms, not job boards - a category where none
+        # of them currently list a role isn't missing anything, so say just
+        # the platform count rather than advertise "0 roles".
+        count_text = f"{platform_word} &middot; {n} role{'s' if n != 1 else ''}" if n else platform_word
         blocks += f"""<a href="/{cat_slug}/" class="cat-card">
-<h3>{heading}</h3><div class="cat-card__count">{len(members)} platforms &middot; {n} roles</div></a>"""
+<h3>{heading}</h3><div class="cat-card__count">{count_text}</div></a>"""
 
     # Built separately: an f-string cannot nest another triple-quoted f-string.
     pending_section = ""
