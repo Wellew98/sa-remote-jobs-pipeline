@@ -36,6 +36,29 @@ CATEGORY_LABELS = {
 }
 CATEGORY_SLUGS = list(CATEGORY_LABELS.keys())
 
+# What the role type actually involves - short and generic on purpose, no
+# claim about any specific employer, so it needs no evidence to publish.
+# Exists so a /categories/ card carries the same weight as a /platforms/
+# card instead of just a heading and a bare number.
+CATEGORY_BLURBS = {
+    "ai-data-training": "Labelling data, evaluating model output or otherwise helping train "
+                        "and check an AI system, usually for an overseas AI company.",
+    "admin-virtual-assistance": "Inbox and calendar management, scheduling, data entry and "
+                                "day-to-day support for an overseas manager or team.",
+    "customer-support": "Answering customer questions by email, chat or phone for an "
+                        "overseas company, often on shift rotations.",
+    "sales-business-development": "Outreach, lead generation and closing deals for an "
+                                  "overseas company&rsquo;s sales pipeline.",
+    "marketing-content": "Writing, social media, SEO and campaign work for an overseas "
+                         "marketing team.",
+    "finance-accounting": "Bookkeeping, accounts payable/receivable and financial "
+                          "reporting for an overseas business.",
+    "software-it": "Development, QA and technical support roles for an overseas "
+                   "engineering team.",
+    "design-creative": "Graphic design, video editing and other creative production for "
+                       "an overseas brand or team.",
+}
+
 # Platform categories live at the top level - /agencies/, not
 # /platforms/agencies/. The old /platforms/ hub rendered a single card whose
 # children linked out to /companies/*, so it was a click that cost a page and
@@ -1697,7 +1720,8 @@ def build_platforms_index(companies, jobs):
             # clickable here would 404. Says what is true - we have not checked
             # these yet - rather than implying an empty category is a finished one.
             pending += f"""<div class="cat-card cat-card--pending">
-<h3>{heading}</h3><div class="cat-card__count">Not checked yet</div></div>"""
+<h3>{heading}</h3><p class="cat-card__desc">{blurb}</p>
+<div class="cat-card__count">Not checked yet</div></div>"""
             continue
         # Must match what the category page itself counts, absorbed roles
         # included, or the hub advertises "0 roles" for a page showing nine.
@@ -1711,7 +1735,8 @@ def build_platforms_index(companies, jobs):
         # the platform count rather than advertise "0 roles".
         count_text = f"{platform_word} &middot; {n} role{'s' if n != 1 else ''}" if n else platform_word
         blocks += f"""<a href="/{cat_slug}/" class="cat-card">
-<h3>{heading}</h3><div class="cat-card__count">{count_text}</div></a>"""
+<h3>{heading}</h3><p class="cat-card__desc">{blurb}</p>
+<div class="cat-card__count">{count_text}</div></a>"""
 
     # Built separately: an f-string cannot nest another triple-quoted f-string.
     pending_section = ""
@@ -1773,7 +1798,9 @@ def build_categories_index(categories):
     # Absorbed slugs are skipped: their page 301s to the platform category that
     # owns the topic, and an index that links to a redirect is a dead click.
     items = ''.join(
-        f'<a href="/categories/{s}/" class="cat-card"><h3>{CATEGORY_LABELS[s]}</h3><div class="cat-card__count">{categories.get(s, 0)} jobs</div></a>'
+        f'<a href="/categories/{s}/" class="cat-card"><h3>{CATEGORY_LABELS[s]}</h3>'
+        f'<p class="cat-card__desc">{CATEGORY_BLURBS.get(s, "")}</p>'
+        f'<div class="cat-card__count">{categories.get(s, 0)} jobs</div></a>'
         for s in CATEGORY_SLUGS
         if categories.get(s, 0) >= 3 and s not in ABSORBED_JOB_CATS
     )
