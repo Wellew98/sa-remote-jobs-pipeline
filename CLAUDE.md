@@ -89,9 +89,9 @@ World's first pass). **Identical evidence repeated across rows is the tell.**
   `32750399297`: `success`, 47m25s, cache saved, deployed. The two runs before
   it were cancelled at exactly `timeout-minutes: 90`; the Windows task had 1
   success in 12. See `plan.md` for the deadlock and the fixes.
-- **836 published live.** **Your local `jobs.db` and `site-output/` are BEHIND
-  the bot** — it scrapes, builds and pushes on its own now. `cd site-output &&
-  git pull` before you build, or you will revert it.
+- **836 published live; the local `jobs.db` holds 821 and is BEHIND the bot,**
+  which scrapes, builds and pushes on its own now. Do not build from the local
+  DB and push. `site-output/` itself was resynced (head `48e86e25`).
 - **14 companies hold the platform content floor** (`platform_category` set),
   spanning 8 of 9 named categories: Somewhere, Assist World (agencies);
   Micro1, Mercor, AfterQuery, Prolific (AI training); Respondent, Testbirds
@@ -225,7 +225,7 @@ list, refuses to write unless every floor field is present**) ·
 - **`scripts/dump_db.py` is the only versioned copy of the curated data** (`data/jobs.db` is gitignored binary). It runs as pipeline step 4b. It once sat at the repo root and silently stopped working when the cleanup moved scripts into `scripts/` without re-pointing its path — check it still runs after any reorganisation. `--restore` rebuilds the DB from the two text files and refuses to overwrite an existing one.
 - **Python's `http.server` ignores `_redirects`.** Redirect behaviour is only testable against the deployed site, so verify it after a push, never before.
 - **saremotejobs.co.za 403s the default Python urllib user-agent.** Use curl, or set a browser UA, when fetching the live site to verify.
-- `site-output/assets/style.css` is hand-maintained — edit it directly, it is not regenerated.
+- **`site-output/assets/style.css` is hand-maintained AND lives in the site repo, not the pipeline repo.** Edit it directly; it is not regenerated. Pushing only the pipeline repo ships markup with no CSS behind it — the 08-25 age flag went live as unstyled text that way.
 - **`site-output/` is its own git repo**, deployed by Cloudflare Pages on push to `master`.
 - **`actions/cache` only saves on a job that FINISHES.** A cancelled run saves
   nothing, so a timeout is self-perpetuating: cold cache -> full re-normalise ->

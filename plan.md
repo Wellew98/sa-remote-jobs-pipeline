@@ -14,17 +14,21 @@ and the Windows task had 1 success in 12 attempts. Run `32750399297` finished
 verified by fetch.
 
 ### READ THIS BEFORE YOU BUILD OR PUSH ANYTHING
-**Your local state is behind the bot.** The Actions run scraped fresh data,
-built, and pushed. If you build from the local tree and push, you revert it.
+**The bot now owns the deploy.** It scrapes, builds and pushes `site-output/`
+on its own. `site-output/` was resynced at the end of this session (head
+`48e86e25`), but **`data/jobs.db` on this machine is still behind** — it holds
+821 published against the bot's 836.
 
-| | Local | Authoritative (after Actions) |
-|---|---|---|
-| `data/jobs.db` published | 821 | **836** (in the Actions cache + run artifact) |
-| `site-output/` head | `3faec50a` | **`e711a2a3`** |
+Do not build from the local DB and push: you would revert 15 jobs. Either let
+the next scheduled run own it, or pull the `jobs-db-<run_id>` artifact from the
+Actions run first. Check with
+`curl -s https://saremotejobs.co.za/sitemap.xml | grep -c /jobs/` against your
+local count before you touch anything.
 
-Fix before doing anything else: `cd site-output && git pull`. For the database,
-either let the next scheduled run own it, or pull the `jobs-db-<run_id>`
-artifact from the Actions run. Do not assume the local DB is current again.
+**Also: `site-output/assets/style.css` lives in the SITE repo, not the pipeline
+repo.** Editing it locally and pushing only the pipeline repo ships markup with
+no CSS behind it — exactly what happened to the age flag this session, which
+went live as unstyled text until it was pushed separately.
 
 ### The state, in numbers
 | | |
@@ -38,7 +42,7 @@ artifact from the Actions run. Do not assume the local DB is current again.
 ### Repos
 | Repo | Holds | Visibility | Head |
 |---|---|---|---|
-| `Wellew98/sa-remote-jobs` | `site-output/`, deploys via Cloudflare | public | `e711a2a3` (bot) |
+| `Wellew98/sa-remote-jobs` | `site-output/`, deploys via Cloudflare | public | `48e86e25` |
 | `Wellew98/sa-remote-jobs-pipeline` | code + `data/curated.sql` | **private** | `cbf458b` |
 
 ### What shipped 2026-08-25 (the pipeline session)
