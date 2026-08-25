@@ -37,3 +37,6 @@ data/jobs.db-shm
 data/jobs.db-wal
 data/*.bak-shm
 data/*.bak-wal
+
+# generated Artifact pages - regenerate with scripts/build_handbook.py
+build/

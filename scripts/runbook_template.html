@@ -1,0 +1,210 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Traffic Runbook</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Source+Sans+3:wght@300;400;600&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+:root{
+  --paper:#f6f5f9; --card:#fff; --ink:#15131e; --mut:#605a74;
+  --line:#e4e1ec; --line2:#cec9dd;
+  --brand:#533afd; --deep:#241f5c;
+  --ok:#0d6b51; --ok-bg:#e4f3ee;
+  --you:#8c4708; --you-bg:#fbefe0;
+  --me:#443598; --me-bg:#eae7ff;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#0e0c14; --card:#17141f; --ink:#eae7f4; --mut:#a49dba;
+  --line:#272233; --line2:#3a3350;
+  --brand:#a091ff; --deep:#cfc6ff;
+  --ok:#5ed6b1; --ok-bg:#123027;
+  --you:#f0b268; --you-bg:#37250f;
+  --me:#b4a6ff; --me-bg:#221d3c;
+}}
+:root[data-theme="dark"]{
+  --paper:#0e0c14; --card:#17141f; --ink:#eae7f4; --mut:#a49dba;
+  --line:#272233; --line2:#3a3350;
+  --brand:#a091ff; --deep:#cfc6ff;
+  --ok:#5ed6b1; --ok-bg:#123027;
+  --you:#f0b268; --you-bg:#37250f;
+  --me:#b4a6ff; --me-bg:#221d3c;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--paper);color:var(--ink);
+  font-family:'Source Sans 3',system-ui,-apple-system,sans-serif;font-size:17px;line-height:1.55;
+  -webkit-font-smoothing:antialiased;padding-bottom:56px}
+.wrap{max-width:760px;margin:0 auto;padding:0 18px}
+
+/* sticky progress */
+.bar{position:sticky;top:0;z-index:20;background:var(--paper);
+  border-bottom:1px solid var(--line);padding:12px 0 10px;
+  padding-top:max(12px,env(safe-area-inset-top))}
+.bar .in{max-width:760px;margin:0 auto;padding:0 18px;display:flex;align-items:center;gap:12px}
+.bar h1{font-family:Archivo,sans-serif;font-size:19px;font-weight:800;letter-spacing:-.03em;flex:1;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pct{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;color:var(--mut);
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+.track{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin:9px 18px 0;
+  max-width:724px;margin-left:auto;margin-right:auto}
+.fill{height:100%;background:var(--brand);border-radius:2px;transition:width .3s ease;width:0}
+
+header.top{padding:26px 0 8px}
+.eyebrow{font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--mut)}
+.lede{font-size:17.5px;color:var(--mut);font-weight:300;margin-top:12px;max-width:56ch}
+.lede b{font-weight:600;color:var(--ink)}
+
+/* phase */
+section{margin-top:34px}
+.ph{display:flex;align-items:baseline;gap:10px;padding-bottom:9px;border-bottom:2px solid var(--line2);
+  flex-wrap:wrap}
+.ph .n{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600;color:var(--brand);
+  letter-spacing:.08em}
+.ph h2{font-family:Archivo,sans-serif;font-size:22px;font-weight:700;letter-spacing:-.025em;flex:1}
+.ph .st{font-family:'IBM Plex Mono',monospace;font-size:10.5px;font-weight:600;letter-spacing:.09em;
+  text-transform:uppercase;padding:3px 8px;border-radius:3px;background:var(--ok-bg);color:var(--ok)}
+.note{font-size:15px;color:var(--mut);margin-top:11px;max-width:60ch}
+.note b{color:var(--ink);font-weight:600}
+
+/* item */
+.it{display:flex;gap:13px;align-items:flex-start;background:var(--card);
+  border:1px solid var(--line);border-radius:9px;padding:13px 14px;margin-top:9px;
+  cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-color .15s,opacity .15s}
+.it:active{border-color:var(--line2)}
+.box{flex:none;width:23px;height:23px;border:2px solid var(--line2);border-radius:6px;margin-top:1px;
+  display:flex;align-items:center;justify-content:center;transition:background .15s,border-color .15s}
+.box svg{width:13px;height:13px;stroke:#fff;stroke-width:3.4;fill:none;opacity:0;transition:opacity .15s}
+.it[data-done="1"] .box{background:var(--ok);border-color:var(--ok)}
+.it[data-done="1"] .box svg{opacity:1}
+.it[data-done="1"] .t{text-decoration:line-through;text-decoration-thickness:1.5px;color:var(--mut)}
+.it[data-done="1"]{opacity:.62}
+.bd{flex:1;min-width:0}
+.t{font-weight:600;font-size:16.5px;line-height:1.35;display:block}
+.d{font-size:14.5px;color:var(--mut);margin-top:4px;line-height:1.45}
+.d code{font-family:'IBM Plex Mono',monospace;font-size:.87em;background:var(--paper);
+  padding:1px 4px;border-radius:3px}
+.tags{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.tg{font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;letter-spacing:.07em;
+  text-transform:uppercase;padding:2.5px 7px;border-radius:3px}
+.w{background:var(--you-bg);color:var(--you)}
+.c{background:var(--me-bg);color:var(--me)}
+.big{background:var(--brand);color:#fff}
+
+.foot{margin:44px 0 0;padding:16px 0 0;border-top:2px solid var(--line2);
+  font-family:'IBM Plex Mono',monospace;font-size:12.5px;color:var(--mut);line-height:1.7}
+.ro{display:none;background:var(--you-bg);color:var(--you);padding:9px 14px;border-radius:7px;
+  font-size:14.5px;margin-top:14px}
+body[data-ro="1"] .ro{display:block}
+body[data-ro="1"] .it{cursor:default;opacity:1}
+body[data-ro="1"] .it[data-done="1"]{opacity:.62}
+@media(min-width:620px){body{font-size:17px}.wrap{padding:0 24px}}
+</style></head><body>
+
+<div class="bar"><div class="in"><h1>Traffic Runbook</h1><span class="pct" id="pct">0 / 0</span></div>
+<div class="track"><div class="fill" id="fill"></div></div></div>
+
+<div class="wrap">
+<header class="top">
+  <div class="eyebrow">saremotejobs.co.za</div>
+  <p class="lede">Tap anything to tick it off. State is saved to this page itself, so it follows you between phone and desktop &mdash; and <b>Claude can read what you have ticked.</b></p>
+  <div class="ro">Read-only view. Ticking is disabled here.</div>
+</header>
+
+<section>
+<div class="ph"><span class="n">PHASE 0</span><h2>Measurement</h2><span class="st">Mostly done</span></div>
+<p class="note"><b>Baseline recorded 25 Aug:</b> 4 visits, 128 page views, 32 pages per visit &mdash; that is you browsing your own site, not traffic. A true zero with a date on it. Re-read at day 14 and day 42.</p>
+<div class="it" data-id="0.1"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">Google Search Console verified + sitemap submitted</span><span class="d">Domain property via Cloudflare DNS TXT.</span><div class="tags"><span class="tg w">You</span></div></div></div>
+<div class="it" data-id="0.3"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">Cloudflare Web Analytics live</span><span class="d">Collecting. Leave <code>CF_ANALYTICS_TOKEN</code> unset or every view counts twice.</span><div class="tags"><span class="tg w">You</span></div></div></div>
+<div class="it" data-id="0.2"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">Bing Webmaster Tools</span><span class="d">Import from Search Console. One click, free. Bing feeds Copilot and DuckDuckGo.</span><div class="tags"><span class="tg w">You</span></div></div></div>
+<div class="it" data-id="0.6"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">Record GSC indexed count + Job postings report</span><span class="d">The last piece of the day-0 line. Neither is visible from outside your login.</span><div class="tags"><span class="tg w">You</span></div></div></div>
+</section>
+
+<section>
+<div class="ph"><span class="n">PHASE 1</span><h2>Google Jobs markup</h2><span class="st">Shipped</span></div>
+<p class="note">Every job page carried <code>JobPosting</code> markup and <b>none of it was valid</b>, so the site was never in the Jobs box auction. Fixed and pushed 25 Aug. Verified against all 821 published rows.</p>
+<div class="it" data-id="1.0"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">Rewrite job_ld_json: dates, location, pay, employer, expiry</span><span class="d">Empty <code>datePosted</code> 193 &rarr; 0. Fabricated locality removed. Pay now clears the same sanity gate the page uses.</span><div class="tags"><span class="tg c">Claude</span></div></div></div>
+<div class="it" data-id="1.v"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">Check a job page in Google&rsquo;s Rich Results Test</span><span class="d">Only after the nightly run has deployed. Before that you are testing markup that is already replaced.</span><div class="tags"><span class="tg w">You</span></div></div></div>
+<div class="it" data-id="1.4b"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">Move the employmentType map into normalise_jobs.py</span><span class="d">So both files share one vocabulary instead of drifting.</span><div class="tags"><span class="tg c">Claude</span></div></div></div>
+<div class="it" data-id="1.10"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">Print the 12 too-thin job slugs in the build summary</span><span class="d">The gate is right; a silent gate is a bad diagnostic.</span><div class="tags"><span class="tg c">Claude</span></div></div></div>
+<div class="it" data-id="1.r"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">Regression test: every baseSalary matches a page that shows pay</span><span class="d">That divergence is invisible to screenshots, which is how the $15/month bug survived.</span><div class="tags"><span class="tg c">Claude</span></div></div></div>
+</section>
+
+<section>
+<div class="ph"><span class="n">PHASE 2</span><h2>Share cards</h2><span class="st">Shipped</span></div>
+<p class="note">No page had an Open Graph tag and <code>/favicon.ico</code> was a live 404. Assets are live now; the tags go live with the nightly run.</p>
+<div class="it" data-id="2.0"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">Open Graph, Twitter cards, favicon set, font preconnect</span><span class="d">1200&times;630 card at 52 KB &mdash; WhatsApp drops previews much over 300 KB.</span><div class="tags"><span class="tg c">Claude</span></div></div></div>
+<div class="it" data-id="2.v"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">Paste a job link into WhatsApp and check the card appears</span><span class="d">The real acceptance test. Nothing else proves it.</span><div class="tags"><span class="tg w">You</span></div></div></div>
+<div class="it" data-id="2.5"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">Add a _headers file to the site repo</span><span class="d">Immutable caching for <code>/assets/*</code>, which are already cache-busted.</span><div class="tags"><span class="tg c">Claude</span></div></div></div>
+<div class="it" data-id="2.7"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">og:image:alt</span><span class="d">Small gap left over.</span><div class="tags"><span class="tg c">Claude</span></div></div></div>
+</section>
+
+<section>
+<div class="ph"><span class="n">PHASE 3</span><h2>Sitemap freshness</h2></div>
+<p class="note">All 939 URLs carry the same <code>lastmod</code> every night. Google is crawling on the back of your submission right now, so this is worth doing while the crawl is fresh. <b>About an hour.</b></p>
+<div class="it" data-id="3.1"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">Real per-URL lastmod from last_seen_at</span><span class="d">A sitemap that says everything changed last night, every night, teaches Google to ignore it.</span><div class="tags"><span class="tg c">Claude</span></div></div></div>
+<div class="it" data-id="3.2"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">Drop /contact/ from the sitemap, fix the 301 &rarr; 301 chain</span><span class="d">Eight doorway rules point at <code>/jobs/</code>, which itself redirects.</span><div class="tags"><span class="tg c">Claude</span></div></div></div>
+</section>
+
+<section>
+<div class="ph"><span class="n">PHASE 6</span><h2>Content &mdash; the lever</h2><span class="st">Your call</span></div>
+<p class="note"><b>Two guides against ~890 database pages.</b> No job, company or category page links to either. The <code>.agents/product-marketing.md</code> context is written, so the content skills will not re-interrogate you.</p>
+<div class="it" data-id="6.p"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">Product marketing context written</span><span class="d">Ten of twelve sections filled from your own docs.</span><div class="tags"><span class="tg c">Claude</span></div></div></div>
+<div class="it" data-id="6.q"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">Answer the two open questions</span><span class="d">How South Africans actually phrase these searches, and whether guides carry your byline. I will not invent reader quotes.</span><div class="tags"><span class="tg w">You</span></div></div></div>
+<div class="it" data-id="5.2"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">Link job pages to the guides</span><span class="d">821 pages currently link to a guide zero times. Biggest single redistribution available, about a dozen lines. Do it with the content, not after.</span><div class="tags"><span class="tg c">Claude</span><span class="tg big">Biggest win</span></div></div></div>
+<div class="it" data-id="6.7"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">Compute guide figures at build time</span><span class="d">A guide still says &ldquo;830 listings&rdquo;; the live board is 839. It is drifting again. Token substitution turns a known weakness into a guarantee.</span><div class="tags"><span class="tg c">Claude</span></div></div></div>
+<div class="it" data-id="6.8"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">Write the next guides</span><span class="d">Scam vs real listing; what &ldquo;remote&rdquo; really means on a job ad; how to read an eligible-countries field; entry-level with no experience. No payment-rail articles without your review.</span><div class="tags"><span class="tg c">Claude</span><span class="tg w">You review</span></div></div></div>
+<div class="it" data-id="6.1"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">Entry-level category pages</span><span class="d">Six pages clearing a five-job gate: admin 46, sales 44, support 12, marketing 8, finance 8, design 5. Software-IT and AI-training must not get one.</span><div class="tags"><span class="tg c">Claude</span></div></div></div>
+<div class="it" data-id="6.2"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">&ldquo;With pay&rdquo; and &ldquo;part-time&rdquo; category pages</span><span class="d">Twelve more pages. 558 of 821 roles publish no figure, so showing only those that do is a real service.</span><div class="tags"><span class="tg c">Claude</span></div></div></div>
+<div class="it" data-id="6.6"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">Fill the /faq/ stub, then mark it up</span><span class="d">It is in the sitemap with one line of content. Every answer traces to a rule or number that already exists.</span><div class="tags"><span class="tg c">Claude</span></div></div></div>
+</section>
+
+<section>
+<div class="ph"><span class="n">PHASE 4</span><h2>More schema</h2></div>
+<div class="it" data-id="4.1"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">FAQPage on the 14 platform pages</span><span class="d">Those pages already ask &ldquo;Can a South African join?&rdquo; as headings. The answers are DB fields, so the markup cannot say anything the page does not.</span><div class="tags"><span class="tg c">Claude</span></div></div></div>
+<div class="it" data-id="4.2"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">Organization + WebSite on the homepage</span><span class="d">The precondition for the site ever resolving as a brand.</span><div class="tags"><span class="tg c">Claude</span></div></div></div>
+<div class="it" data-id="4.3"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">Breadcrumb markup</span><span class="d">Google shows breadcrumbs instead of the URL on mobile. Needs no CSS, so no cross-repo dance.</span><div class="tags"><span class="tg c">Claude</span></div></div></div>
+</section>
+
+<section>
+<div class="ph"><span class="n">PHASE 5</span><h2>Internal links</h2></div>
+<div class="it" data-id="5.1"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">Homepage to the seven category pages</span><span class="d">Also closes your Browse-by-Category request. Same edit.</span><div class="tags"><span class="tg c">Claude</span></div></div></div>
+<div class="it" data-id="5.4"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">Category and company pages to the platform pages</span><span class="d">The eight platform pages carry the site&rsquo;s whole thesis on 3&ndash;15 links each.</span><div class="tags"><span class="tg c">Claude</span></div></div></div>
+<div class="it" data-id="5.5"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">Footer to privacy, terms, disclaimer, contact</span><span class="d">Built, live, and unreachable from any page. &ldquo;Is this legitimate&rdquo; is the question this audience is asking.</span><div class="tags"><span class="tg c">Claude</span></div></div></div>
+</section>
+
+<section>
+<div class="ph"><span class="n">PHASE 7</span><h2>Getting it read</h2></div>
+<p class="note">Search on a young domain is slow no matter how good the rest is. The fastest real traffic is sharing.</p>
+<div class="it" data-id="7.1"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">WhatsApp share button on job and platform pages</span><span class="d">Unblocked now the cards work.</span><div class="tags"><span class="tg c">Claude</span></div></div></div>
+<div class="it" data-id="7.2"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">Post into South African jobseeker Facebook groups</span><span class="d">Value first, link once: &ldquo;12 admin roles this week that name South Africa in the posting&rdquo;. Your own account.</span><div class="tags"><span class="tg w">You</span></div></div></div>
+<div class="it" data-id="7.4"><div class="box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="bd"><span class="t">AI crawlers &mdash; checked, nothing to change</span><span class="d">Cloudflare blocks training crawlers only. ChatGPT, Perplexity and Claude search agents can already fetch and cite you.</span><div class="tags"><span class="tg c">Claude</span></div></div></div>
+</section>
+
+<div class="foot" id="foot">Full detail lives in plan.md, section ORGANIC TRAFFIC.</div>
+</div>
+
+<script>const T=%T%;const S=%S%;(function(){
+var st=S&&S.d?S.d:{},ro=false,busy=false,api=null;
+function items(){return Array.prototype.slice.call(document.querySelectorAll('.it'));}
+function paint(){var a=items(),n=0;a.forEach(function(el){
+  var d=st[el.getAttribute('data-id')]?1:0;el.setAttribute('data-done',d?'1':'0');if(d)n++;});
+  document.getElementById('pct').textContent=n+' / '+a.length;
+  document.getElementById('fill').style.width=(a.length?Math.round(n/a.length*100):0)+'%';}
+function esc(s){return JSON.stringify(s).replace(/<\//g,'<\\/');}
+function doc(){return T.replace(/%(T|S)%/g,function(m,k){
+  return k==='T'?esc(T):esc(JSON.stringify({d:st,u:new Date().toISOString().slice(0,10)}));});}
+function readonly(){ro=true;document.body.setAttribute('data-ro','1');}
+items().forEach(function(el){el.addEventListener('click',function(){
+  if(ro||busy)return;var id=el.getAttribute('data-id');
+  if(st[id])delete st[id];else st[id]=1;paint();
+  if(!api)return;busy=true;
+  api.publish(doc()).catch(function(e){busy=false;
+    var c=e&&e.code;
+    if(c==='conflict')return;
+    if(c==='not_writer'||c==='not_granted'||c==='not_declared'||c==='capability_disabled'||c==='consent_required'){readonly();return;}
+    if(st[id])delete st[id];else st[id]=1;paint();
+    document.getElementById('foot').textContent='Could not save ('+(c||'error')+'). Full detail is in plan.md, section ORGANIC TRAFFIC.';});});});
+paint();
+if(S&&S.u)document.getElementById('foot').textContent='Last change '+S.u+'. Full detail lives in plan.md, section ORGANIC TRAFFIC.';
+if(window.claude&&window.claude.use){window.claude.use('artifact').then(function(a){
+  if(a)api=a;else readonly();},function(){readonly();});}else{readonly();}
+})();</script>
+</body></html>
