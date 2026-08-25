@@ -489,6 +489,14 @@ def ld_script(payload):
     return ("\n<script type=\"application/ld+json\">\n%s\n</script>") % body
 
 
+THIN_JOB_LD = []  # (slug, title) - job_ld_json() emitted nothing because the
+# scraped description was under 300 chars. Reported at the end of a build,
+# like IMPLAUSIBLE_PAY - the gate itself is correct (Google can reject a
+# JobPosting outright for a too-short description) but was a silent no-op
+# until 2026-08-25, so a source scraping thin descriptions quietly lost its
+# whole Google Jobs footprint with nothing in the build log to show it.
+
+
 def job_ld_json(j):
     """JobPosting markup for Google Jobs.
 
@@ -499,6 +507,7 @@ def job_ld_json(j):
     """
     desc = j["description"] or ""
     if len(desc) < 300:
+        THIN_JOB_LD.append((j["slug"] or "", (j["title"] or "")[:60]))
         return ""
 
     # datePosted is required by Google. Fall back to the day we first saw the
@@ -2863,6 +2872,13 @@ def main():
               "published wrong. Fix the row, do not relax the check:" % len(seen))
         for slug, title, fig in seen[:10]:
             print("  %-46s %-22s %s" % (title, fig, slug))
+    if THIN_JOB_LD:
+        seen = sorted(set(THIN_JOB_LD))
+        print("WARNING: %d job(s) got NO JobPosting markup at all - description "
+              "under 300 chars, which Google can reject outright. Correct to "
+              "omit rather than pad the description artificially:" % len(seen))
+        for slug, title in seen:
+            print("  %-46s %s" % (title, slug))
     if STALE_VALIDTHROUGH:
         by_source = {}
         for source, last_seen, _slug in STALE_VALIDTHROUGH:
