@@ -179,12 +179,55 @@ def footer():
 
 BUILD_TS = datetime.now().strftime("%Y%m%d%H%M")
 
-def page(title, desc, canonical_path, body, extra=""):
+# Social share cards. Until 2026-08-25 no page on the site carried a single
+# og: tag, so every link pasted into WhatsApp - which is how this audience
+# actually shares things - rendered as a bare grey URL.
+#
+# One card is used site-wide. Company logos are NOT used as og:image: most are
+# scraped favicons 32-64px wide, well under the ~300px minimum for a large
+# summary card, and they render as a blurred smear or get dropped entirely.
+# Per-page generated cards are a separate job.
+OG_IMAGE = "/assets/og-default.jpg"
+OG_IMAGE_W, OG_IMAGE_H = 1200, 630
+
+
+def page(title, desc, canonical_path, body, extra="", og_image=None,
+         og_type="website", robots=None):
+    """Render a full page.
+
+    NOTE: title and desc are escaped HERE. Pass raw strings - an already-esc()'d
+    string double-escapes and renders as "Finance &amp;amp; Controller".
+    """
+    t, d = esc(title), esc(desc)
+    url = esc(SITE["domain"] + canonical_path)
+    img = og_image or OG_IMAGE
+    img = esc(img if img.startswith("http") else SITE["domain"] + img)
+    dims = ("" if og_image else
+            '<meta property="og:image:width" content="%d">'
+            '<meta property="og:image:height" content="%d">' % (OG_IMAGE_W, OG_IMAGE_H))
+    social = (
+        '<meta property="og:type" content="%s"><meta property="og:site_name" content="%s">'
+        '<meta property="og:title" content="%s"><meta property="og:description" content="%s">'
+        '<meta property="og:url" content="%s"><meta property="og:image" content="%s">%s'
+        '<meta property="og:locale" content="en_ZA">'
+        '<meta name="twitter:card" content="summary_large_image">'
+        '<meta name="twitter:title" content="%s"><meta name="twitter:description" content="%s">'
+        '<meta name="twitter:image" content="%s">'
+        % (esc(og_type), esc(SITE["name"]), t, d, url, img, dims, t, d, img)
+    )
+    robots_tag = '<meta name="robots" content="%s">' % esc(robots) if robots else ""
+    icons = ('<link rel="icon" href="/favicon.ico" sizes="32x32">'
+             '<link rel="icon" href="/icon.svg" type="image/svg+xml">'
+             '<link rel="apple-touch-icon" href="/apple-touch-icon.png">'
+             '<link rel="manifest" href="/site.webmanifest">')
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>{esc(title)}</title><meta name="description" content="{esc(desc)}">
-<link rel="canonical" href="{SITE['domain']}{canonical_path}"><meta name="theme-color" content="{SITE['brand']}">
+<title>{t}</title><meta name="description" content="{d}">
+<link rel="canonical" href="{url}"><meta name="theme-color" content="{SITE['brand']}">{robots_tag}
+{social}{icons}
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800;900&family=Source+Sans+3:wght@300;400;500;600&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/style.css?v={BUILD_TS}">{extra}</head><body>{nav(canonical_path)}{body}{footer()}<script src="/assets/main.js?v={BUILD_TS}"></script>{analytics_tag()}</body></html>"""
+
 
 def load_logo_map():
     """Read logos.json written by fetch_logos.py. Returns {slug: {file,w,h}}."""
@@ -358,35 +401,183 @@ def job_card(j, company_link=False):
 <div class="job-card__footer"><span class="job-card__source">{posted}{age_flag_html(j["posted_at"], short=True)}</span><span class="job-card__view">View &rarr;</span></div>
 </a>"""
 
+# -- schema.org JSON-LD helpers --
+# Google rejects a JobPosting outright when datePosted is not a valid ISO 8601
+# date. 193 published rows carry posted_at = NULL (assist_world and
+# workable_search never expose a posting date) and shipped "datePosted": ""
+# until 2026-08-25. first_seen_at is the honest fallback - the day this site
+# first observed the posting.
+def iso_date(value):
+    """Strict YYYY-MM-DD, or None. fmt_date() passes legacy strings through for
+    display; JSON-LD cannot afford that, so this one never guesses."""
+    if not value:
+        return None
+    m = re.match(r"(\d{4})-(\d{2})-(\d{2})", str(value).strip())
+    return m.group(0) if m else None
+
+
+# schema.org employmentType is a closed vocabulary; the DB holds free text from
+# a dozen different boards. Anything unmapped omits the field rather than
+# inventing a value.
+EMPLOYMENT_TYPE_MAP = {
+    "full-time": "FULL_TIME", "full time": "FULL_TIME", "fulltime": "FULL_TIME",
+    "full-time - remote": "FULL_TIME", "permanent": "FULL_TIME",
+    "part-time": "PART_TIME", "part time": "PART_TIME",
+    "contract": "CONTRACTOR", "contractor": "CONTRACTOR",
+    "freelance": "CONTRACTOR", "freelance / independent contractor": "CONTRACTOR",
+    "temporary": "TEMPORARY", "internship": "INTERN", "intern": "INTERN",
+}
+
+# Ditto baseSalary.unitText. This used to default to "HOUR" whenever the period
+# was unknown, which can render a monthly figure as an hourly rate.
+SALARY_PERIOD_MAP = {
+    "hr": "HOUR", "hour": "HOUR", "hourly": "HOUR",
+    "wk": "WEEK", "week": "WEEK", "weekly": "WEEK",
+    "mo": "MONTH", "month": "MONTH", "monthly": "MONTH",
+    "yr": "YEAR", "year": "YEAR", "yearly": "YEAR", "annual": "YEAR",
+    "day": "DAY", "daily": "DAY",
+}
+
+# Listings stop rendering MAX_AGE_DAYS after last_seen_at (expire_jobs.py).
+# Imported, not copied, so the two can never drift apart.
+try:
+    from expire_jobs import MAX_AGE_DAYS as JOB_MAX_AGE_DAYS
+except Exception:
+    JOB_MAX_AGE_DAYS = 21
+
+
+_SA_COUNTRY_IDS = None
+
+
+def sa_country_job_ids():
+    """Job ids whose job_countries rows name South Africa explicitly.
+
+    Cached; read once per build. normalise_jobs.py is the only writer and its
+    prompt forbids inferring a country that the posting does not list."""
+    global _SA_COUNTRY_IDS
+    if _SA_COUNTRY_IDS is None:
+        try:
+            with sqlite3.connect(DB) as c:
+                _SA_COUNTRY_IDS = {r[0] for r in c.execute(
+                    "SELECT job_id FROM job_countries WHERE country = 'South Africa'")}
+        except sqlite3.Error:
+            _SA_COUNTRY_IDS = set()
+    return _SA_COUNTRY_IDS
+
+
+def ld_script(payload):
+    """Serialise a JSON-LD block. Escapes '<' so a stray '</script>' inside a
+    scraped description cannot terminate the tag early."""
+    body = json.dumps(payload, ensure_ascii=False).replace("<", "\\u003c")
+    return ("\n<script type=\"application/ld+json\">\n%s\n</script>") % body
+
+
 def job_ld_json(j):
+    """JobPosting markup for Google Jobs.
+
+    Every value comes from a DB column - nothing here is inferred. Fields are
+    OMITTED, never guessed, when the data is missing: a posting carrying a
+    wrong employmentType or an invented locality is worse than one without the
+    field at all.
+    """
     desc = j["description"] or ""
     if len(desc) < 300:
         return ""
-    title = esc(clean_title(j["title"]))
-    org = esc(j["company_name"])
-    loc = esc(fmt_loc(j["sa_evidence"]))
-    emp_type = j["employment_type"] or ""
-    posted = fmt_date(j["posted_at"])
-    apply_url = esc(j["apply_url"] or "")
+
+    # datePosted is required by Google. Fall back to the day we first saw the
+    # posting; with neither date, emit no markup rather than a broken block.
+    posted = iso_date(j["posted_at"]) or iso_date(j["first_seen_at"])
+    if not posted:
+        return ""
+
+    # Not esc()'d: this is JSON inside a script tag, not HTML. Escaping here
+    # put literal "&amp;" into the structured data.
     ld = {
         "@context": "https://schema.org",
         "@type": "JobPosting",
-        "title": title,
+        "title": clean_title(j["title"]),
         "description": desc[:5000],
         "datePosted": posted,
-        "hiringOrganization": {"@type": "Organization", "name": org},
-        "jobLocation": {"@type": "Place", "address": {"@type": "PostalAddress", "addressLocality": loc}},
-        "employmentType": emp_type,
+        "hiringOrganization": {"@type": "Organization", "name": j["company_name"]},
+        # The job query only ever selects workplace_type = 'remote'.
+        "jobLocationType": "TELECOMMUTE",
+        # Applications happen on the employer's own site, never here.
+        "directApply": False,
     }
-    if j["salary_min"]:
+
+    # applicantLocationRequirements decides whether Google shows the posting to
+    # a searcher in South Africa - so it is tempting to hardcode. It is NOT
+    # hardcoded, because 22 published rows are sa_eligibility='global' and carry
+    # no South Africa row at all: asserting the country on those would be
+    # synthesising a claim the data does not make, which is the Rule 1 line.
+    #
+    # job_countries is written by normalise_jobs.py under its "may ONLY contain
+    # countries explicitly listed in the posting, never infer" prompt rule, so
+    # a row there is sourced by construction. Where it is absent the key is
+    # omitted, which Google reads as "no geographic restriction" - correct for a
+    # globally-open role.
+    #
+    # Only South Africa is emitted, never the full list: job_countries holds 198
+    # distinct free-text values on published rows including "LATAM" (37) and
+    # "Latin America" (45), which are not countries. Normalising that vocabulary
+    # is a separate job; understating the list costs nothing here, while shipping
+    # a bad country name is a false claim.
+    if j["id"] in sa_country_job_ids():
+        ld["applicantLocationRequirements"] = {"@type": "Country",
+                                               "name": "South Africa"}
+    # No jobLocation. It used to be fmt_loc(sa_evidence) in addressLocality -
+    # free-text evidence, sometimes the literal word "Remote", once 1,999
+    # characters of semicolon-separated countries. TELECOMMUTE plus
+    # applicantLocationRequirements is the correct shape for a remote role.
+
+    # validThrough: the date this listing actually stops rendering here, since
+    # expire_jobs.py unpublishes anything not re-observed in MAX_AGE_DAYS. It
+    # is a fact about this site, not a claim about the employer's deadline.
+    # A degraded scraper pushes this into the past and Google drops the posting
+    # - which is the honest outcome when nothing can confirm the job is open.
+    last_seen = iso_date(j["last_seen_at"])
+    if last_seen:
+        expires = datetime.strptime(last_seen, "%Y-%m-%d") + timedelta(days=JOB_MAX_AGE_DAYS)
+        ld["validThrough"] = expires.strftime("%Y-%m-%dT23:59:59+02:00")  # SAST
+
+    if j["source"] and j["source_uid"]:
+        ld["identifier"] = {"@type": "PropertyValue",
+                            "name": j["source"], "value": str(j["source_uid"])}
+
+    emp = EMPLOYMENT_TYPE_MAP.get((j["employment_type"] or "").strip().lower())
+    if emp:
+        ld["employmentType"] = emp
+
+    domain = (j["company_domain"] or "").strip()
+    if domain:
+        ld["hiringOrganization"]["sameAs"] = (
+            domain if domain.startswith("http") else "https://%s" % domain)
+    logo = LOGO_MAP.get(j["company_slug"])
+    if logo:
+        ld["hiringOrganization"]["logo"] = "%s/assets/logos/%s" % (
+            SITE["domain"], logo["file"])
+
+    # baseSalary goes through the SAME gate as the visible pay string. It did
+    # not until 2026-08-25, and the divergence was live: a job rendering
+    # "$15-$27+ Per Completed Task" (fmt_pay correctly printed nothing, because
+    # pay_is_plausible rejects $15/month) still told Google minValue 15,
+    # maxValue 27, unitText MONTH. A figure the page refuses to print must not
+    # reach the structured data either - and no currency is ever assumed.
+    period = SALARY_PERIOD_MAP.get((j["salary_period"] or "").strip().lower())
+    if (j["salary_min"] and j["salary_currency"] and period
+            and pay_is_plausible(j["salary_min"], j["salary_currency"],
+                                 j["salary_period"])):
         ld["baseSalary"] = {
             "@type": "MonetaryAmount",
-            "currency": j["salary_currency"] or "USD",
-            "value": {"@type": "QuantitativeValue", "minValue": j["salary_min"],
-                       "maxValue": j["salary_max"] or j["salary_min"],
-                       "unitText": j["salary_period"] or "HOUR"}
+            "currency": j["salary_currency"],
+            "value": {"@type": "QuantitativeValue",
+                      "minValue": j["salary_min"],
+                      "maxValue": j["salary_max"] or j["salary_min"],
+                      "unitText": period},
         }
-    return f'\n<script type="application/ld+json">\n{json.dumps(ld, ensure_ascii=False)}\n</script>'
+
+    return ld_script(ld)
+
 
 # ── APPLY-CLICK TRACKING ──
 # Cloudflare Web Analytics counts pageviews and has no custom-event API, so an
@@ -1916,9 +2107,27 @@ def build_guide_page(post):
 <p style="color:#94a3b8;font-size:0.9rem;margin-bottom:24px">{post['date']}</p>
 <div class="prose" style="max-width:100%">{post['body']}</div>
 </div></section>"""
-    return page(f"{esc(post['title'])} | SA Remote Jobs Guides",
+    # NOT esc()'d: page() escapes the title itself. The esc() that used to be
+    # here double-escaped, and would have rendered the first guide title
+    # containing an "&" as "&amp;amp;" in the tab and the share card.
+    ld = ld_script({
+        "@context": "https://schema.org",
+        "@type": "BlogPosting",
+        "headline": post["title"],
+        "description": post["excerpt"],
+        "datePublished": post["date"],
+        "url": SITE["domain"] + "/guides/%s/" % post["slug"],
+        "author": {"@type": "Organization", "name": SITE["name"],
+                   "url": SITE["domain"]},
+        "publisher": {"@type": "Organization", "name": SITE["name"],
+                      "url": SITE["domain"],
+                      "logo": {"@type": "ImageObject",
+                               "url": SITE["domain"] + "/assets/icon-512.png"}},
+    })
+    return page(f"{post['title']} | SA Remote Jobs Guides",
                 post['excerpt'],
-                f"/guides/{post['slug']}/", body)
+                f"/guides/{post['slug']}/", body,
+                extra=ld, og_type="article")
 
 def build_sitemap(slugs):
     today = datetime.now().strftime("%Y-%m-%d")
