@@ -225,6 +225,13 @@ list, refuses to write unless every floor field is present**) ·
 - **`scripts/dump_db.py` is the only versioned copy of the curated data** (`data/jobs.db` is gitignored binary). It runs as pipeline step 4b. It once sat at the repo root and silently stopped working when the cleanup moved scripts into `scripts/` without re-pointing its path — check it still runs after any reorganisation. `--restore` rebuilds the DB from the two text files and refuses to overwrite an existing one.
 - **Python's `http.server` ignores `_redirects`.** Redirect behaviour is only testable against the deployed site, so verify it after a push, never before.
 - **saremotejobs.co.za 403s the default Python urllib user-agent.** Use curl, or set a browser UA, when fetching the live site to verify.
+- **A browser UA is not enough to see edge-injected markup.** Cloudflare only
+  injects the Web Analytics beacon when the request carries a real
+  `Accept: text/html,...` header. `curl -A "Mozilla/..."` alone gets a page
+  with NO beacon in it, which reads exactly like analytics being switched off.
+  That misread happened twice on 08-25 and was reported to Wellington as fact
+  while his dashboard was showing live data. Send `Accept` when verifying
+  anything Cloudflare injects, and trust the dashboard over a fetch.
 - **`site-output/assets/style.css` is hand-maintained AND lives in the site repo, not the pipeline repo.** Edit it directly; it is not regenerated. Pushing only the pipeline repo ships markup with no CSS behind it — the 08-25 age flag went live as unstyled text that way.
 - **`site-output/` is its own git repo**, deployed by Cloudflare Pages on push to `master`.
 - **`actions/cache` only saves on a job that FINISHES.** A cancelled run saves

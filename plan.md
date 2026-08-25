@@ -437,11 +437,53 @@ unreachable from any page; `/contact/` is nevertheless in the sitemap.
 
 ---
 
-### Phase 0 — Measurement. Nothing after this is judgeable without it.
+### Phase 0 — Measurement — **DONE 2026-08-25 (Wellington)**
 
-**Wellington's hour. Not started.** Do it before judging Phase 1.
+GSC verified as a **Domain** property (DNS TXT
+`google-site-verification=GG85E4glnosqHNsWuSO0HbkO3DVzIVLPwywEa6s6ueA`),
+sitemap submitted, and Cloudflare Web Analytics live and collecting.
 
-- **0.1 Google Search Console** — add as a **Domain** property (DNS TXT at
+**DAY-0 BASELINE — last 24h, bots excluded, 2026-08-25:**
+
+| Metric | Value |
+|---|---|
+| Visits | **4** |
+| Page views | 128 |
+| Pages per visit | 32 |
+| Page load time | 431 ms |
+| LCP P50 / P75 / P90 / P99 | 412 / 532 / 788 / 1,820 ms |
+| LCP rated Good | **100%** |
+| Top URLs | `/`, `/platforms/`, `/categories/`, `/companies/virtuh...`, `/about/` |
+
+**Read this honestly: 4 visits at 32 pages each is Wellington browsing his own
+site, not traffic.** That is the point — it is a true zero, recorded before
+anything shipped, so Phase 1 has something to be measured against. Re-read at
+day 14 and day 42.
+
+**Two things the baseline already tells us:**
+
+1. **No `/jobs/` page appears in the top URLs.** Job pages are 839 of ~940 URLs
+   — 89% of the site — and are getting no views at all. Everything landing is
+   hitting nav pages. That is exactly what Google Jobs (Phase 1) and internal
+   linking (5.2) exist to change, and it is the number to watch.
+2. **LCP is already excellent — 100% Good, P75 at 532 ms.** This **demotes
+   Phase 2.4's font-weight reduction** from a real item to a nice-to-have. Ten
+   font files across three families sounds wasteful, but the measurement says it
+   is costing nothing. Do not spend a session on it. The `preconnect` that
+   shipped was worth it; the diet is not.
+
+**Still open in Phase 0:** read the GSC **indexed count** and the **Job postings**
+enhancement report and record both — neither is visible from outside an
+authenticated session. Do it AFTER the nightly run deploys the Phase 1 markup,
+not before, or the verdict is on markup that has already been replaced.
+
+**Unverified:** whether CF Web Analytics breaks out 821 distinct `/go/` paths or
+truncates path cardinality. The `/go/` interstitials are the apply-click
+conversion metric; check after a week of data before building on them.
+
+How it was done, kept for reference:
+
+- **0.1 Google Search Console** — added as a **Domain** property (DNS TXT at
   Cloudflare), not URL-prefix. Domain type is what unlocks the **Job postings**
   enhancement report, the only feedback loop that shows whether Phase 1 landed.
   Submit `sitemap.xml`, then URL-inspect three job pages for an authoritative
