@@ -189,6 +189,12 @@ BUILD_TS = datetime.now().strftime("%Y%m%d%H%M")
 # Per-page generated cards are a separate job.
 OG_IMAGE = "/assets/og-default.jpg"
 OG_IMAGE_W, OG_IMAGE_H = 1200, 630
+# Describes the one card actually in use (dark purple, SA RemoteJobs mark,
+# "Remote work that pays in foreign currency", saremotejobs.co.za) - not a
+# generic label, since a screen reader or a WhatsApp preview surfaces this
+# text and it has to match what is actually on the image.
+OG_IMAGE_ALT = ("SA Remote Jobs logo on a purple background, reading "
+                "‘Remote work that pays in foreign currency’")
 
 
 def page(title, desc, canonical_path, body, extra="", og_image=None,
@@ -205,15 +211,22 @@ def page(title, desc, canonical_path, body, extra="", og_image=None,
     dims = ("" if og_image else
             '<meta property="og:image:width" content="%d">'
             '<meta property="og:image:height" content="%d">' % (OG_IMAGE_W, OG_IMAGE_H))
+    # Only the shared default card has known, fixed alt text. A future
+    # per-page og_image would need its own alt passed alongside it rather
+    # than inheriting this one.
+    img_alt = esc(OG_IMAGE_ALT) if not og_image else ""
+    alt_tags = ('<meta property="og:image:alt" content="%s">'
+                '<meta name="twitter:image:alt" content="%s">' % (img_alt, img_alt)
+                if img_alt else "")
     social = (
         '<meta property="og:type" content="%s"><meta property="og:site_name" content="%s">'
         '<meta property="og:title" content="%s"><meta property="og:description" content="%s">'
-        '<meta property="og:url" content="%s"><meta property="og:image" content="%s">%s'
+        '<meta property="og:url" content="%s"><meta property="og:image" content="%s">%s%s'
         '<meta property="og:locale" content="en_ZA">'
         '<meta name="twitter:card" content="summary_large_image">'
         '<meta name="twitter:title" content="%s"><meta name="twitter:description" content="%s">'
         '<meta name="twitter:image" content="%s">'
-        % (esc(og_type), esc(SITE["name"]), t, d, url, img, dims, t, d, img)
+        % (esc(og_type), esc(SITE["name"]), t, d, url, img, dims, alt_tags, t, d, img)
     )
     robots_tag = '<meta name="robots" content="%s">' % esc(robots) if robots else ""
     icons = ('<link rel="icon" href="/favicon.ico" sizes="32x32">'
@@ -993,7 +1006,7 @@ def ledger_row(j, show_pay=False):
 </a>"""
 
 
-def build_home(jobs, companies, categories):
+def build_home(jobs, companies, categories, guide_posts):
     total = len(jobs)
     company_count = len(companies)
 
@@ -1040,7 +1053,7 @@ def build_home(jobs, companies, categories):
             break
     ledger_html = "".join(ledger_row(j) for j in latest)
 
-    posts = guides_content.get_posts()[:2]
+    posts = guide_posts[:2]
     guides_html = "".join(f"""<a href="/guides/{p['slug']}/" class="guide-card">
 <div class="guide-card__date">{p['date']}</div>
 <h3 class="guide-card__title">{esc(p['title'])}</h3>
@@ -1225,7 +1238,7 @@ def format_posting(text):
     return "".join(out)
 
 
-def build_job_page(j, siblings=()):
+def build_job_page(j, siblings=(), guide_posts=()):
     """A job page is a record, not an article.
 
     The database holds a clean summary (787 of 788 rows), a parsed pay figure,
@@ -1364,6 +1377,24 @@ Employers change eligibility without notice &mdash; the employer&rsquo;s page is
 <p class="job-fineprint"><a href="/companies/{company_slug}/">See everything {company} has open &rarr;</a></p>
 </div>"""
 
+    # ── worth reading first ──
+    # Until 2026-08-25 no job, company or category page linked to a guide at
+    # all - 821 pages worth of internal links thrown away. "general" reaches
+    # every job page; a company's own platform_category additionally surfaces
+    # the guide written for that platform kind (so far just ai-training).
+    company_platform_category = col(j, "company_platform_category") or ""
+    related_guides = [g for g in guide_posts
+                      if g.get("topic") == "general"
+                      or (company_platform_category and g.get("topic") == company_platform_category)]
+    guides_html = ""
+    if related_guides:
+        items = "".join(f'<li><a href="/guides/{g["slug"]}/">{esc(g["title"])}</a></li>'
+                        for g in related_guides)
+        guides_html = f"""<div class="floor-block" id="related-reading">
+<h2>Worth reading first</h2>
+<ul class="guide-links">{items}</ul>
+</div>"""
+
     # ── sidebar ──
     spec = [("Pay", f"<strong>{pay}</strong>" if pay else "<em>Not published</em>"),
             ("Level", f"<strong>{esc(seniority)}</strong>" if seniority else "<em>Not stated</em>"),
@@ -1399,6 +1430,7 @@ Employers change eligibility without notice &mdash; the employer&rsquo;s page is
 {pay_html}
 {full_html}
 {more_html}
+{guides_html}
 
 <p class="job-fineprint job-report">SA Remote Jobs is a directory, not the employer, and never charges you.
 <a href="mailto:hello@saremotejobs.co.za?subject=Expired%20job%3A%20{esc(title)}">Report this role as expired</a>.</p>
@@ -2102,8 +2134,95 @@ def build_static(slug, title, content):
     body = f'<section class="section"><div class="container"><div class="prose" style="max-width:800px">{content}</div></div></section>'
     return page(f"{title} | SA Remote Jobs", f"{title} — SA Remote Jobs", f"/{slug}/", body)
 
-def build_guides_index():
-    posts = guides_content.get_posts()
+GUIDE_TOKEN_RE = re.compile(r"\{\{(\w+)\}\}")
+
+
+def compute_guide_tokens(jobs, companies, cat_dist):
+    """Every number a guide names about the board itself, computed here from
+    the same jobs/companies/cat_dist this build already loaded - nothing is
+    queried twice, nothing is typed.
+
+    This exists because a guide's numbers used to be typed once and never
+    touched again. The 2026-08-24 rewrite fixed a fabricated figure and
+    still shipped "830 listings" as a hand-written snapshot; the very next
+    day the DB read 821 locally and 836 live, and plan.md flagged it as
+    already drifting. A typed number cannot help but go stale between one
+    session and the next - it has no way to hear about a night's scrape.
+    A computed one cannot go stale; it is read fresh on every build.
+    """
+    total = len(jobs)
+    with_pay = [j for j in jobs if j["salary_min"] and j["salary_currency"]]
+    now = datetime.now()
+    tokens = {
+        "total_published": str(total),
+        "with_pay_count": str(len(with_pay)),
+        "without_pay_count": str(total - len(with_pay)),
+        # Portable day-of-month with no leading zero - %-d is glibc-only and
+        # %#d is the Windows equivalent; this runs on both (Windows Task
+        # Scheduler is the pipeline's backup runner).
+        "build_date_long": "%d %s %d" % (now.day, now.strftime("%B"), now.year),
+    }
+    for slug in CATEGORY_SLUGS:
+        tokens["cat_%s" % slug.replace("-", "_")] = str(cat_dist.get(slug, 0))
+    company_counts = {}
+    for j in jobs:
+        company_counts[j["company_slug"]] = company_counts.get(j["company_slug"], 0) + 1
+    for comp in companies:
+        tokens["company_jobs_%s" % comp["slug"].replace("-", "_")] = str(
+            company_counts.get(comp["slug"], 0))
+
+    # Dominant pay buckets across the whole board, not one platform - same
+    # percentile method as pay_buckets()/pctile() on a platform page, so a
+    # reader comparing this guide to a company page sees the same kind of
+    # number computed the same way.
+    usd_mo = [j["salary_min"] for j in with_pay
+              if j["salary_currency"] == "USD" and j["salary_period"] == "mo"]
+    zar_mo = [j["salary_min"] for j in with_pay
+              if j["salary_currency"] == "ZAR" and j["salary_period"] == "mo"]
+    if usd_mo:
+        tokens["usd_mo_count"] = str(len(usd_mo))
+        tokens["usd_mo_median"] = "{:,.0f}".format(pctile(usd_mo, 0.5))
+        tokens["usd_mo_p10"] = "{:,.0f}".format(pctile(usd_mo, 0.1))
+        tokens["usd_mo_p90"] = "{:,.0f}".format(pctile(usd_mo, 0.9))
+        tokens["usd_mo_max"] = "{:,.0f}".format(max(usd_mo))
+    if zar_mo:
+        tokens["zar_mo_count"] = str(len(zar_mo))
+        tokens["zar_mo_min"] = "{:,.0f}".format(min(zar_mo))
+        tokens["zar_mo_max"] = "{:,.0f}".format(max(zar_mo))
+        tokens["zar_mo_median"] = "{:,.0f}".format(pctile(zar_mo, 0.5))
+    return tokens
+
+
+def render_guide_tokens(text, tokens):
+    """Substitute {{token}} against computed values. A token this function
+    cannot resolve is a Rule 4 stub - guides_content.py referenced a stat
+    compute_guide_tokens() does not produce - and fails the build instead of
+    shipping literal brace text to a reader."""
+    def sub(m):
+        key = m.group(1)
+        if key not in tokens:
+            raise SystemExit(
+                "Guide token {{%s}} has no computed value. Add it to "
+                "compute_guide_tokens() or fix the token name in "
+                "guides_content.py - never ship literal {{%s}} to a reader."
+                % (key, key))
+        return tokens[key]
+    return GUIDE_TOKEN_RE.sub(sub, text)
+
+
+def guide_posts_rendered(jobs, companies, cat_dist):
+    """The one place a guide's title/excerpt/body is read for rendering.
+    Every call site (home, the guides index, an individual guide page) goes
+    through this, so there is no path left that can render a guide without
+    its tokens substituted."""
+    tokens = compute_guide_tokens(jobs, companies, cat_dist)
+    return [dict(p, title=render_guide_tokens(p["title"], tokens),
+                 excerpt=render_guide_tokens(p["excerpt"], tokens),
+                 body=render_guide_tokens(p["body"], tokens))
+            for p in guides_content.get_posts()]
+
+
+def build_guides_index(posts):
     cards = ''.join(f"""<a href="/guides/{p['slug']}/" class="guide-card">
 <div class="guide-card__date">{p['date']}</div>
 <h3 class="guide-card__title">{esc(p['title'])}</h3>
@@ -2149,10 +2268,16 @@ def build_guide_page(post):
                 extra=ld, og_type="article")
 
 def build_sitemap(slugs):
-    today = datetime.now().strftime("%Y-%m-%d")
+    """slugs is (path, priority, lastmod) - every entry stamped with today's
+    build date until 2026-08-25. Job pages are 839 of ~940 URLs, so that
+    meant 89% of the sitemap claimed to have changed every single night
+    whether or not it had. lastmod is now the real date the underlying
+    content last changed (last_seen_at for a job, the max of that across a
+    company/category's jobs, or a guide's own dateline) - callers compute it,
+    this function only ever writes what it is given."""
     lines = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
-    for slug, prio in slugs:
-        lines.append(f'  <url><loc>{SITE["domain"]}{slug}</loc><lastmod>{today}</lastmod><priority>{prio}</priority></url>')
+    for slug, prio, lastmod in slugs:
+        lines.append(f'  <url><loc>{SITE["domain"]}{slug}</loc><lastmod>{lastmod}</lastmod><priority>{prio}</priority></url>')
     lines.append('</urlset>')
     return '\n'.join(lines)
 
@@ -2220,13 +2345,16 @@ def build_redirects(job_slugs, old_categories, old_cities):
     # Individual job redirects (old .html → new /)
     for slug in job_slugs:
         lines.append(f"/jobs/{slug}.html           /jobs/{slug}/")
-    # Doorway pages
+    # Doorway pages. These used to point at /jobs/, which itself redirects to
+    # /categories/ - a 301-into-a-301 chain on all 8 of them, found 2026-08-25
+    # by checking the deployed _redirects for any target that is also a
+    # source. Point at the real destination directly.
     for page in [
         "customer-service", "data-entry-and-admin", "design-and-creative",
         "it-and-development", "marketing-and-sales", "finance-and-accounting",
         "services", "service-areas",
     ]:
-        lines.append(f"/{page}.html                  /jobs/")
+        lines.append(f"/{page}.html                  /categories/")
     # Cloudflare defaults an unqualified _redirects line to 302, so despite
     # the docstring every redirect this site has served was temporary. A 302
     # tells Google the old URL is still the canonical one, which means the
@@ -2234,6 +2362,44 @@ def build_redirects(job_slugs, old_categories, old_cities):
     # old URLs stayed indexed. The status code has to be explicit.
     return '\n'.join(l if l.startswith("#") else l.rstrip() + " 301"
                      for l in lines) + '\n'
+
+
+def build_headers():
+    """Cloudflare Pages custom response headers. No _headers file existed
+    before 2026-08-25 - every response left security headers to the
+    platform default and every static asset served with no cache policy at
+    all, so a repeat visitor re-downloaded style.css and main.js on every
+    page.
+
+    style.css and main.js are always requested with a ?v=<build timestamp>
+    query string (see page()), so caching them as immutable is safe: a
+    content change always arrives at a new URL, never the same one. Logos
+    and the OG card are not cache-busted and change rarely, so they get a
+    short revalidating policy instead. /go/ is the tracked apply redirect -
+    caching it would let a stale click get counted against a link that has
+    since failed the gate.
+    """
+    return """/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: geolocation=(), microphone=(), camera=()
+
+/assets/style.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/main.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/logos/*
+  Cache-Control: public, max-age=86400, must-revalidate
+
+/assets/og-default.jpg
+  Cache-Control: public, max-age=86400, must-revalidate
+
+/go/*
+  Cache-Control: no-store
+"""
 
 # ═══════════════════════ MAIN ═══════════════════════
 def evidence_excerpt(evidence, limit=600):
@@ -2409,7 +2575,8 @@ def main():
 
     jobs = db.execute("""
         SELECT j.*, c.name as company_name, c.slug as company_slug, c.kind as company_kind,
-               c.domain as company_domain, c.referral_url, c.description as company_desc
+               c.domain as company_domain, c.referral_url, c.description as company_desc,
+               c.platform_category as company_platform_category
         FROM jobs j
         JOIN companies c ON c.id = j.company_id
         WHERE j.is_published = 1
@@ -2476,7 +2643,8 @@ def main():
             if '.git' in dirs:
                 dirs.remove('.git')
             for f in files:
-                if f.endswith('.html') or f.endswith('.xml') or f == '_redirects' or f == 'robots.txt':
+                if (f.endswith('.html') or f.endswith('.xml') or f == '_redirects'
+                        or f == '_headers' or f == 'robots.txt'):
                     os.remove(os.path.join(root, f))
         # Deleting the file left the folder. 367 empty jobs/<slug>/ directories
         # had accumulated that way - invisible to git (it does not track empty
@@ -2517,13 +2685,59 @@ def main():
           % (PLATFORM_BROWSE[0], PLATFORM_BROWSE[1], len(populated),
              "y" if len(populated) == 1 else "ies"))
 
+    # ── Per-URL lastmod, from real data instead of the build clock ──
+    # Every URL used to be stamped with today, every single night, so 89% of
+    # the sitemap (839 job pages of ~940 URLs) claimed to have changed on a
+    # night it had not. A job's last_seen_at is the day the scraper last
+    # confirmed it is still live - the only honest "last changed" date a job
+    # page has. A company/category/platform-category page inherits the
+    # newest lastmod among the jobs listed on it, since that is what actually
+    # changed on the page. Hub pages that aggregate the whole board (home,
+    # the index pages, guides) keep the build date - their counts do move
+    # most nights - and /contact/, /about/, /faq/ are hand-written copy with
+    # no tracked edit date, so the build date is what they have always used.
+    build_date = datetime.now().strftime("%Y-%m-%d")
+    def job_lastmod(job):
+        return (iso_date(col(job, "last_seen_at"))
+                or iso_date(col(job, "first_seen_at"))
+                or build_date)
+    job_lastmods = {j["id"]: job_lastmod(j) for j in jobs}
+    def newest(dates):
+        return max(dates) if dates else build_date
+    company_lastmod = {
+        comp["slug"]: newest([job_lastmods[j["id"]] for j in jobs
+                              if j["company_slug"] == comp["slug"]])
+        for comp in companies
+    }
+    category_lastmod = {
+        slug: newest([job_lastmods[j["id"]] for j in jobs if j["category"] == slug])
+        for slug in CATEGORY_SLUGS
+    }
+    company_platform_cat = {c["slug"]: col(c, "platform_category") for c in companies}
+    platform_cat_lastmod = {
+        cat_slug: newest([job_lastmods[j["id"]] for j in jobs
+                          if company_platform_cat.get(j["company_slug"]) == cat_slug])
+        for cat_slug in PLATFORM_CATEGORIES
+    }
+
+    # Guides, with every {{token}} substituted against this same jobs/
+    # companies/cat_dist - computed once, used by home, the guides index and
+    # every individual guide page, so none of them can render a stale or
+    # unsubstituted figure.
+    guide_posts = guide_posts_rendered(jobs, companies, cat_dist)
+
     # ── Build pages ──
     pages = {}
-    sitemap_slugs = [("/", "1.0"), ("/companies/", "0.9"), ("/categories/", "0.8"),
-                     ("/guides/", "0.8"), ("/about/", "0.6"), ("/faq/", "0.5"), ("/contact/", "0.5")]
+    sitemap_slugs = [("/", "1.0", build_date), ("/companies/", "0.9", build_date),
+                     ("/categories/", "0.8", build_date), ("/guides/", "0.8", build_date),
+                     ("/about/", "0.6", build_date), ("/faq/", "0.5", build_date)]
+    # /contact/ dropped 2026-08-25: 0 in-links from any built page, so it was
+    # a sitemap entry inviting a crawl of a page nothing on the site ever
+    # points at. It still builds and still serves - just not advertised as
+    # worth indexing until something links to it.
 
     # Home
-    pages["index.html"] = build_home(jobs, companies, cat_dist)
+    pages["index.html"] = build_home(jobs, companies, cat_dist, guide_posts)
 
     # Individual job pages (no /jobs/ index — replaced by company/category browsing)
     # Siblings feed the "More from {company}" block. Grouped once here rather
@@ -2542,8 +2756,8 @@ def main():
         if slug:
             os.makedirs(os.path.join(OUT_DIR, "jobs", slug), exist_ok=True)
             pages[f"jobs/{slug}/index.html"] = build_job_page(
-                j, by_company.get(j["company_slug"], ()))
-            sitemap_slugs.append((f"/jobs/{slug}/", "0.7"))
+                j, by_company.get(j["company_slug"], ()), guide_posts)
+            sitemap_slugs.append((f"/jobs/{slug}/", "0.7", job_lastmods[j["id"]]))
             # Tracked apply redirect. Deliberately absent from the sitemap.
             os.makedirs(os.path.join(OUT_DIR, "go", slug), exist_ok=True)
             pages[f"go/{slug}/index.html"] = build_go_page(j)
@@ -2554,12 +2768,12 @@ def main():
     for cat_slug in populated:
         os.makedirs(os.path.join(OUT_DIR, cat_slug), exist_ok=True)
         pages[f"{cat_slug}/index.html"] = build_platform_category_page(cat_slug, companies, jobs)
-        sitemap_slugs.append((f"/{cat_slug}/", "0.9"))
+        sitemap_slugs.append((f"/{cat_slug}/", "0.9", platform_cat_lastmod[cat_slug]))
 
     if len(populated) > 1:
         os.makedirs(os.path.join(OUT_DIR, "platforms"), exist_ok=True)
         pages["platforms/index.html"] = build_platforms_index(companies, jobs)
-        sitemap_slugs.append(("/platforms/", "0.9"))
+        sitemap_slugs.append(("/platforms/", "0.9", newest([platform_cat_lastmod[cs] for cs in populated])))
 
     # Company pages
 
@@ -2569,7 +2783,7 @@ def main():
         comp_jobs = [j for j in jobs if j["company_slug"] == comp["slug"]]
         os.makedirs(os.path.join(OUT_DIR, "companies", comp["slug"]), exist_ok=True)
         pages[f"companies/{comp['slug']}/index.html"] = build_company_page(comp, comp_jobs)
-        sitemap_slugs.append((f"/companies/{comp['slug']}/", "0.7"))
+        sitemap_slugs.append((f"/companies/{comp['slug']}/", "0.7", company_lastmod[comp["slug"]]))
 
     # Category pages
     os.makedirs(os.path.join(OUT_DIR, "categories"), exist_ok=True)
@@ -2584,15 +2798,15 @@ def main():
         if cat_jobs:
             os.makedirs(os.path.join(OUT_DIR, "categories", slug), exist_ok=True)
             pages[f"categories/{slug}/index.html"] = build_category_page(slug, cat_jobs)
-            sitemap_slugs.append((f"/categories/{slug}/", "0.7"))
+            sitemap_slugs.append((f"/categories/{slug}/", "0.7", category_lastmod[slug]))
 
     # Guides (blog)
     os.makedirs(os.path.join(OUT_DIR, "guides"), exist_ok=True)
-    pages["guides/index.html"] = build_guides_index()
-    for post in guides_content.get_posts():
+    pages["guides/index.html"] = build_guides_index(guide_posts)
+    for post in guide_posts:
         os.makedirs(os.path.join(OUT_DIR, "guides", post["slug"]), exist_ok=True)
         pages[f"guides/{post['slug']}/index.html"] = build_guide_page(post)
-        sitemap_slugs.append((f"/guides/{post['slug']}/", "0.7"))
+        sitemap_slugs.append((f"/guides/{post['slug']}/", "0.7", iso_date(post["date"]) or build_date))
 
     # Static pages
     for s, t in [("about","About"),("faq","FAQ"),("contact","Contact"),
@@ -2611,6 +2825,9 @@ def main():
     old_cities = ["cape-town", "johannesburg", "pretoria", "durban", "stellenbosch", "remote-anywhere"]
     old_cats = CATEGORY_SLUGS
     pages["_redirects"] = build_redirects(job_slugs, old_cats, old_cities)
+
+    # _headers
+    pages["_headers"] = build_headers()
 
     # robots.txt
     # /go/ is the tracked apply redirect. Crawling it would inflate click counts
@@ -2638,7 +2855,7 @@ def main():
 
     print(f"Built {len(pages)} files ({html_count} HTML pages)")
     print(f"  Home: 1 | Job pages: {job_page_count} | Companies: {company_page_count} | Categories: {cat_page_count} | Guides: {guide_page_count}")
-    print(f"  Sitemap: {len(sitemap_slugs)} URLs | _redirects: written | robots.txt: written")
+    print(f"  Sitemap: {len(sitemap_slugs)} URLs | _redirects: written | _headers: written | robots.txt: written")
     if IMPLAUSIBLE_PAY:
         seen = sorted(set(IMPLAUSIBLE_PAY))
         print("WARNING: %d job(s) have a pay figure too small or large to be "

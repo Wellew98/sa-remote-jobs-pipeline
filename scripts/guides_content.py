@@ -21,15 +21,34 @@ Africans only if companies.sa_quote holds a verbatim published statement. If
 you cannot quote it, do not claim it. "We could not verify this one" is a
 valid and useful thing to tell the reader.
 
-KNOWN WEAKNESS: the counts and pay figures below are a hand-written snapshot,
-date-stamped in the copy. They do not update with the build, which is exactly
-how "189 live listings" survived into a board of 830. Re-check them whenever
-you touch this file.
+FIXED 2026-08-25 (was the known weakness noted here): "remote-jobs-south-
+africans-can-get-2026"'s board-wide counts and pay figures used to be a
+hand-written snapshot, date-stamped in the copy. They did not update with
+the build, which is exactly how "189 live listings" survived into a board of
+830, and how "830" itself was still there days after the DB read 821 locally
+and 836 live. They are now {{token}} placeholders - see
+compute_guide_tokens() in build_site.py, which substitutes every one of them
+against the live jobs/companies tables on every build. An unresolved token
+fails the build rather than shipping literal brace text, so a new number
+this file references has to be added there before it can be used here.
+
+This does NOT apply to the AI-training post's platform-specific numbers
+(Mercor's "408 live roles", AfterQuery's per-role rates, and so on) - those
+are a dated primary-source snapshot of each platform's OWN board on the day
+we read it, not a count of rows in our database, and cannot be
+recomputed from our jobs table (we only ever store the subset that clears
+Rule 1 and Rule 3, never the platform's full board). Re-verify those by
+hand against the platform's own site; do not try to tokenise them.
 """
 
 POSTS = [
     {
         "slug": "ai-training-platforms-that-accept-south-africans",
+        # Which company_platform_category this guide is relevant to, for the
+        # "Worth reading first" link build_job_page adds to a job page. Every
+        # job at a floored ai-training company (micro1, Mercor, AfterQuery,
+        # Prolific) links here; see guide_posts_rendered() in build_site.py.
+        "topic": "ai-training",
         "title": "Which AI Training Platforms Actually Accept South Africans",
         "date": "2026-08-24",
         "excerpt": "Four AI training platforms, checked against their own published words: what each says about South African eligibility, what it pays, and how the money reaches you. Including the big one that says no.",
@@ -84,47 +103,51 @@ POSTS = [
     },
     {
         "slug": "remote-jobs-south-africans-can-get-2026",
+        # "general" links from every job page, not just one platform_category
+        # - see the topic field on the post above and build_job_page().
+        "topic": "general",
         "title": "What Remote Work Can South Africans Actually Get in 2026",
-        "date": "2026-08-24",
+        "date": "2026-08-25",
         "excerpt": "The real breakdown of remote work open to South Africans right now, by category and by who is hiring — counted off our own board, with the gaps stated rather than glossed.",
         "body": """
 <h2>The honest picture</h2>
 <p>South Africans are not short of remote job boards. We are short of boards that only show work South Africans can actually get. Most aggregators dump thousands of listings that quietly exclude us at the application stage.</p>
-<p>This breakdown is counted off the 830 listings live on this site on 24 August 2026. Every one of them is remote, and every one carries evidence that a South African may apply &mdash; either the employer&rsquo;s own words or the eligible-location field on their job board. Nothing is published here on a guess.</p>
-<p>One number up front, because it shapes everything below: <strong>271 of those 830 listings state what they pay.</strong> The other 559 do not. That is the honest state of this market, and any site that quotes you a confident salary range for remote work from South Africa is filling in the blanks.</p>
+<p>This breakdown is counted off the {{total_published}} listings live on this site as of {{build_date_long}}. Every one of them is remote, and every one carries evidence that a South African may apply &mdash; either the employer&rsquo;s own words or the eligible-location field on their job board. Nothing is published here on a guess.</p>
+<p>One number up front, because it shapes everything below: <strong>{{with_pay_count}} of those {{total_published}} listings state what they pay.</strong> The other {{without_pay_count}} do not. That is the honest state of this market, and any site that quotes you a confident salary range for remote work from South Africa is filling in the blanks.</p>
 
 <h2>Where the work actually is</h2>
-<p>Counted by category on 24 August 2026:</p>
+<p>Counted by category as of {{build_date_long}}:</p>
 <ul>
-<li><strong>Admin &amp; virtual assistance &mdash; 231 roles.</strong> The largest cluster by a distance. Executive assistants, operations and back-office support for founders and small businesses abroad. This is where most first remote jobs are.</li>
-<li><strong>Sales &amp; business development &mdash; 154 roles.</strong> SDR, appointment-setting and closing roles for foreign companies, usually base plus commission on US or UK hours.</li>
-<li><strong>Marketing &amp; content &mdash; 122 roles.</strong> Paid ads, SEO, content and social for UK and US clients.</li>
-<li><strong>Finance &amp; accounting &mdash; 91 roles.</strong> Bookkeepers, accountants and analysts for foreign small and mid-sized businesses.</li>
-<li><strong>Software &amp; IT &mdash; 71 roles.</strong> Developers, QA and data engineers hired remotely, often on UK or US hours.</li>
-<li><strong>Design &amp; creative &mdash; 52 roles.</strong> Design, video editing and artwork for international brands.</li>
-<li><strong>Customer support &mdash; 46 roles.</strong> Support and client-success work, remote from South Africa.</li>
-<li><strong>AI &amp; data training &mdash; 9 roles.</strong> Small as a job count, because this work is not really advertised as jobs &mdash; you join a platform and are matched to projects. See <a href="/guides/ai-training-platforms-that-accept-south-africans/">the AI training platform guide</a> for the four we have verified.</li>
+<li><strong>Admin &amp; virtual assistance &mdash; {{cat_admin_virtual_assistance}} roles.</strong> The largest cluster by a distance. Executive assistants, operations and back-office support for founders and small businesses abroad. This is where most first remote jobs are.</li>
+<li><strong>Sales &amp; business development &mdash; {{cat_sales_business_development}} roles.</strong> SDR, appointment-setting and closing roles for foreign companies, usually base plus commission on US or UK hours.</li>
+<li><strong>Marketing &amp; content &mdash; {{cat_marketing_content}} roles.</strong> Paid ads, SEO, content and social for UK and US clients.</li>
+<li><strong>Finance &amp; accounting &mdash; {{cat_finance_accounting}} roles.</strong> Bookkeepers, accountants and analysts for foreign small and mid-sized businesses.</li>
+<li><strong>Software &amp; IT &mdash; {{cat_software_it}} roles.</strong> Developers, QA and data engineers hired remotely, often on UK or US hours.</li>
+<li><strong>Design &amp; creative &mdash; {{cat_design_creative}} roles.</strong> Design, video editing and artwork for international brands.</li>
+<li><strong>Customer support &mdash; {{cat_customer_support}} roles.</strong> Support and client-success work, remote from South Africa.</li>
+<li><strong>AI &amp; data training &mdash; {{cat_ai_data_training}} roles.</strong> Small as a job count, because this work is not really advertised as jobs &mdash; you join a platform and are matched to projects. See <a href="/guides/ai-training-platforms-that-accept-south-africans/">the AI training platform guide</a> for the four we have verified.</li>
 </ul>
 
 <h2>Who is actually hiring South Africans</h2>
-<p>The board&rsquo;s largest sources on 24 August 2026:</p>
+<p>The board&rsquo;s largest sources as of {{build_date_long}}:</p>
 <ul>
-<li><strong>Somewhere &mdash; 430 roles.</strong> A US recruiting agency (formerly Shepherd) that places South Africans, Latin Americans and Filipinos into full-time remote roles at US companies. They run the search; the US company hires you. Free for candidates.</li>
-<li><strong>Assist World &mdash; 96 roles.</strong> A US virtual-assistant agency placing contractors onto single American client accounts across accounting, legal, healthcare, real estate and e-commerce.</li>
-<li><strong>VirtuHire &mdash; 83 roles.</strong> Places South African talent with UK and US clients across most of the categories above.</li>
-<li><strong>Hire Hangar &mdash; 75 roles.</strong> Sales, marketing and operations roles for foreign companies.</li>
-<li><strong>Cherry Assistant &mdash; 22 roles.</strong> Smaller, but the only source on this board where every single listing states its pay.</li>
+<li><strong>Somewhere &mdash; {{company_jobs_somewhere}} roles.</strong> A US recruiting agency (formerly Shepherd) that places South Africans, Latin Americans and Filipinos into full-time remote roles at US companies. They run the search; the US company hires you. Free for candidates.</li>
+<li><strong>Assist World &mdash; {{company_jobs_assist_world}} roles.</strong> A US virtual-assistant agency placing contractors onto single American client accounts across accounting, legal, healthcare, real estate and e-commerce.</li>
+<li><strong>VirtuHire &mdash; {{company_jobs_virtuhire}} roles.</strong> Places South African talent with UK and US clients across most of the categories above.</li>
+<li><strong>Hire Hangar &mdash; {{company_jobs_hire_hangar}} roles.</strong> Sales, marketing and operations roles for foreign companies.</li>
+<li><strong>Cherry Assistant &mdash; {{company_jobs_cherry_assistant}} roles.</strong> Smaller, but the only source on this board where every single listing states its pay.</li>
 </ul>
+<p class="job-fineprint">This list is a snapshot, not a live ranking &mdash; it names the five companies that were the largest sources on 2026-08-24. The role counts above update every build; check <a href="/companies/">the companies directory</a> if you want to see who currently has the most listings.</p>
 
 <h2>What the pay looks like</h2>
-<p>Only the 271 listings that state a figure are counted here. Of those, 219 quote a monthly figure in US dollars:</p>
+<p>Only the {{with_pay_count}} listings that state a figure are counted here. Of those, {{usd_mo_count}} quote a monthly figure in US dollars:</p>
 <ul>
-<li>The middle of the market is <strong>$2,000 a month</strong>.</li>
-<li>The lower end sits around <strong>$1,350</strong>, the upper end around <strong>$3,250</strong>. The highest on the board is $8,500.</li>
-<li>A further 37 listings quote rand directly, from <strong>R3,750 to R64,000 a month</strong>, with a midpoint of R20,000.</li>
+<li>The middle of the market is <strong>${{usd_mo_median}} a month</strong>.</li>
+<li>The lower end sits around <strong>${{usd_mo_p10}}</strong>, the upper end around <strong>${{usd_mo_p90}}</strong>. The highest on the board is ${{usd_mo_max}}.</li>
+<li>A further {{zar_mo_count}} listings quote rand directly, from <strong>R{{zar_mo_min}} to R{{zar_mo_max}} a month</strong>, with a midpoint of R{{zar_mo_median}}.</li>
 </ul>
 <p>We are not converting the dollar figures to rand here. The exchange rate moves, a converted number goes stale the day it is written, and you can do the sum against today&rsquo;s rate better than a static page can. What matters more is that dollar-denominated pay is the point: it is why remote work for a foreign company is worth more than the same job locally.</p>
-<p>And the caveat that belongs next to every one of these numbers: two thirds of the listings on this board publish no figure at all. Ask early, and ask before you invest hours in an assessment.</p>
+<p>And the caveat that belongs next to every one of these numbers: the {{without_pay_count}} listings with no stated figure outnumber the {{with_pay_count}} that publish one. Ask early, and ask before you invest hours in an assessment.</p>
 
 <h2>What to do next</h2>
 <ol>
