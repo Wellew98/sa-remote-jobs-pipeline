@@ -1291,6 +1291,21 @@ def build_job_page(j, siblings=(), guide_posts=()):
     sa_elig = j["sa_eligibility"] or "global"
     evidence = (j["sa_evidence"] or "").strip()
     pay = fmt_pay(j)
+    # Regression test flagged as open in Phase 1: every baseSalary in the
+    # JobPosting JSON-LD must correspond to a page that actually renders a
+    # pay figure - that divergence shipped live once already (a job telling
+    # Google "$15-$27/month" while the page correctly printed nothing) and is
+    # invisible to a screenshot, this site's normal way of checking a page.
+    # ld and fmt_pay share the same pay_is_plausible() gate on the same raw
+    # salary_period, so this should never fire; if it does, the two have
+    # drifted apart in code and the build stops rather than shipping the
+    # mismatch.
+    if "baseSalary" in ld and not pay:
+        raise SystemExit(
+            "%s: JobPosting JSON-LD carries a baseSalary but the page itself "
+            "renders no pay figure. job_ld_json() and fmt_pay() have drifted "
+            "apart - never tell Google a figure the page does not show."
+            % (slug or j["title"]))
     pay_note = (col(j, "salary_note") or "").strip()
     category = j["category"] or ""
     cat_label = CATEGORY_LABELS.get(category, "")
