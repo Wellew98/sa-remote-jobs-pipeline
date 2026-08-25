@@ -780,16 +780,39 @@ cheap and stay ahead of it only because they are hours, not sessions.
 
 | # | Item | Effort | Leverage |
 |---|---|---|---|
-| **0** | **GSC + Bing + CF Analytics** | 1 hr, Wellington | **Blocks everything — nothing below is judgeable without it** |
-| **P** | **`.agents/product-marketing.md`** | ~1 hr, mostly drafted from existing docs | **Blocks every content skill below** |
-| 3 | Per-URL `lastmod` + redirect chain | 1 hr | Restores the freshness signal |
-| 5.2 | Job page -> guides (821 in-links to 2 pages) | ~1 hr | Makes the blog reachable at all — do this WITH the content, not after |
-| **6.7** | **Guides: token-substitution, then a real posting cadence** | **multi-session, the main line of work** | **The lever** |
+| ~~0~~ | ~~GSC + Bing + CF Analytics~~ | 1 hr, Wellington | **DONE 2026-08-25** (GSC/CF Analytics; Bing still open — runbook 0.2) |
+| ~~P~~ | ~~`.agents/product-marketing.md`~~ | ~1 hr | **DONE 2026-08-25** |
+| ~~3~~ | ~~Per-URL `lastmod` + redirect chain~~ | 1 hr | **DONE 2026-08-25 (this session).** Verified: companies whose newest job dates to 08-11/08-13 now show that in the sitemap instead of the build date; 8 doorway-page 301-into-301 chains found and fixed. `/contact/` also dropped from the sitemap (0 in-links). |
+| ~~5.2~~ | ~~Job page -> guides (821 in-links to 2 pages)~~ | ~1 hr | **DONE 2026-08-25 (this session).** All 839 job pages now carry a "Worth reading first" card; a floored `platform_category` company's jobs would additionally link the matching guide (none currently do — the 4 ai-training-floored companies all sit at 0 published jobs). |
+| ~~**6.7**~~ | ~~**Guides: token-substitution**~~, then a real posting cadence | **multi-session, the main line of work** | **Token-substitution part DONE 2026-08-25 (this session).** `remote-jobs-south-africans-can-get-2026` now computes every board-wide number (totals, per-category, per-company, USD/ZAR pay percentiles) from the live DB at build time via `compute_guide_tokens()`/`guide_posts_rendered()` in build_site.py — an unresolved `{{token}}` fails the build rather than shipping brace text. **Still open: the actual posting cadence** — this session fixed the one guide that was drifting, it did not write a new one. See 6.8. |
+| 6.8 | Write the next guide(s) | ~a session each | The cadence 6.7 was a prerequisite for. Not started. |
 | 6.1-6.3 | Programmatic category slices (entry-level / with-pay / part-time) | ~a session | 18 pages against verified inventory gates |
 | 4 | FAQPage on 14 platform pages, Organization, breadcrumb JSON-LD | ~half a day | Entity + exact intent match, zero new prose |
 | 5.1, 5.3-5.5 | Rest of internal linking | ~half a day | Free redistribution |
 | 7.1 | WhatsApp share button | ~1 hr | Now unblocked; distribution for every guide published |
 | 7.2 | Facebook groups | ongoing, Wellington | Where the content actually gets read |
+
+**Also done 2026-08-25 (this session), not in the original table:** the
+Phase 1 leftovers plan.md had flagged as still open — **1.10** (the 13
+jobs that get no JobPosting markup at all now print in the build summary,
+same shape as `IMPLAUSIBLE_PAY`) and **1.r** (build now fails outright if a
+job's JSON-LD ever carries a `baseSalary` its own page does not render a
+figure for — verified it does not currently fire). Also **2.5** (`_headers`
+file for Cloudflare Pages — security headers plus immutable caching on the
+cache-busted CSS/JS) and **2.7** (`og:image:alt`/`twitter:image:alt`,
+describing the actual card rather than a generic label). **1.4b** (move
+`EMPLOYMENT_TYPE_MAP` into `normalise_jobs.py`) is still open — it touches
+the LLM normalisation path and this session had no `.env`/API key to run
+and verify it against, so it was left rather than shipped unverified
+(Rule 4/9).
+
+Pushed to `claude/resume-from-repo-r4kduo` on both repos, not merged to
+main/master — this session ran without laptop access and could not do the
+usual "let the bot build and push" verification against a live-scraped DB,
+so it stopped at reviewable commits rather than deploying. See the commit
+messages for exactly what was verified locally (restored `jobs.db` from
+`curated.sql`, built with `--skip-links`, screenshotted with Playwright) and
+what still needs the next full pipeline run to confirm end-to-end.
 
 ---
 
