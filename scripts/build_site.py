@@ -446,6 +446,10 @@ except Exception:
     JOB_MAX_AGE_DAYS = 21
 
 
+# (source, last_seen, slug) for published jobs whose 21-day window already
+# closed - reported at the end of a build, like IMPLAUSIBLE_PAY.
+STALE_VALIDTHROUGH = []
+
 _SA_COUNTRY_IDS = None
 
 
@@ -538,7 +542,22 @@ def job_ld_json(j):
     last_seen = iso_date(j["last_seen_at"])
     if last_seen:
         expires = datetime.strptime(last_seen, "%Y-%m-%d") + timedelta(days=JOB_MAX_AGE_DAYS)
-        ld["validThrough"] = expires.strftime("%Y-%m-%dT23:59:59+02:00")  # SAST
+        if expires.date() > datetime.now().date():
+            ld["validThrough"] = expires.strftime("%Y-%m-%dT23:59:59+02:00")  # SAST
+        else:
+            # A published job whose expiry has already passed means expire_jobs
+            # deliberately SKIPPED it: degraded_sources() refuses to age out a
+            # source whose scraper is broken, because a broken scraper and a
+            # closed job are different things. expire_jobs runs before
+            # build_site, so this is the only way to reach here.
+            #
+            # We genuinely do not know when such a listing expires. A past date
+            # tells Google it is dead while the site still shows it; a future
+            # one claims a freshness nothing confirmed. Omit, and let Google
+            # fall back to its own age-out - the same position as before this
+            # field existed. Recorded, not silent: a scraper broken for three
+            # weeks is exactly the failure this codebase keeps rediscovering.
+            STALE_VALIDTHROUGH.append((j["source"] or "(none)", last_seen, j["slug"]))
 
     if j["source"] and j["source_uid"]:
         ld["identifier"] = {"@type": "PropertyValue",
@@ -2627,6 +2646,19 @@ def main():
               "published wrong. Fix the row, do not relax the check:" % len(seen))
         for slug, title, fig in seen[:10]:
             print("  %-46s %-22s %s" % (title, fig, slug))
+    if STALE_VALIDTHROUGH:
+        by_source = {}
+        for source, last_seen, _slug in STALE_VALIDTHROUGH:
+            count, oldest = by_source.get(source, (0, last_seen))
+            by_source[source] = (count + 1, min(oldest, last_seen))
+        print("WARNING: %d published job(s) are past the %d-day window and were "
+              "NOT aged out, so a source's scraper is degraded. They ship with "
+              "no validThrough rather than an expiry date already in the past. "
+              "Check ingest_runs / data/runs.md for the source:"
+              % (len(STALE_VALIDTHROUGH), JOB_MAX_AGE_DAYS))
+        for source in sorted(by_source, key=lambda k: -by_source[k][0]):
+            count, oldest = by_source[source]
+            print("  %-28s %4d job(s)   oldest last_seen %s" % (source[:28], count, oldest))
     print(f"Jobs: {len(jobs)} | Companies: {len(companies)} | Categories: {len([s for s in CATEGORY_SLUGS if cat_dist.get(s,0)])}")
 
     health_block(DB)
