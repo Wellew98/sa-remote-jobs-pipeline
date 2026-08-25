@@ -83,11 +83,15 @@ World's first pass). **Identical evidence repeated across rows is the tell.**
 
 ---
 
-## STATE (verified 2026-08-24 against the DB, live and deployed)
+## STATE (verified 2026-08-25 against the live site)
 
-- **830 published in the DB, and the live site matches it.** Every build this
-  session ran the real link-health gate (not `--skip-links`) before pushing;
-  both repos are pushed and verified live with curl after every deploy.
+- **The nightly pipeline completes. It never had before.** Actions run
+  `32750399297`: `success`, 47m25s, cache saved, deployed. The two runs before
+  it were cancelled at exactly `timeout-minutes: 90`; the Windows task had 1
+  success in 12. See `plan.md` for the deadlock and the fixes.
+- **836 published live.** **Your local `jobs.db` and `site-output/` are BEHIND
+  the bot** — it scrapes, builds and pushes on its own now. `cd site-output &&
+  git pull` before you build, or you will revert it.
 - **14 companies hold the platform content floor** (`platform_category` set),
   spanning 8 of 9 named categories: Somewhere, Assist World (agencies);
   Micro1, Mercor, AfterQuery, Prolific (AI training); Respondent, Testbirds
@@ -106,26 +110,16 @@ World's first pass). **Identical evidence repeated across rows is the tell.**
 - **`/categories/ai-data-training/` is gone**, merged into `/ai-training/`
   (platforms lead, its job listings render underneath). 301 in place, sitemap
   no longer lists the old URL, no built page still links to it.
-- **`/platforms/` hub reviewed and iterated on directly by Wellington** across
-  several rounds this session: card size now matches the homepage's "checked
-  by hand" cards (real description text per category, count pinned to a
-  footer line), category back-links point to `/platforms/` not `/companies/`,
-  and every "0 roles" / "no roles listed today" / "Open Roles (0)" instance
-  sitewide now says something true instead of a bare zero.
 - **Logos exist for the 7 newest zero-job platforms** (Prolific, Respondent,
   Testbirds, Way With Words, Arc.dev, Superprof, Upwork) — `fetch_logos.py`'s
   routine sweep silently skips any tier-B company with zero jobs, so a new
   platform needs `--only <slug>` the first time or it renders initials forever.
-- **`normalise_jobs.py` no longer re-publishes a retired row on re-scrape.**
-  The UPDATE path set `is_published` unconditionally, ignoring
-  `retired_reason` — found while restoring 9 AI-training jobs that had been
-  wrongly unpublished, fixed for the 39 `platform_listing` retirements too.
 - 92 orphan jobs (company_id pointing at deleted companies). Pre-existing, none
   published.
-- **Both repos have remotes and are clean, pushed and verified live.**
-  `sa-remote-jobs` (public) is `site-output/` → Cloudflare, head `3faec50a`.
+- **Repos.** `sa-remote-jobs` (public) is `site-output/` → Cloudflare, head
+  `e711a2a3` **(pushed by the bot, not by this machine)**.
   `sa-remote-jobs-pipeline` (**private**) is the code + `data/curated.sql`,
-  head `e623e6b`. Private because that dump is the whole curated database —
+  head `cbf458b`. Private because that dump is the whole curated database —
   the asset is the data, not the code.
 
 ---
@@ -144,6 +138,18 @@ scrape_* -> raw_jobs -> normalise_jobs.py (Gemini, free) -> jobs
 **`COMPANY_SCRAPERS` in that file is the single registry — add every new
 scraper there or it goes stale after one run.** That exact mistake has now
 been made twice.
+
+**It runs nightly on GitHub Actions** (`.github/workflows/daily.yml`, 11:00
+UTC), which is now the primary — it scrapes, builds and pushes `site-output/`
+itself. Windows `SAJobsUpdate` is the backup. `NORMALISE_LIMIT` caps LLM
+normalisation per source (250 in CI) so a run always reaches its end; a run
+that is cancelled saves no cache and loses the work. Watch runs with
+`gh run list --workflow daily`.
+
+**A failed source does not fail the run.** `run_source()` records it in
+`FAILED_SOURCES` and continues — one broken board is a bad day for that board,
+not for the site. The cost is that a permanently broken scraper is silent:
+check `data/runs.md` or `ingest_runs`, not the exit code.
 
 **Inference is free-tier Gemini** via `scripts/llm_provider.py` — the single
 place every LLM call goes. Ordered fallback across FIVE Gemini models, because
@@ -221,6 +227,32 @@ list, refuses to write unless every floor field is present**) ·
 - **saremotejobs.co.za 403s the default Python urllib user-agent.** Use curl, or set a browser UA, when fetching the live site to verify.
 - `site-output/assets/style.css` is hand-maintained — edit it directly, it is not regenerated.
 - **`site-output/` is its own git repo**, deployed by Cloudflare Pages on push to `master`.
+- **`actions/cache` only saves on a job that FINISHES.** A cancelled run saves
+  nothing, so a timeout is self-perpetuating: cold cache -> full re-normalise ->
+  too slow -> cancelled -> cold cache. That loop ate every nightly run from
+  08-22 to 08-24 and could never converge.
+- **A `raw_jobs` row may be dumped with an empty payload ONLY when
+  `normalised_hash = content_hash`.** `dump_db.py` carries the hash columns so a
+  cold start knows what is already normalised — but a row still pending gets its
+  payload READ, and `json.loads('')` raised out of a worker thread and killed a
+  whole source's normalise pass. Dump the settled rows; leave pending ones out
+  and let the scraper refill them.
+- **Streaming subprocess output takes both halves.** `Popen` + reading the pipe
+  is useless while the child block-buffers, which CPython does whenever stdout
+  is not a terminal. `run()` streams AND passes `PYTHONUNBUFFERED=1`. Without
+  both, a 70-minute stage is silent and a grinding pipeline looks identical to a
+  hung one.
+- **An import inside the module docstring is not an import.**
+  `import pipeline_guard as G` sat in the middle of a docstring sentence in
+  `scrape_greenhouse_company.py` for three days; every run fetched cleanly then
+  died at `G.mark_seen()` with `NameError`. `run_source()` records a source
+  failure and continues, so the pipeline reported healthy while ALX Africa
+  quietly stopped being ingested. **A source that fails every run is invisible
+  unless you read `data/runs.md` or `ingest_runs`.**
+- **Read the pipeline's behaviour by RUNNING it, not by reading it.** The
+  08-25 audit read clean and the code looked right; one real run found a dead
+  scraper, a self-perpetuating CI timeout, and a guard that (correctly) refused
+  a zero fetch. None of it was visible statically.
 - **"Show nothing/zero honestly" is not one code path, it is at least five.** A
   zero-job company's card/CTA/empty-state text is independently generated by
   `ent_card()` (homepage spotlight), `platform_card()` (category pages, also
@@ -246,26 +278,20 @@ list, refuses to write unless every floor field is present**) ·
 
 See `plan.md` for the detail. Headlines:
 
-0. **A live guide publishes a fabricated figure.** `guides_content.py`, post
-   `ai-training-platforms-that-accept-south-africans`, says micro1 pays "$50–$200
-   per hour" — invented by the corrupted salary strings — and claims five
-   platforms "all accept South African applicants" with nothing behind it. It
-   also needs Prolific corrected. Every fact needed to fix it now exists on the
-   four platform pages. **Highest priority: it is a Rule 6 breach serving now.**
-1. **Four platform-kind companies confirmed still lacking the floor:**
-   Braintrust, Turing, Ethos, SME Careers — each still renders the plain
-   pre-floor template (verified 08-24). Vetto and RemoExperts unchecked this
-   session. Ten agencies also still lack it, including VirtuHire (83 live jobs)
-   and Hire Hangar (75). Beyond those: ~24 platforms from the 08-23 research
-   pass never cleared a verbatim quote and stayed unpublished — italki, Cambly,
-   AmazingTalker, Verbling, Preply (tutoring, beyond Superprof); Fiverr, Contra,
-   Malt (freelance, beyond Upwork); ModSquad, SupportNinja (support platforms —
-   the whole category is still empty); UserTesting (testing, beyond
-   Respondent/Testbirds); Clickworker, Toloka (microtask, beyond
-   Appen/TELUS Digital); Rev, TranscribeMe, GoTranscript, Scribie
-   (transcription, beyond Way With Words); Toptal, Lemon.io, Proxify, Gun.io
-   (developer, beyond Arc.dev). **`platform_category` grants the floor template
-   AND guarantees a page — never set it speculatively.**
+0. ~~A live guide publishes a fabricated figure.~~ **DONE 2026-08-25.** It was
+   worse than recorded: seven platforms claimed as SA-eligible with no evidence
+   in the DB at all, and micro1's "$50–$200 per hour" invented from nothing
+   (micro1 has 26 rows and zero salary figures). Both guides rebuilt from the
+   floored platform records; verified gone from the live site by fetch.
+   **The rule it produced, now in `guides_content.py`'s docstring: a platform
+   may be named as accepting South Africans only if `companies.sa_quote` holds
+   a verbatim published statement. Check any new prose against the DB.**
+1. **Companies still lacking the platform content floor:** Braintrust, Turing,
+   Ethos, SME Careers (verified 08-24); Vetto and RemoExperts unchecked; ten
+   agencies including VirtuHire (83 live jobs) and Hire Hangar (75); plus ~24
+   researched platforms that never cleared a verbatim quote. Full list and
+   reasoning in `plan.md`. **`platform_category` grants the floor template AND
+   guarantees a page — never set it speculatively.**
 2. **Referral codes go on all outbound links** (Wellington, 2026-08-22).
    AfterQuery's is live, the rest still pending. This **contradicts the
    monetisation line above**, which he has changed — update it rather than
@@ -282,8 +308,18 @@ See `plan.md` for the detail. Headlines:
    session — only the role-count math inside that section got fixed (it was
    silently showing 0 for AI Training instead of the 9 absorbed roles).
 5. Tier-C long tail (~130 employers) still needs demoting and `noindex`.
-6. **Daily run moves to GitHub Actions** (`.github/workflows/daily.yml`, written, inert until its secrets exist). The Windows task completed 3 of its last 8 attempts.
+6. ~~Daily run moves to GitHub Actions.~~ **DONE — it is the primary now** and
+   has completed once. Windows `SAJobsUpdate` is the backup, reconfigured so a
+   sleeping laptop stops killing it (`StartWhenAvailable` on, battery
+   restrictions off, 2 retries). **Watch the next scheduled run restores from
+   cache** rather than rebuilding cold; if it is quick, drop `timeout-minutes`
+   330 → ~120.
 7. Task Scheduler reliability was already broken before this session and is untouched.
 8. `update_pipeline.py` pushes `site-output/` nightly but **never commits the code repo**, so `data/curated.sql` regenerates each run (step 4b) and sits uncommitted. Wellington has not decided whether an unattended job should push to his repo.
 9. Remote Raven: three of its apply links died in the 2026-08-21 gate, and its page still cites a 410 posting as eligibility evidence. A pattern now, not a one-off.
-10. 88 job titles carry an `SU - ` prefix. Not stripped: `BDR - ` and `CFO - ` sit in the same column and are real titles. Needs someone who knows what SU means.
+10. ~~88 job titles carry an `SU - ` prefix.~~ **Resolved: SU = Sourcing Unit**,
+    from Somewhere's own `isSourcingUnit: true` API field (470 of their 1,735
+    listings, matching 470 of 471 `SU -` titles). Talent-pool entries, not
+    client vacancies — and 88 are published as ordinary jobs, including
+    "SU - Chief Executive Officer". **Wellington's call what to do; do not act
+    unasked.**

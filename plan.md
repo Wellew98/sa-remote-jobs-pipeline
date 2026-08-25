@@ -4,31 +4,130 @@ Updated 2026-08-24. Read `CLAUDE.md` first for rules, state and the traps.
 
 ---
 
-## HANDOFF — read this first (2026-08-24)
+## HANDOFF — read this first (2026-08-25)
 
 ### Where things stand in one line
-**Deployed and verified live.** saremotejobs.co.za serves the current build.
-8 of the 9 named platform categories are now populated; only Support
-Platforms is still an empty, honestly-labelled shelf. Both repos are pushed
-and clean.
+**The nightly pipeline now completes.** It never had before — both GitHub
+Actions runs since the secrets were added were cancelled at exactly 90 minutes,
+and the Windows task had 1 success in 12 attempts. Run `32750399297` finished
+`success` in 47m25s, deployed, and saved its cache. The live site is correct and
+verified by fetch.
+
+### READ THIS BEFORE YOU BUILD OR PUSH ANYTHING
+**Your local state is behind the bot.** The Actions run scraped fresh data,
+built, and pushed. If you build from the local tree and push, you revert it.
+
+| | Local | Authoritative (after Actions) |
+|---|---|---|
+| `data/jobs.db` published | 821 | **836** (in the Actions cache + run artifact) |
+| `site-output/` head | `3faec50a` | **`e711a2a3`** |
+
+Fix before doing anything else: `cd site-output && git pull`. For the database,
+either let the next scheduled run own it, or pull the `jobs-db-<run_id>`
+artifact from the Actions run. Do not assume the local DB is current again.
 
 ### The state, in numbers
 | | |
 |---|---|
-| Published in DB / live on site | 830 / 830 (match — every push this session used the real link gate) |
-| Companies (unblocked) / with pages | 219 / 73 |
-| Companies with the platform content floor | **14**, up from 6 |
-| Entry-level | 133 |
-| With a real pay figure | 267 |
-| Populated platform categories | **8 / 9** (only Support Platforms empty) |
+| Published live (sitemap) | **836** |
+| Companies with the platform content floor | 14 |
+| Platform pages answering "how the money reaches you" | **14 / 14** (was 9) |
+| Populated platform categories | 8 / 9 (only Support Platforms empty) |
+| Last successful Actions run | `32750399297`, 47m25s, cache saved |
 
 ### Repos
 | Repo | Holds | Visibility | Head |
 |---|---|---|---|
-| `Wellew98/sa-remote-jobs` | `site-output/`, deploys via Cloudflare | public | `3faec50a` |
-| `Wellew98/sa-remote-jobs-pipeline` | code + `data/curated.sql` | **private** | `e623e6b` |
+| `Wellew98/sa-remote-jobs` | `site-output/`, deploys via Cloudflare | public | `e711a2a3` (bot) |
+| `Wellew98/sa-remote-jobs-pipeline` | code + `data/curated.sql` | **private** | `cbf458b` |
 
-### What shipped this session (2026-08-24, continuing from 08-22's deploy)
+### What shipped 2026-08-25 (the pipeline session)
+
+**The question was "does the data pipeline work". It did not. Now it does.**
+
+The failure was a deadlock nobody could see:
+1. `actions/cache` missed, so the DB was rebuilt from `curated.sql`
+2. `dump_db.py` excluded `raw_jobs` entirely, so a rebuilt DB had no
+   `content_hash` history and **every scraped row looked new**
+3. The run queued 837 normalisations at ~5.8s each and ran out of clock
+4. `actions/cache` **only saves on a job that finishes**, so the cancellation
+   guaranteed the next run started cold too. It could never converge.
+
+Every night it spent Gemini quota on ~800 normalisations and threw them away.
+
+Fixes, all pushed:
+- **`dump_db.py` dumps `raw_jobs` identity + hash columns**, payload empty —
+  but **only rows where `normalised_hash = content_hash`**. See the trap below;
+  the first cut of this dumped everything and broke ALX Africa.
+- **`timeout-minutes` 90 → 330.** Drop to ~120 once a warm-cache run is timed.
+- **`NORMALISE_LIMIT`** (250 in CI) caps LLM normalisation per source, reusing
+  the `--limit` flag `normalise_jobs.py` already had.
+- **`run()` streams**, and children inherit `PYTHONUNBUFFERED=1`. Both halves
+  are needed — see the trap below.
+- **`scrape_greenhouse_company.py` fixed**: `import pipeline_guard as G` had
+  been pasted into the middle of a sentence in the module docstring, so it
+  never executed and every run since 08-22 died at `G.mark_seen()` with
+  `NameError` after a clean fetch. ALX Africa silently stopped being ingested
+  and the pipeline still reported healthy.
+- **Windows task `SAJobsUpdate` reconfigured** — `StartWhenAvailable` on, both
+  battery restrictions off, 2 retries. It is now the backup, not the primary.
+
+**Result:** 142 normalisations instead of 837; finished in 47m against a 90m
+wall; `Cache saved with key: jobs-db-32750399297`.
+
+**The guard was exercised for real and held.** `workable_search` was
+429-throttled to a zero fetch on the local run. It was marked `degraded`,
+unpublished **0** of its 93 jobs, and `expire_jobs` then skipped it too — two
+independent defences on the failure that would otherwise empty the site.
+
+### Also shipped: the editorial audit (was CLAUDE.md item 0 — now DONE)
+
+An audit of all 220 companies and 2,486 job rows found the *data* largely sound
+and the *hand-written copy* lying.
+
+- **The AI-training guide asserted South African eligibility for seven
+  platforms with no evidence in the DB at all** — Braintrust, Turing, Ethos,
+  SME Careers, RemoExperts, Vetto, Lionbridge: zero published jobs, no
+  `sa_quote`, `sa_accepted` NULL. It quoted **"$50–$200 per hour" for micro1**
+  as "observed rates in our current data" when micro1 has 26 rows and **not one
+  carries any salary figure**. It contradicted our own platform pages: it said
+  Mercor accepts South Africans while `/companies/mercor/` says "Mercor does not
+  name South Africa, and we will not pretend otherwise." Both posts rebuilt from
+  the four floored AI-training records; Prolific now named as the platform that
+  says no. **Verified gone from the live site by fetch.**
+- **Every job page misstated its own verification date.** The footnote
+  interpolated `posted_at` into "when we checked it on …", so a role re-scraped
+  on 08-22 told the reader "we checked it on 2024-09-27" and the 192 rows with
+  no `posted_at` read "on publication". Now uses `last_seen_at`. Live page now
+  reads **"when we last checked it on 2026-08-24"**.
+- **One fabricated salary killed.** `SU - Sales Manager` published
+  **USD 30,000–100,000/month** from a source note reading "R30,000-R100,000+".
+  Nulled; the board's USD monthly max dropped from $65,000 to $8,500.
+- **Age flags live.** 178 published rows are over 180 days old, oldest
+  2024-08-06. Their sources still list them so `expire_jobs` correctly leaves
+  them, but a bare date is not a warning. Live page reads
+  **"Posted 2024-09-27 · over a year old"**.
+- **`payment_methods` filled on the five platform pages that had none** —
+  assist-world, somewhere, arc-dev, telus-digital, superprof. All 14 now answer
+  "how the money reaches you".
+- **Cherry Assistant's 19 composed "Eligible locations: X" strings** stopped
+  rendering as pull-quotes nobody wrote (`basis_for()` no longer counts a
+  `requirementsSection` we composed as body text).
+- **`SU -` resolved** (was open item 10). Somewhere's own API field is
+  `isSourcingUnit: true` — **SU = Sourcing Unit**. 470 of their 1,735 listings,
+  mapping to 470 of 471 `SU -` titles. These are talent-pool entries, not client
+  vacancies. 88 are published on our site as jobs. **Wellington has not yet
+  decided what to do with them** — see NEXT SESSION.
+
+### What did NOT get done
+- **VirtuHire fails in CI** with `JSONDecodeError` (non-JSON response) while
+  working fine locally the same hour. Looks like IP-based blocking of GitHub's
+  range, **not proven**.
+- The 88 Sourcing Unit listings are still published as ordinary jobs.
+- 31 published jobs have never had a link verdict; 4 sit on a dead-link streak.
+- 558 of 830 published jobs still carry no pay figure at all.
+
+### Previous session, 2026-08-24 (context — the UI/platform-pages pass)
 
 **Six new platform categories populated**, each with a genuine verbatim
 eligibility quote, not an inference:
@@ -117,7 +216,7 @@ tier-B platform needs `--only <slug>` or it silently renders initials.
   with no existing company row. Added insert-if-missing, mirroring the
   pattern already used in `backfill_tier.py`.
 
-### What did NOT get done — carried forward, see NEXT SESSION below
+### What 2026-08-24 did not finish (carried forward)
 Same three items plan.md has flagged since 08-21, still genuinely open:
 homepage category order, the remaining un-floored platforms, and the
 fabricated-figures guide bug (CLAUDE.md item 0 — still the single highest
@@ -200,14 +299,28 @@ pre-floor template, `kind='board'`, zero jobs, page-only).
 
 ## NEXT SESSION — do these in order
 
-### 1. The fabricated-figures guide bug (CLAUDE.md item 0 — highest priority)
-`guides_content.py`, post `ai-training-platforms-that-accept-south-africans`,
-says micro1 pays "$50–$200 per hour" (invented, from corrupted salary
-strings) and claims five platforms "all accept South African applicants"
-with nothing behind it. Every fact needed to fix it now exists on the four
-AI-training platform pages, plus needs Prolific corrected to reflect the
-`sa_accepted=0` listing. **This is a live Rule 6 breach and has been the top
-priority since before this session — still untouched.**
+### 0. FIRST: resync local state, then watch the 11:00 UTC run
+Local `site-output/` is a commit behind the bot and local `jobs.db` is ~15 jobs
+behind. `cd site-output && git pull` before touching anything. Then check the
+scheduled run: `gh run list --workflow daily`. Success criteria — **restores
+from cache** ("Database restored from cache", not "Cache miss"), small
+normalise counts, and VirtuHire either recovers or confirms IP blocking. If the
+warm-cache run is quick, drop `timeout-minutes` from 330 to ~120.
+
+### 1. ~~The fabricated-figures guide bug~~ — DONE 2026-08-25
+Both guides rebuilt from the floored platform records, verified gone from the
+live site by fetch. See the handoff above. **Do not re-open; do check any NEW
+prose against the DB before publishing it.** The rule that came out of it is in
+`guides_content.py`'s docstring: a platform may be named as accepting South
+Africans only if `companies.sa_quote` holds a verbatim published statement.
+
+### 1b. Decide what to do with the 88 Sourcing Unit listings
+`SU -` means **Sourcing Unit** — Somewhere's own `isSourcingUnit: true` field.
+These are talent-pool entries, not client vacancies, and 88 are published as
+ordinary jobs (10.6% of the board), including "SU - Chief Executive Officer".
+Wellington asked to investigate before acting; the investigation is done and
+the flag is machine-readable, so this is now purely his call: unpublish, label,
+or leave. **Do not act without asking.**
 
 ### 2. Homepage — Browse by Category to the top
 Still second-to-last in `build_home()`. Wellington asked for it at the top,
