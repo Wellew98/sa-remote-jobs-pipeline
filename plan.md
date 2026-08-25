@@ -7,6 +7,11 @@ the traffic roadmap is at **ORGANIC TRAFFIC** (phases 0-7, counts verified
 against the DB). Phases 1 and 2 shipped 2026-08-25; **Phase 0 is Wellington
 signing up for Search Console and blocks judging any of it.**
 
+**Wellington 2026-08-25: content and the blog are the lever.** The sequencing
+table in that section is ordered on that basis, and the `marketing-skills`
+plugin is installed to serve it. Drafting `.agents/product-marketing.md`
+unblocks every content skill and is the first item after measurement.
+
 ---
 
 ## HANDOFF — read this first (2026-08-25)
@@ -724,16 +729,79 @@ behaviour Phase 2 exists to serve.
 
 ---
 
-### Sequencing from here
+### Sequencing from here — content/blog is the lever (Wellington, 2026-08-25)
+
+**Wellington's call: content and the blog are the lever.** The original draft of
+this plan ranked Phase 6 fifth of six as a "multi-session compounding asset".
+That ranking is superseded. Content moves up; the remaining technical items are
+cheap and stay ahead of it only because they are hours, not sessions.
 
 | # | Item | Effort | Leverage |
 |---|---|---|---|
 | **0** | **GSC + Bing + CF Analytics** | 1 hr, Wellington | **Blocks everything — nothing below is judgeable without it** |
+| **P** | **`.agents/product-marketing.md`** | ~1 hr, mostly drafted from existing docs | **Blocks every content skill below** |
 | 3 | Per-URL `lastmod` + redirect chain | 1 hr | Restores the freshness signal |
-| 5 | Internal linking (5.2 first) | ~half a day | Free redistribution; closes the Browse-by-Category item |
+| 5.2 | Job page -> guides (821 in-links to 2 pages) | ~1 hr | Makes the blog reachable at all — do this WITH the content, not after |
+| **6.7** | **Guides: token-substitution, then a real posting cadence** | **multi-session, the main line of work** | **The lever** |
+| 6.1-6.3 | Programmatic category slices (entry-level / with-pay / part-time) | ~a session | 18 pages against verified inventory gates |
 | 4 | FAQPage on 14 platform pages, Organization, breadcrumb JSON-LD | ~half a day | Entity + exact intent match, zero new prose |
-| 6 | Programmatic templates, `/faq/`, guide token-substitution | multi-session | The compounding asset |
-| 7 | WhatsApp share button, groups | ongoing | Fastest actual visitors |
+| 5.1, 5.3-5.5 | Rest of internal linking | ~half a day | Free redistribution |
+| 7.1 | WhatsApp share button | ~1 hr | Now unblocked; distribution for every guide published |
+| 7.2 | Facebook groups | ongoing, Wellington | Where the content actually gets read |
+
+---
+
+### The skill pack, and what it is for
+
+`marketing-skills@marketingskills` v2.11.0 (Corey Haines), 50 skills, installed
+user-scope 2026-08-25. **Skills load at session start — restart before use.**
+
+**Every content skill reads `.agents/product-marketing.md` first** and only asks
+about what is missing. Without that file each one re-interrogates Wellington
+about audience, voice and positioning that CLAUDE.md and this file already
+answer. **It is a prerequisite, not an optional extra** — hence item P above.
+
+The `product-marketing` skill writes 12 sections; nearly all are already
+recorded and can be drafted rather than asked:
+
+| Section | Already answered in |
+|---|---|
+| Product overview | CLAUDE.md "WHAT THIS IS" |
+| Target audience | "entry-level South African, first remote job" |
+| Competitive landscape | paidproperly.co.za (model), hirezar.co.za (anti-model), Indeed / PNet / Careers24 |
+| Differentiation | every posting carries verbatim eligibility evidence; platform-led, not job-led |
+| Objections / anti-personas | *"is this another remote-work scam"* — the question this audience is actually asking |
+| Brand voice | no emojis, no padding, no fabrication; "Not published" is a valid answer |
+| Proof points | 836 published, every apply link checked, 14 platforms with a full content floor |
+| Goals | traffic first; monetisation deferred; referral links on all outbound |
+
+**Genuinely not recorded anywhere and worth asking him:** customer language (how
+South African jobseekers actually phrase this — "remote work from home South
+Africa"? "online jobs no experience"?), and whether he wants a personal byline
+on guides or the site as author.
+
+**The content skills, in the order they get used:**
+
+- **`content-strategy`** — topic coverage and what to write next.
+- **`copywriting`** — new guides, and the page copy that is still templated
+  (`/faq/`, `/contact/`, the category blurbs).
+- **`copy-editing`** — its "Seven Sweeps" is an editing pass over EXISTING copy,
+  which is the right tool for the two live guides. Note the first sweep is
+  clarity, not accuracy — **it does not check facts, so it does not replace the
+  verbatim-quote check.** Run the DB check first, then the sweeps.
+- **`social`** — repurposing each guide into posts. Its platform table
+  recommends LinkedIn/Twitter/Instagram/TikTok cadences that are wrong for this
+  audience; **the channels here are WhatsApp and Facebook groups** (7.1, 7.2).
+  Take its repurposing frameworks, not its platform defaults.
+- **`programmatic-seo`** for 6.1-6.3, **`schema`** for Phase 4, **`seo-audit`**
+  and **`ai-seo`** for a second pass once GSC has data.
+
+**The trap to hold on to.** These skills are generic SaaS marketing playbooks
+and they will happily generate confident prose about a platform. `guides_content.py`'s
+docstring exists because that already happened here once: a live guide named
+seven platforms as SA-eligible with no evidence in the DB, and invented micro1's
+"$50-$200 per hour". **A skill's output is a draft, not a fact. Every platform
+claim goes back through `companies.sa_quote` before it ships.**
 
 **Non-negotiable process, every phase:** build locally to inspect; **let the
 bot build and push** (local `jobs.db` is behind — check
