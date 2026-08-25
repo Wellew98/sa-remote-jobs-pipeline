@@ -1,6 +1,11 @@
 # PLAN — platform-category directory
 
-Updated 2026-08-24. Read `CLAUDE.md` first for rules, state and the traps.
+Updated 2026-08-25. Read `CLAUDE.md` first for rules, state and the traps.
+
+**Two plans live in this file.** The platform-directory work is below;
+the traffic roadmap is at **ORGANIC TRAFFIC** (phases 0-7, counts verified
+against the DB). Phases 1 and 2 shipped 2026-08-25; **Phase 0 is Wellington
+signing up for Search Console and blocks judging any of it.**
 
 ---
 
@@ -367,6 +372,388 @@ links keep working. Nothing gets unpublished. Unchanged since 08-21.
 VirtuHire (83 jobs), Hire Hangar (75), Cherry Assistant (22), Hire Overseas
 (11), Remote Raven (6), Scalesource (6), RAY AI (5), Globaltize, SupportYourApp,
 Staff Scout (all 0). Same process as #3.
+
+---
+
+## ORGANIC TRAFFIC — the plan (written 2026-08-25)
+
+Session goal was traffic. This is the whole roadmap, phase 0 to 7, with the
+inventory counts checked against the DB rather than guessed. **Phases 1 and 2
+were largely built the same day** — marked DONE below. Everything unmarked is
+open.
+
+### Ground truth, verified against `data/jobs.db` (local: 821 published, bot: 836)
+
+There is **no `validThrough`, `expires_at`, `job_location` or `apply_deadline`
+column.** Any expiry date is derived, which makes it a Rule 6 decision.
+
+| Field | Non-null of 821 | Note |
+|---|---|---|
+| `workplace_type` | 821, all `remote` | Rule 3 guarantees it |
+| `source`, `source_uid` | 821 | usable as schema `identifier` |
+| `sa_evidence`, `evidence_basis`, `summary` | 821 | `location_field` 502 / `quote` 319 |
+| `first_seen_at`, `last_seen_at` | 821, NOT NULL | |
+| `category` | 814 | 8 slugs |
+| `specialty` | 815 | free text, **2,911 distinct — unusable until normalised** |
+| `seniority` | 763 | Entry 132 |
+| `employment_type` | 726 | Full-time 525, Contract 110, Part-time 83, Freelance 8 |
+| `posted_at` | **627** | 194 undated |
+| `salary_min` | 263 | period: `mo` 258 / `hr` 8 / `yr` 5 |
+| `salary_zar_min` | **0** | column exists, never populated |
+| `job_countries` >=1 row | 772 | South Africa on 766; **0 of the 22 `global` rows** |
+| company `domain` | 220/220 | bare host, e.g. `ethos.com` |
+| company `logo_path` | 173/220 | 164 files on disk |
+
+**Supply is concentrated:** 821 jobs from 52 companies; 8 companies hold 719
+(Somewhere 425, Assist World 98, VirtuHire 83, Hire Hangar 69, Cherry Assistant
+22, Pavago 17, Hire Overseas 11, ReWorks 9). The other 44 average 1.9 each.
+
+**All 14 floored companies carry `sa_quote` + `pay_note` + `payment_methods` +
+`difficulty` + `signup_url`** (checked row by row); 6 also have `intake_note`.
+A 15th, `hiresava`, has an `sa_quote` but no `platform_category`, so it renders
+the pre-floor template.
+
+**Internal link graph, computed from the 1,743 built HTML files:**
+
+| Target | In-links |
+|---|---|
+| `/categories/{slug}/` | 51-98 (median 98) |
+| `/ai-training/`, `/agencies/` | 15, 14 |
+| `/testing/`, `/microtask/` | 4 each |
+| `/tutoring/`, `/transcription/`, `/freelance-marketplaces/`, `/developer-platforms/` | 3 each |
+| `/guides/{slug}/` | 3 and 2 |
+| `/companies/{slug}/` | median 2, min 1 |
+| `/privacy/`, `/terms/`, `/disclaimer/`, `/contact/` | **0** |
+
+The eight platform-category pages carry the site's entire thesis and have 3-15
+in-links each. No job, company, category or platform page links to a guide.
+`/privacy/`, `/terms/`, `/disclaimer/`, `/contact/` are built and live but
+unreachable from any page; `/contact/` is nevertheless in the sitemap.
+
+---
+
+### Phase 0 — Measurement. Nothing after this is judgeable without it.
+
+**Wellington's hour. Not started.** Do it before judging Phase 1.
+
+- **0.1 Google Search Console** — add as a **Domain** property (DNS TXT at
+  Cloudflare), not URL-prefix. Domain type is what unlocks the **Job postings**
+  enhancement report, the only feedback loop that shows whether Phase 1 landed.
+  Submit `sitemap.xml`, then URL-inspect three job pages for an authoritative
+  structured-data verdict.
+- **0.2 Bing Webmaster Tools** — import from GSC, one click. Feeds Copilot and
+  DuckDuckGo.
+- **0.3 Cloudflare Web Analytics** — Pages > sa-remote-jobs > Settings > Web
+  Analytics > Enable. **Leave `CF_ANALYTICS_TOKEN` unset** or every pageview is
+  counted twice (`build_site.py:127-134`).
+- **0.4 Do NOT add GA4.** Cookie consent and POPIA obligations for a metric
+  Cloudflare already gives.
+- **0.5 Freeze the baseline:** at 08-25 it is 939 sitemap URLs, 836 job pages,
+  0 valid JobPostings, 0 in GSC. Record impressions, clicks and "Job postings —
+  valid items" at day 0, 14, 42.
+
+**Unverified:** whether CF Web Analytics breaks out 821 distinct `/go/` paths or
+truncates path cardinality. The `/go/` interstitials are already the
+apply-click conversion metric; check after a week of data before building
+anything on top of them.
+
+---
+
+### Phase 1 — JobPosting structured data — **DONE 2026-08-25** (`3f6cecf`, `5e92543`)
+
+Before this, **no job page satisfied Google's required-property set**, so the
+site was never in the Google Jobs auction at all. That box sits above organic
+results and is entered on structured-data validity and freshness rather than
+domain authority — the one surface where 821 evidence-carrying listings can
+out-compete Indeed and PNet.
+
+Shipped, all inside `job_ld_json()`:
+
+- **1.1** `esc()` removed from inside the JSON (155 titles shipped a literal
+  `&amp;`). Output now escapes `<` so a `</script>` in a scraped description
+  cannot end the tag early.
+- **1.2** `datePosted` falls back to `first_seen_at`. Empty dates 193 -> 0.
+- **1.3** `jobLocation` deleted (it was `fmt_loc(sa_evidence)` — evidence
+  quotes, not addresses). `jobLocationType: TELECOMMUTE` on all 809.
+  `applicantLocationRequirements` sourced from `job_countries`, emitted on 760.
+  **Implemented as South Africa only, not the full country array** — 198
+  distinct free-text values on published rows include `LATAM` (37) and
+  `Latin America` (45), which are not countries. The ISO-3166 allowlist that
+  would let the full list ship is still open, and is a normalisation job.
+- **1.4** `employmentType` mapped to the enum; unmapped omits the key.
+  **Still open:** move the map beside `TYPE_SYNONYMS` in `normalise_jobs.py` so
+  both files share one vocabulary.
+- **1.5** `baseSalary` now clears `pay_is_plausible()` — the same gate the
+  visible page uses. It did not before, and one live listing paying **$15-$27
+  per completed task** was telling Google **$15-$27 per month**. Currency is
+  never assumed and `unitText` is never defaulted.
+- **1.6, 1.7** `hiringOrganization.url` / `.logo` / `.sameAs`, and `identifier`
+  from `source` + `source_uid` so Google can de-duplicate against the source
+  board instead of collapsing us.
+- **1.8** `validThrough` = `last_seen_at + expire_jobs.MAX_AGE_DAYS`, imported
+  so the two cannot drift. **Clamped:** if the window has already closed on a
+  still-published job, the field is omitted — that state means
+  `degraded_sources()` skipped the row, so we do not know the expiry, and a
+  past date would tell Google the job is dead while the page still shows it.
+  The count prints at the end of every build grouped by source, so a degraded
+  scraper announces itself instead of quietly shrinking the Jobs footprint.
+- **1.9** `directApply: false` — applications happen on the employer's site.
+
+**Still open from Phase 1:** the `len(desc) < 300` gate is correct and stays,
+but the 12 affected slugs should print in the build summary next to
+`IMPLAUSIBLE_PAY` (1.10). A silent gate is a bad diagnostic. Also worth a
+regression test asserting *every `baseSalary` in the built output corresponds
+to a page that renders a pay figure* — that divergence is invisible to
+screenshots, which is this site's normal verification method.
+
+**Do not judge before day 42.** Google typically takes 2-6 weeks to surface a
+new job board, and indexing 836 pages on a zero-authority domain is itself the
+constraint.
+
+---
+
+### Phase 2 — `page()` head — **DONE 2026-08-25** (`3f6cecf`, site repo `4ef68d7a`)
+
+- **2.1** Open Graph + Twitter Card on all 921 pages. **WhatsApp is the
+  constraint, not Facebook** — it is how this audience actually passes jobs
+  around, it needs an absolute `og:image` URL, and it silently drops images
+  much over ~300 KB. Tags reuse `page()`'s raw title/desc and escape once; the
+  already-escaped versions would reproduce the `&amp;amp;` bug.
+- **2.2** One static 1200x630 card at `/assets/og-default.jpg`, **52 KB JPEG**
+  (the PNG was 418 KB and would have killed the preview). Carries no job
+  counts — these get cached for a long time and a stale figure on an image
+  nobody can re-render is exactly the drift Rule 6 exists to prevent.
+- **2.3** Full favicon set. `/favicon.ico` was a live 404. Generated from
+  `LOGO_SVG` by `scripts/make_brand_assets.py` (dev tool, Playwright
+  interpreter, not in the pipeline).
+- **2.4** `preconnect` for both font origins. **Still open:** ten font files
+  across three families is too many — audit `style.css` for which weights are
+  actually used and drop the rest.
+- **2.5 Still open:** no `_headers` in `site-output/`. Immutable caching for
+  `/assets/*` (already cache-busted with `?v={BUILD_TS}`), plus
+  `X-Frame-Options` and `Permissions-Policy`.
+- **2.6 Deliberately skipped:** no `hreflang` (single language, single market —
+  noise). `page()` now takes a `robots=` argument but it is applied to nothing;
+  the tier-C `noindex` is its own item.
+- **2.7 Also open:** `og:image:alt`.
+
+---
+
+### Phase 3 — Sitemap. About an hour, not started.
+
+`build_sitemap()` stamps all 939 URLs with the same `datetime.now()` every
+night. A sitemap claiming every page changed last night, every night, is one
+Google learns to ignore — and it throws away the one genuine freshness signal a
+job board has.
+
+Per-URL `lastmod`, all from data on hand: job pages -> `last_seen_at`; company
+pages -> `MAX(last_seen_at)` of their published jobs, falling back to
+`updated_at` / `verified_at` for the 20 with none; category and
+platform-category pages -> `MAX(last_seen_at)` of members; guides -> the
+`date` in `guides_content.POSTS`; static pages -> a constant, or omit.
+
+Also: **drop `/contact/` from the sitemap** until it has content (a 3 KB stub
+with zero in-links submitted for indexing is a thin-content signal for
+nothing), same for `/faq/` unless 6.6 fills it. And in `build_redirects()`, the
+eight doorway rules point at `/jobs/`, which itself redirects to `/categories/`
+— a 301 -> 301 chain. Point them straight at `/categories/`.
+
+---
+
+### Phase 4 — Schema beyond JobPosting. Not started, except 4.5.
+
+- **4.1 `FAQPage` on the 14 platform pages — highest value here, and it needs
+  no new prose.** `build_platform_page()` already renders four literal
+  questions as `<h2>`s: *"Can a South African join?"*, *"What it pays"*, *"How
+  the money reaches you"*, *"How hard is it to get in?"* The answers are
+  `sa_quote`, `pay_note`, `payment_methods`, `intake_note`/`difficulty` — and
+  all 14 floored companies have all five fields. **Safe under the verbatim rule
+  by construction:** build it from the identical variables in the identical
+  function, never re-query, and the markup cannot say anything the page does
+  not. Intent match is exact — "does Upwork accept South Africans", "how does
+  Superprof pay you in South Africa". Judge it on platform-page impressions,
+  not on whether rich results display; Google has narrowed FAQ display to
+  authoritative sites.
+- **4.2 `Organization` + `WebSite` on the homepage.** The precondition for
+  "SA Remote Jobs" ever resolving as a brand entity. **Skip `SearchAction`** —
+  there is no on-site search and claiming one is a fabrication of its own kind.
+- **4.3 `BreadcrumbList`** on job, company and category pages. Google renders
+  breadcrumbs in place of the URL on mobile, a real CTR gain on a path like
+  `/jobs/senior-executive-assistant-somewhere-a3f2/`. **Ship the JSON-LD before
+  the visible markup** — JSON-LD needs no CSS, so it skips the cross-repo dance
+  entirely, and Google accepts it without a visible trail.
+- **4.4 `ItemList`** on `/categories/{slug}/`, `/companies/` and the eight
+  platform-category pages. Cheap, marginal, same pass as 4.3.
+- **4.5 `BlogPosting` on the guides — DONE 2026-08-25**, along with the
+  `esc(post['title'])` double-escape in `build_guide_page()` that was latent
+  until a guide title contained an `&`.
+
+---
+
+### Phase 5 — Internal linking. Free PageRank currently thrown away. Not started.
+
+- **5.1 Homepage -> the 7 individual `/categories/{slug}/` pages.** It links to
+  `/categories/` and the platform-category pages, but to zero job-category
+  pages. **This is the same edit as "Browse by Category at the top, sliced by
+  platform category"** already open above — do both in one pass.
+- **5.2 Job page -> guides. The single largest link-equity redistribution
+  available, and about a dozen lines.** 821 pages link to a guide zero times.
+  Link the AI-training guide from `ai-data-training` roles and the "what can
+  South Africans actually get" guide from everything else. It also fixes a
+  reader problem: someone on their first remote-job search lands on a listing
+  with nowhere to learn how any of it works.
+- **5.3 Company/platform page -> its jobs' categories.** Somewhere spans 8
+  categories at 22-115 jobs each.
+- **5.4 Category page -> populated platform-category pages.** This is what
+  lifts those eight off 3-15 in-links. Link only populated ones —
+  `/support-platforms/` is deliberately empty under Rule 1.
+- **5.5 Footer -> `/privacy/`, `/terms/`, `/disclaimer/`, `/contact/`.** Zero
+  in-links today. Beyond crawlability, visible policy and contact links are an
+  E-E-A-T signal, and *"is this site legitimate or another remote-work scam"*
+  is the exact question this audience is asking. Cheap trust.
+- **5.6 Visible breadcrumbs** — after 4.3, and only once the CSS is in the site
+  repo.
+- **5.7 "Similar {category} roles"** from other companies. "More from
+  {company}" already exists, but Somewhere holds 425 of 821 jobs, so
+  company-siblings alone keeps half the site linking only to itself.
+
+---
+
+### Phase 6 — Content and programmatic SEO that cannot breach the verbatim rule.
+
+**The safety principle.** The verbatim rule binds claims about *a named
+platform's stance on South Africans*. It does not bind (a) counts computed from
+the DB at build time, (b) a job's own attributes, (c) generic descriptions of
+what a role type involves — `CATEGORY_BLURBS` is already exactly this pattern
+and its comment says why. **Every template below stays inside (a), (b), (c),
+and none names a platform's SA stance in generated prose.**
+
+The structural protection: a generated page renders counts and listings, and
+quotes `sa_quote`/`sa_evidence` only through the helpers that read straight
+from the DB. **A programmatic page must never contain a hand-written sentence
+about a specific platform.** That is what went wrong in the guides, and a
+template that can only interpolate DB values cannot repeat it.
+
+- **6.1 `/categories/{slug}/entry-level/` — the best intent match on the site**,
+  given the stated ideal user. Inventory: admin-VA 46, sales-BD 44,
+  customer-support 12, marketing 8, finance 8, design 5. **Six pages clearing a
+  >=5 gate.** software-IT has 2 and ai-data-training 4 — they must NOT get a
+  page. Enforce the minimum in code, as `build_categories_index()` already does
+  with `>= 3`, and let a page vanish when it drops below. **That gate is what
+  keeps this from being doorway pages.**
+- **6.2 `/categories/{slug}/with-pay/`** — admin 69, sales 60, marketing 43,
+  software-IT 30, finance 30, support 12, design 11. Seven pages. 558 of 821
+  postings publish no figure, so a page showing only those that do is a real
+  service, not a slice for its own sake.
+- **6.3 `/categories/{slug}/part-time/`** — admin-VA 43, marketing 11, finance
+  9, sales 9, design 5. Five pages. Students and second-income seekers.
+- **6.4 Skill/tool pages — curated allowlist of ~15-20, never auto-generated.**
+  76 skills clear 20 jobs but the head terms are worthless as queries
+  (`communication` 261, `attention to detail` 65). The searchable ones are
+  tools: Excel 86 combined, HubSpot 79, SEO 46, Canva 44, cold calling 43,
+  video editing 37, Salesforce 36, appointment setting 34, Python 32.
+  **`job_skills` needs case-folding and deduping first** — that is a
+  prerequisite in `normalise_jobs.py`, not an afterthought.
+- **Do NOT build `/specialty/` pages** — 2,911 distinct free-text values with
+  `Sales` / `Sales and Business Development` / `Sales Development` as three
+  separate strings. Normalisation project first.
+- **6.5 Do NOT build company x category pages.** 20 combos clear 8 jobs but 8
+  are Somewhere, and they would near-duplicate both the company page and the
+  category page.
+- **6.6 Fill `/faq/`** (currently a 3 KB stub, in the sitemap). Answer from the
+  DB: how many platforms are verified and what "verified" means here, whether
+  the site charges (no), whether it is the employer (no), how eligibility is
+  decided, how often listings are re-checked (21 days), what "over a year old"
+  means on a listing. Every answer traces to a rule or number that exists. Then
+  mark it up with `FAQPage`. Same for the other stubs.
+- **6.7 Guides — highest ceiling, needs the most discipline.** Two posts is not
+  a content programme, but `guides_content.py`'s docstring records what happens
+  when this is done carelessly. **The fix is structural: counts and figures in
+  guide bodies must be computed at build time, not typed.** Today's guide says
+  "830 listings"; the DB says 821 local / 836 live. **It is already drifting
+  again.** Give `POSTS` a token-substitution pass so `{{total_published}}`,
+  `{{category_count:admin-virtual-assistance}}` render from the DB — that turns
+  a known weakness into a structural guarantee and makes new guides cheap and
+  safe.
+  Safe topics, in intent order: how to tell a remote-work scam from a real
+  listing; what "remote" actually means on a job ad and why it usually excludes
+  South Africans; how to read an eligible-countries field; entry-level work
+  with no experience; what remote pay actually looks like on this board (all
+  figures computed). **Payment-rail articles stay absent** — they need
+  Wellington's review.
+
+---
+
+### Phase 7 — Off-site distribution.
+
+Organic search on a young domain with no backlinks is slow no matter how good
+1-6 are. The fastest realistic traffic is not search; it is the sharing
+behaviour Phase 2 exists to serve.
+
+- **7.1 WhatsApp-first sharing.** Now that OG is fixed, add a share button on
+  job and platform pages (`https://wa.me/?text=...`). Highest-leverage off-site
+  item.
+- **7.2 Facebook Groups.** SA job-seeking groups are large and active in a way
+  LinkedIn is not for entry-level. Post value, not links: "12 admin roles this
+  week that name South Africa in the posting", link once. **Wellington's own
+  account — never sign him up for anything.**
+- **7.3 A weekly digest — do NOT build unasked.** Every ingredient exists, but
+  no email lists until there is real traffic.
+- **7.4 The AI-crawler finding — CORRECTED 2026-08-25.** Cloudflare prepends a
+  managed block to `robots.txt` that is not in either repo. It blocks the
+  **training** crawlers only: `GPTBot`, `ClaudeBot`, `CCBot`, `Google-Extended`,
+  `Applebot-Extended`, `Amazonbot`, `Bytespider`, `meta-externalagent`. The
+  **citation** agents are all allowed — `OAI-SearchBot`, `ChatGPT-User`,
+  `PerplexityBot`, `Claude-SearchBot`, `Claude-User`, plus `Googlebot` and
+  `Bingbot`. An earlier draft of this plan said the block "closes off ChatGPT /
+  Claude / Perplexity citation entirely"; **that was wrong.** A chatbot asked
+  "which platforms accept South Africans" can already fetch and quote the site.
+  What is refused is training use, stated as an explicit rights reservation
+  (`search=yes, ai-train=no, use=reference`). **That is the right setting;
+  nothing to change.** Worth knowing it is a dashboard toggle — if it is ever
+  switched off the reservation disappears with no commit anywhere to show it.
+- **7.5 Do not buy links, swap directories, or spin up satellite sites.** A
+  site whose whole value proposition is "we do not fabricate" cannot afford a
+  link profile that looks bought.
+- **7.6 Digital PR, later.** The linkable asset here is the honest negative
+  finding — *"of 821 remote listings open to South Africans, 558 publish no pay
+  figure at all"*, or *"Prolific, the platform every list recommends, does not
+  accept South African residents"*. Checkable, publishable, the sort of thing a
+  South African careers publication would cite. Needs 6.7 first so the numbers
+  are computed and can be stood behind.
+
+---
+
+### Sequencing from here
+
+| # | Item | Effort | Leverage |
+|---|---|---|---|
+| **0** | **GSC + Bing + CF Analytics** | 1 hr, Wellington | **Blocks everything — nothing below is judgeable without it** |
+| 3 | Per-URL `lastmod` + redirect chain | 1 hr | Restores the freshness signal |
+| 5 | Internal linking (5.2 first) | ~half a day | Free redistribution; closes the Browse-by-Category item |
+| 4 | FAQPage on 14 platform pages, Organization, breadcrumb JSON-LD | ~half a day | Entity + exact intent match, zero new prose |
+| 6 | Programmatic templates, `/faq/`, guide token-substitution | multi-session | The compounding asset |
+| 7 | WhatsApp share button, groups | ongoing | Fastest actual visitors |
+
+**Non-negotiable process, every phase:** build locally to inspect; **let the
+bot build and push** (local `jobs.db` is behind — check
+`curl -s https://saremotejobs.co.za/sitemap.xml | grep -c /jobs/` against the
+local count first); **CSS to the site repo BEFORE markup goes to the pipeline
+repo**; ASCII-only in `print()`; no emojis in any generated page; screenshot a
+real rendered page before claiming anything is done.
+
+### Not verified — treat as open questions
+
+- **Whether any job page passes Google's Rich Results Test.** The Phase 1 work
+  was assessed against Google's documented required-property set, not their
+  validator. Phase 0.1 makes it authoritative.
+- **Whether the site is indexed at all today**, and at what volume.
+- **Whether CF Web Analytics reports 821 distinct `/go/` paths** or truncates.
+- **Actual search volume** for any Phase 6 template. Inventory counts are from
+  the DB; the intent judgements are reasoning, not keyword data.
+- **Every number here is the local 821-job snapshot**, against the bot's 836.
+  Directionally identical, but **any figure that ships into page copy must be
+  computed at build time, never transcribed from this document.**
 
 ---
 
