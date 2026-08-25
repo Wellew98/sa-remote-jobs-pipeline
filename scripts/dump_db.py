@@ -103,12 +103,29 @@ def main():
         cols = [c for c in RAW_HASH_COLS if c in have_raw]
         collist = ",".join(f'"{c}"' for c in cols + ["payload"])
         rows = 0
-        for row in conn.execute("SELECT %s FROM raw_jobs"
-                                % ",".join(f'"{c}"' for c in cols)):
+        # ONLY rows already normalised. The payload is written empty, so a row
+        # is safe to dump exactly when nothing will ever read that payload -
+        # which is true only when normalised_hash matches content_hash. Dumping
+        # everything (the first cut of this, 2026-08-24) put 647 still-pending
+        # rows into the restore with payload='', and normalise_jobs.py then hit
+        # json.loads('') and killed the whole source's pass: ALX Africa died
+        # that way on the first green Actions run. A pending row is better left
+        # out entirely - absent from the dump, the scraper sees it as new and
+        # stores the real payload.
+        for row in conn.execute(
+                "SELECT %s FROM raw_jobs WHERE normalised_hash IS NOT NULL "
+                "AND normalised_hash = content_hash"
+                % ",".join(f'"{c}"' for c in cols)):
             vals = ",".join(_lit(v) for v in row) + ",''"
             lines.append(f'INSERT INTO "raw_jobs" ({collist}) VALUES ({vals});')
             rows += 1
-        counts["raw_jobs (hashes)"] = rows
+        counts["raw_jobs (normalised)"] = rows
+        pending = conn.execute(
+            "SELECT count(*) FROM raw_jobs WHERE normalised_hash IS NULL "
+            "OR normalised_hash != content_hash").fetchone()[0]
+        if pending:
+            print("  %-16s %d rows omitted (still pending; the scrapers refill "
+                  "them with real payloads)" % ("raw_jobs pending", pending))
     else:
         print("  WARNING: raw_jobs not found - a cold start will re-normalise everything")
 

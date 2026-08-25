@@ -398,7 +398,23 @@ REQUIREMENTS:
 
 def _normalise_one(row, db):
     raw_id, source_uid, payload, content_hash, raw_url = row
-    raw_data = json.loads(payload)
+    # One unreadable payload used to raise straight out of the worker thread,
+    # through future.result(), and abort the whole source's pass - 2 pending
+    # ALX Africa rows took down that source's entire normalise step on
+    # 2026-08-24. Reject the row, keep the source running. An empty payload
+    # means the row came from a dump_db restore and the scraper has not yet
+    # refilled it; it will be picked up on the next run.
+    try:
+        raw_data = json.loads(payload) if payload else None
+    except ValueError as e:
+        raw_data = None
+        payload_err = str(e)
+    else:
+        payload_err = None
+    if raw_data is None:
+        return {"raw_id": raw_id, "source_uid": source_uid,
+                "error": "unreadable payload (%s) - scraper will refill it"
+                         % (payload_err or "empty")}
 
     remote = raw_data.get("remote", None)
     workplace = str(raw_data.get("workplace", "")).lower()
