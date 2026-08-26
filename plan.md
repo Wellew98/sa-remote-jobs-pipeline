@@ -134,9 +134,15 @@ and the *hand-written copy* lying.
   decided what to do with them** — see NEXT SESSION.
 
 ### What did NOT get done
-- **VirtuHire fails in CI** with `JSONDecodeError` (non-JSON response) while
-  working fine locally the same hour. Looks like IP-based blocking of GitHub's
-  range, **not proven**.
+- **VirtuHire "fails" in CI — DIAGNOSED 2026-08-26, not IP blocking.** The old
+  note here blamed `JSONDecodeError` on IP-based blocking of GitHub's range.
+  Wrong. The log shows the fetch succeeds (`Total in raw_jobs: 118`), the
+  acceptance test passes (`PASS: Median description >= 800`), and only then the
+  crash: a debug `--- SAMPLE PAYLOADS ---` block doing `json.loads(payload)` on
+  an empty payload. Empty payloads are expected in CI because the cache-chain DB
+  was written by `dump_db.py`, which stores `payload=''` for rows where
+  `normalised_hash = content_hash`. Locally the payloads are real, so it never
+  reproduced there. Fixed 2026-08-26 by guarding the block.
 - The 88 Sourcing Unit listings are still published as ordinary jobs.
 - 31 published jobs have never had a link verdict; 4 sit on a dead-link streak.
 - 558 of 830 published jobs still carry no pay figure at all.
@@ -892,7 +898,11 @@ real rendered page before claiming anything is done.
 
 ## Small open items
 
-- **Move the daily run out of DeepSeek's peak window** (06:00–10:00 UTC). Unchanged since 08-21, no code change needed.
+- ~~Move the daily run out of DeepSeek's peak window (06:00-10:00 UTC)~~
+  **CLOSED 2026-08-26 as obsolete.** DeepSeek is `"paid": True` and unreachable
+  without `allow_paid` (`scripts/llm_provider.py`); all inference is free-tier
+  Gemini, and the cron has been `0 11 * * *` (outside the window) throughout.
+  There was never anything to move.
 - 26 published jobs have `category` NULL (target was under 10). Unchanged.
 - Task Scheduler reliability — broken before 08-21, still untouched.
 - `update_pipeline.py` pushes `site-output/` nightly but never commits the code

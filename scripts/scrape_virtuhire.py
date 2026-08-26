@@ -207,10 +207,18 @@ def main():
     else:
         print(f"FAIL: Median description {median_desc:.0f} < 800 [FAIL]")
 
-    # Print 3 sample payloads
+    # Print 3 sample payloads. Debug output only: the CI database comes from the
+    # cache chain, where dump_db.py writes payload='' for settled rows
+    # (normalised_hash = content_hash). json.loads('') crashes, which failed
+    # every nightly from 08-25 to 08-26 AFTER the scrape had succeeded and
+    # passed its acceptance test. Guard it; an empty payload is expected there,
+    # not a network problem.
     print("\n--- SAMPLE PAYLOADS ---")
     samples = db.execute("SELECT payload FROM raw_jobs WHERE source=? ORDER BY id LIMIT 3", (source,)).fetchall()
     for i, (payload,) in enumerate(samples):
+        if not payload:
+            print(f"\n--- Job {i+1}: (empty payload - row already normalised; nothing to show)")
+            continue
         data = json.loads(payload)
         print(f"\n--- Job {i+1}: {data['title']} ---")
         print(f"  Country: {data.get('location',{}).get('country','?')}")
