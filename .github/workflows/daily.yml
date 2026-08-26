@@ -105,6 +105,21 @@ jobs:
           git diff --cached --quiet || git commit -m "Auto-update $(date -u +%F)"
           git push
 
+      # Verify the push actually DELIVERED. Cloudflare Pages deploys async, so
+      # this polls the live sitemap until it matches the build that just ran,
+      # then checks key pages and a sampled job page. A network blip exits 2
+      # (unknown) rather than crying shrink. See scripts/smoke_test.py.
+      # continue-on-error: a failed smoke test must mark the run degraded and
+      # be impossible to miss in the log, but must not eat the cache that the
+      # next run restores from (actions/cache saves only on success).
+      - name: Post-deploy smoke test
+        if: success()
+        continue-on-error: true
+        run: |
+          python scripts/smoke_test.py \
+            --base https://saremotejobs.co.za \
+            --sitemap site-output/sitemap.xml
+
       # curated.sql is the only versioned copy of the normalised layer, and
       # runs.md is the entire alerting story. Both are committed every run.
       - name: Commit the data snapshot and run log

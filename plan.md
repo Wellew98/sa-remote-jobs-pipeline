@@ -904,7 +904,8 @@ real rendered page before claiming anything is done.
   Gemini, and the cron has been `0 11 * * *` (outside the window) throughout.
   There was never anything to move.
 - 26 published jobs have `category` NULL (target was under 10). Unchanged.
-- Task Scheduler reliability — broken before 08-21, still untouched.
+- ~~Task Scheduler reliability~~ **CLOSED 2026-08-26 — the `SAJobsUpdate` backup
+  task was disabled** (see CLAUDE.md open item 7 for why). No second writer exists now.
 - `update_pipeline.py` pushes `site-output/` nightly but never commits the code
   repo, so `data/curated.sql` regenerates each run (step 4b) and sits
   uncommitted. This session's commits were all manual. Wellington has not

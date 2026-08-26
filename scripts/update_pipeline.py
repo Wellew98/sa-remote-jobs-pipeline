@@ -74,6 +74,41 @@ COMPANY_SCRAPERS = [
      "source": "ray_ai"},
 ]
 
+# --- Registry self-check (added 2026-08-26) ---------------------------------
+# A scraper that exists on disk but appears in no schedule goes stale after one
+# manual run while the pipeline keeps reporting healthy - that has happened
+# twice, which is why COMPANY_SCRAPERS exists at all. This turns the
+# convention into an assertion: every scripts/scrape_*.py must be scheduled by
+# COMPANY_SCRAPERS or one of the fixed stages run in main(), or be explicitly
+# RETIRED with a reason. Runs at import so it fails fast, before any scraping.
+RETIRED_SCRAPERS = {
+    # Both Mercor scrapers retired per DECISION 4 (2026-08-22): platforms get a
+    # page, not a job feed, so their boards are not scraped any more. The files
+    # stay on disk (their fetch paths are reusable); these entries are what
+    # keeps them from failing the check. Found unscheduled by this very check
+    # on its first run - v2 had been silently idle since 08-22.
+    "scrape_mercor.py",
+    "scrape_mercor_v2.py",
+}
+_FIXED_STAGES = {"scrape_virtuhire.py", "scrape_workable_search.py"}
+
+def registry_self_check():
+    import glob
+    on_disk = {os.path.basename(p) for p in glob.glob(
+        os.path.join(SCRIPTS, "scrape_*.py"))}
+    scheduled = _FIXED_STAGES | {c["script"] for c in COMPANY_SCRAPERS}
+    unscheduled = on_disk - scheduled - RETIRED_SCRAPERS
+    if unscheduled:
+        raise SystemExit(
+            "REGISTRY SELF-CHECK FAILED: these scrapers exist on disk but are "
+            "in neither COMPANY_SCRAPERS nor the fixed stages nor RETIRED - "
+            "they would silently go stale: " + ", ".join(sorted(unscheduled)))
+    print(f"Registry self-check: {len(on_disk)} scrapers on disk, "
+          f"{len(scheduled)} scheduled, {len(RETIRED_SCRAPERS)} retired. OK.")
+
+registry_self_check()
+
+
 def load_env():
     """Load DEEPSEEK_API_KEY from .env without third-party deps."""
     env_path = os.path.join(BASE, ".env")

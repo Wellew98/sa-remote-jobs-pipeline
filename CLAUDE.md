@@ -315,13 +315,18 @@ See `plan.md` for the detail. Headlines:
    session — only the role-count math inside that section got fixed (it was
    silently showing 0 for AI Training instead of the 9 absorbed roles).
 5. Tier-C long tail (~130 employers) still needs demoting and `noindex`.
-6. ~~Daily run moves to GitHub Actions.~~ **DONE — it is the primary now** and
-   has completed once. Windows `SAJobsUpdate` is the backup, reconfigured so a
-   sleeping laptop stops killing it (`StartWhenAvailable` on, battery
-   restrictions off, 2 retries). **Watch the next scheduled run restores from
-   cache** rather than rebuilding cold; if it is quick, drop `timeout-minutes`
-   330 → ~120.
-7. Task Scheduler reliability was already broken before this session and is untouched.
+6. ~~Daily run moves to GitHub Actions.~~ **DONE — it is the primary now.**
+   Three consecutive successes (47m25s, 35m08s, 37m45s), warm cache each time;
+   `timeout-minutes` dropped to 120 on 08-26.
+7. ~~Task Scheduler reliability~~ **The Windows `SAJobsUpdate` backup task was
+   DISABLED on 2026-08-26, deliberately.** It fired daily with no `--skip-push`
+   and its push path had no `git pull`, so each morning it tried to push a build
+   made from a stale tree (821 jobs vs the bot's 854). Only origin being ahead
+   caused the rejection — one force-push away from reverting the live site.
+   **A flaky second writer that cannot pull is worse than no backup.** If a
+   backup is ever wanted again: it must pull first and must never push a build
+   from a DB that is behind origin. The task remains defined but disabled; the
+   timeout item in item 6 was done in the same pass.
 8. `update_pipeline.py` pushes `site-output/` nightly but **never commits the code repo**, so `data/curated.sql` regenerates each run (step 4b) and sits uncommitted. Wellington has not decided whether an unattended job should push to his repo.
 9. Remote Raven: three of its apply links died in the 2026-08-21 gate, and its page still cites a 410 posting as eligibility evidence. A pattern now, not a one-off.
 10. ~~88 job titles carry an `SU - ` prefix.~~ **Resolved: SU = Sourcing Unit**,
