@@ -672,6 +672,56 @@ PLATFORMS = [
         ),
         signup_url="https://www.upwork.com/nx/signup",
     ),
+    # Researched 2026-08-26. RemoExperts operates at rex.zone (legal entity
+    # "Remoexperts Inc." per their Terms of Use) - NOT remoexperts.com. They
+    # publish no supported/excluded-country list and never name South Africa;
+    # the evidence is their explicit global-inclusion policy, quoted verbatim
+    # from three separate pages of their own site plus per-job "Available in -
+    # All Countries" fields. Framing follows Rule 1: quote what they say, say
+    # plainly that SA is never named.
+    dict(
+        slug="remoexperts", name="RemoExperts",
+        platform_category=CATEGORY_AI_TRAINING,
+        domain="rex.zone", kind="platform", tier="B",
+        difficulty="medium",
+        description=(
+            "AI-training platform (\"REX\", legal entity Remoexperts Inc.) where "
+            "experts do LLM evaluation, annotation and similar project work. A "
+            "bachelor's degree is required for all contributors, there is a one-shot "
+            "entry exam with no retakes, and VPN use is prohibited. Pay is monthly."
+        ),
+        sa_quote=(
+            "RemoExperts never names South Africa anywhere on its site - it publishes "
+            "no country list at all. What its own pages do say: \"Can I sign up if I am "
+            "not in the US? Yes. REX welcomes talents globally unless restricted by the "
+            "project.\" (rex.zone/faqs); \"from any country, any time zone\" (homepage); "
+            "\"This Agreement applies to all users worldwide, regardless of nationality, "
+            "place of residence, or payment method\" (Terms of Use, section 2); and live "
+            "postings marked \"Available in - All Countries\". The only geographic "
+            "exclusion in their Terms is standard US-sanctions language, which does not "
+            "affect South Africa."
+        ),
+        evidence_urls=[
+            "https://www.rex.zone/faqs",
+            "https://www.rex.zone/contact-us/terms-of-use",
+            "https://www.rex.zone/open-opportunities/68cba7d19ab885c7b2b3cf47",
+        ],
+        pay_note=(
+            "Their own postings state \"$30 - $65 USD per hour\" (Generalist AI Trainer) "
+            "and \"USD $80 - 120/Day, dependent on actual skills and experience\" "
+            "(Repo-based Code Annotator). The FAQ adds only that rates depend on project "
+            "complexity, skill level, region and accuracy performance."
+        ),
+        payment_methods=(
+            "Per their FAQ: \"REX currently supports: Stripe, Payoneer, Wise\", paid "
+            "typically monthly."
+        ),
+        intake_note=(
+            "Bachelor's degree required for every contributor; one entry exam with no "
+            "retakes; persona identity verification; VPN use prohibited."
+        ),
+        signup_url="https://portal.rex.zone/signup",
+    ),
 ]
 
 ALLOWED_DIFFICULTY = {"easy", "medium", "hard"}
