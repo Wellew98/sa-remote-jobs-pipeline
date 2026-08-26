@@ -171,9 +171,16 @@ def nav(current_slug=""):
 </div></header>"""
 
 def footer():
+    # 5.5: the policy pages gained footer links on 2026-08-26. They had ZERO
+    # in-links before, which is why /contact/ had been dropped from the
+    # sitemap - a footer link changes that premise (flagged for the report,
+    # sitemap re-add is Wellington's call). Visible policy + contact links are
+    # also the cheapest E-E-A-T signal there is, and "is this site legitimate
+    # or another remote-work scam" is this audience's actual question.
     return f"""<footer class="footer"><div class="container"><div class="footer__grid">
 <div><h4>SA Remote Jobs</h4><p>Connecting South Africans with remote work that pays in foreign currency. Every apply link checked before publishing.</p></div>
 <div><h4>Browse</h4><ul><li><a href="{PLATFORM_BROWSE[0]}">{PLATFORM_BROWSE[1]}</a></li><li><a href="/companies/">Companies</a></li><li><a href="/categories/">Categories</a></li><li><a href="/guides/">Guides</a></li><li><a href="/about/">About</a></li><li><a href="/faq/">FAQ</a></li></ul></div>
+<div><h4>Legal</h4><ul><li><a href="/privacy/">Privacy Policy</a></li><li><a href="/terms/">Terms &amp; Conditions</a></li><li><a href="/disclaimer/">Disclaimer</a></li><li><a href="/contact/">Contact</a></li></ul></div>
 <div><h4>Contact</h4><p><a href="mailto:hello@saremotejobs.co.za">hello@saremotejobs.co.za</a></p></div>
 </div><div class="footer__bottom">&copy; {SITE['year']} SA Remote Jobs.</div></div></footer>"""
 
@@ -487,6 +494,46 @@ def ld_script(payload):
     scraped description cannot terminate the tag early."""
     body = json.dumps(payload, ensure_ascii=False).replace("<", "\\u003c")
     return ("\n<script type=\"application/ld+json\">\n%s\n</script>") % body
+
+
+def breadcrumb_ld(items):
+    """BreadcrumbList JSON-LD from (name, path) pairs. Phase 4.3.
+
+    Mirrors the page's own visible navigation - never a trail the page does
+    not also offer a human. Values pass through json.dumps inside
+    ld_script(); nothing here is esc()'d (ground rule 4)."""
+    return ld_script({
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {"@type": "ListItem", "position": i + 1, "name": name,
+             "item": SITE["domain"] + path}
+            for i, (name, path) in enumerate(items)
+        ],
+    })
+
+
+def itemlist_ld(name, items):
+    """ItemList JSON-LD from (name, path) pairs - Phase 4.4. Cheap markup for
+    list-shaped pages; the items are the very cards the page renders."""
+    return ld_script({
+        "@context": "https://schema.org",
+        "@type": "ItemList",
+        "name": name,
+        "itemListElement": [
+            {"@type": "ListItem", "position": i + 1,
+             "url": SITE["domain"] + path}
+            for i, (_name, path) in enumerate(items)
+        ],
+    })
+
+
+def whatsapp_share_link(text, url):
+    """wa.me share URL. Phase 7.1 - this audience shares via WhatsApp, so give
+    the page a button that opens a prefilled message. Text stays plain (wa.me
+    encodes nothing itself); quote() makes it a safe query value."""
+    from urllib.parse import quote
+    return "https://wa.me/?text=" + quote(f"{text} {url}")
 
 
 THIN_JOB_LD = []  # (slug, title) - job_ld_json() emitted nothing because the
@@ -1019,6 +1066,19 @@ def build_home(jobs, companies, categories, guide_posts):
     total = len(jobs)
     company_count = len(companies)
 
+    # ── Organization + WebSite JSON-LD (Phase 4.2) ──
+    # The precondition for "SA Remote Jobs" resolving as a brand entity.
+    # Deliberately NO SearchAction potentialAction: there is no on-site search,
+    # and declaring one would be a fabrication of its own kind.
+    home_ld = ld_script([
+        {"@context": "https://schema.org", "@type": "Organization",
+         "name": SITE["name"], "url": SITE["domain"] + "/",
+         "logo": SITE["domain"] + "/assets/icon-512.png",
+         "email": "hello@saremotejobs.co.za"},
+        {"@context": "https://schema.org", "@type": "WebSite",
+         "name": SITE["name"], "url": SITE["domain"] + "/"},
+    ])
+
     verified = [c for c in companies if is_verified(c)]
     verified_count = len(verified)
 
@@ -1098,7 +1158,31 @@ def build_home(jobs, companies, categories, guide_posts):
 <div class="sec-head"><div class="sec-head__text"><h2>Browse by platform category</h2>
 <p>Every platform checked against its own site before it appears here.</p></div>
 <a href="/platforms/" class="sec-head__link">All categories &rarr;</a></div>
-<div class="cat-grid">{''.join(cat_blocks)}</div></div></section>"""
+<div class="cat-grid">{''.join(cat_blocks)}</div>
+<p class="job-fineprint" style="margin-top:18px">Looking by role type instead?
+{' &middot; '.join('<a href="/categories/%s/">%s</a>' % (s, esc(CATEGORY_LABELS[s])) for s in CATEGORY_SLUGS if s not in ABSORBED_JOB_CATS and categories.get(s, 0) >= 3)}</p>
+</div></section>"""
+
+    # AI Training gets its own section (Wellington, asked 2026-08-24): the
+    # absorbed roles belong to it, and its platforms read differently from
+    # agencies - join-and-get-matched rather than get-placed.
+    ai_members = [c for c in companies if in_platform_category(c, "ai-training")]
+    ai_section = ""
+    if ai_members:
+        member_slugs = {c["slug"] for c in ai_members}
+        absorbed = PLATFORM_CAT_ABSORBS.get("ai-training")
+        n_roles = sum(1 for j in jobs if j["company_slug"] in member_slugs
+                      or (absorbed and j["category"] == absorbed))
+        ai_cards = "".join(
+            f"""<a href="/companies/{c['slug']}/" class="cat-card">
+<h3>{esc(c['name'])}</h3><div class="cat-card__count">{c['job_count'] or 0} role{'s' if (c['job_count'] or 0) != 1 else ''}</div></a>"""
+            for c in sorted(ai_members, key=lambda x: -(x["job_count"] or 0)))
+        ai_section = f"""<section class="section section--alt"><div class="container">
+<div class="sec-head"><div class="sec-head__text"><span class="eyebrow eyebrow--brand">Join, don't apply</span>
+<h2>AI Training Platforms</h2>
+<p>Sign up once, then get matched to training and evaluation work - {n_roles} live now across these platforms.</p></div>
+<a href="/ai-training/" class="sec-head__link">All AI training &rarr;</a></div>
+<div class="cat-grid">{ai_cards}</div></div></section>"""
 
     body = f"""<section class="hero"><div class="hero__inner">
 <div class="hero__lead">
@@ -1124,6 +1208,9 @@ def build_home(jobs, companies, categories, guide_posts):
 <div class="startbar__title">Read first</div><div class="startbar__sub">How the money reaches a SA account &rarr;</div></a>
 </div></section>
 
+{cat_section}
+{ai_section}
+
 <section class="section"><div class="container">
 <div class="sec-head"><div class="sec-head__text">{verified_count and verified_badge_html('A') or ''}
 <h2>{verified_count} platforms we checked by hand</h2>
@@ -1148,8 +1235,6 @@ def build_home(jobs, companies, categories, guide_posts):
 {ledger_html}</div>
 </div></section>''' if ledger_html else ''}
 
-{cat_section}
-
 <section class="section section--alt"><div class="container"><div class="guides-band">
 <div class="guides-band__intro"><h2>Read before you apply</h2>
 <p>What the platforms will not tell you about pay, tax and getting through a screening.</p>
@@ -1160,7 +1245,7 @@ def build_home(jobs, companies, categories, guide_posts):
     return page("Remote Jobs South Africa | SA Remote Jobs",
                 f"{total} remote jobs open to South Africans, from {verified_count} platforms "
                 f"checked by hand. {entry_total} need no experience.",
-                "/", body)
+                "/", body, extra=home_ld)
 
 
 def plain_description(j):
@@ -1472,6 +1557,28 @@ Employers change eligibility without notice &mdash; the employer&rsquo;s page is
 
     meta_desc = summary or desc_clean[:150]
     company_raw = j["company_name"] or ""
+
+    # ── BreadcrumbList (Phase 4.3) ── mirrors the page's own visible links:
+    # Home > Company is the back-link at the top; the category chip is shown
+    # when the job has one. JSON-LD only; visible breadcrumbs are 5.6 and
+    # need CSS in the site repo first.
+    crumb_items = [("Home", "/"), (company_raw, f"/companies/{company_slug}/")]
+    if cat_label:
+        crumb_items.append((cat_label, cat_href))
+    ld += breadcrumb_ld(crumb_items)
+
+    # ── WhatsApp share (Phase 7.1) ── this audience shares jobs in WhatsApp
+    # groups; give that behaviour a button instead of a bare pasted URL.
+    share_url = SITE["domain"] + f"/jobs/{slug}/"
+    share_text = f"{title_raw} at {company_raw} - remote work open to South Africans:"
+    share_btn = (f'<a href="{esc(whatsapp_share_link(share_text, share_url))}" '
+                 f'class="btn btn--ghost wa-share" target="_blank" '
+                 f'rel="noopener">Share on WhatsApp</a>')
+
+    body = body.replace(
+        '<p class="side-note">You apply on the employer&rsquo;s own site. We check every link before publishing.</p>',
+        f'<p class="side-note">You apply on the employer&rsquo;s own site. We check every link before publishing.</p>\n{share_btn}')
+
     return page(f"{title_raw} at {company_raw} | SA Remote Jobs",
                 f"{title_raw} at {company_raw}. {meta_desc[:150]}",
                 f"/jobs/{slug}/", body, extra=ld)
@@ -1494,6 +1601,33 @@ def build_category_page(slug, jobs):
     stats.append(f"{len(entry)} open to beginners" if entry else "none entry-level today")
     stats.append(f"{with_pay} state a figure" if with_pay else "none state a figure")
 
+    # ── Slice links (Phase 6.1-6.3 wiring) ── routed through
+    # category_slice_link() so a link can only ever point at a page the gate
+    # will actually build. Rendered as a plain line under the heading; no new
+    # CSS required.
+    slice_links = []
+    for ss, sl, _p, _d in CATEGORY_SLICE_DEFS:
+        href = category_slice_link(slug, ss)
+        if href:
+            n = SLICE_INVENTORY.get((slug, ss), 0)
+            slice_links.append(f'<a href="{href}">{esc(sl)} ({n})</a>')
+    slices_html = (" &middot; ".join(slice_links)) if slice_links else ""
+
+    # ── Populated platform categories (Phase 5.4) ── what lifts those pages
+    # off their near-zero in-link counts. Deliberately-empty /support-platforms/
+    # has no page and must never be linked.
+    platform_links = []
+    for pc_slug, (pc_heading, _b) in PLATFORM_CATEGORIES.items():
+        pc_path = f"/{pc_slug}/"
+        # A category page exists only when main() built one; mirror that check
+        # cheaply by asking whether any company lands in it.
+        # in_platform_category needs company rows; they arrive via jobs' company
+        # kind, so use the same global the hub uses - PLATFORM_CAT_POPULATED.
+        if pc_path in PLATFORM_CAT_POPULATED:
+            short = pc_heading.split(" &")[0]
+            platform_links.append(f'<a href="{pc_path}">{esc(short)}</a>')
+    platforms_html = " &middot; ".join(platform_links)
+
     bands = ""
     if entry:
         bands += f"""<div class="cat-band">
@@ -1515,18 +1649,122 @@ def build_category_page(slug, jobs):
 <div class="sec-head"><div class="sec-head__text">
 <h1>{label}</h1>
 <p class="cat-stats">{' &middot; '.join(stats)}</p>
+{slices_html and f'<p class="cat-stats cat-slices">{slices_html}</p>' or ''}
 </div><a href="/categories/" class="sec-head__link">All categories &rarr;</a></div>
 {bands}
+{platforms_html and f'<p class="job-fineprint" style="margin-top:26px">Also browse the platforms for this kind of work: {platforms_html}</p>' or ''}
 </div></section>"""
+    # 4.4: the items are exactly the cards/rows this page renders.
+    ld = itemlist_ld(f"{label} remote jobs for South Africans",
+                     [(x["title"] or "", f"/jobs/{x['slug']}/") for x in jobs[:50]])
     return page(f"{label} Remote Jobs — South Africa | SA Remote Jobs",
                 f"{len(jobs)} remote {label} roles open to South Africans, {with_pay} with pay published.",
-                f"/categories/{slug}/", body)
+                f"/categories/{slug}/", body, extra=ld)
 
 def sort_entry_first(jobs):
     """Tier A pages surface entry-level roles first, not raw date order."""
     entry = [j for j in jobs if j["seniority"] == "Entry"]
     rest = [j for j in jobs if j["seniority"] != "Entry"]
     return entry, rest
+
+
+# ── Category slices (Phase 6.1-6.3) ─────────────────────────────────────────
+# /categories/{slug}/entry-level/, /with-pay/, /part-time/. The >= MIN gate is
+# what keeps these from being doorway pages: a slice exists only while real
+# inventory backs it, and vanishes when the inventory drops - same mechanism as
+# build_categories_index()'s >= 3. ai-data-training is excluded outright: it is
+# an ABSORBED_JOB_CAT whose page 301s to /ai-training/, so a live slice under it
+# would hang off a redirect.
+SLICE_MIN = 5
+CATEGORY_SLICE_DEFS = [
+    ("entry-level", "Entry-Level",
+     lambda j: j["seniority"] == "Entry",
+     "roles that say outright they take people with no experience"),
+    ("with-pay", "With Pay Published",
+     lambda j: bool(j["salary_min"] and j["salary_currency"]),
+     "roles where the posting states an actual figure"),
+    ("part-time", "Part-Time",
+     lambda j: j["employment_type"] == "Part-time",
+     "advertised as part-time - students and second-income friendly"),
+]
+# Absorbed cats never get slices even if a count clears the gate. ABSORBED_JOB_CATS
+# is defined further down (line ~2247) next to PLATFORM_CAT_ABSORBS, so the filter
+# below resolves it lazily at call time instead of at import.
+def _slice_eligible_cats():
+    return [s for s in CATEGORY_SLUGS if s not in ABSORBED_JOB_CATS]
+# Populated by main() before any page renders; category_slice_link() reads it.
+SLICE_INVENTORY = {}
+# Paths of platform-category pages that actually got built this run (e.g.
+# "/agencies/"). 5.4 links read this so nothing can link an unbuilt page -
+# /support-platforms/ is deliberately empty and must never be linked.
+PLATFORM_CAT_POPULATED = set()
+
+
+def category_slice_inventory(jobs):
+    """{(cat_slug, slice_slug): count} over published jobs. main() uses this to
+    decide which slice pages exist; recomputed every build so a slice that
+    falls below the gate simply stops being built."""
+    inv = {}
+    for s in _slice_eligible_cats():
+        cat_jobs = [j for j in jobs if j["category"] == s]
+        if not cat_jobs:
+            continue
+        for slice_slug, _label, pred, _desc in CATEGORY_SLICE_DEFS:
+            n = sum(1 for j in cat_jobs if pred(j))
+            if n:
+                inv[(s, slice_slug)] = n
+    return inv
+
+
+def category_slice_link(slug, slice_slug):
+    """The URL of a slice page, or None when inventory does not clear the gate.
+    Callers MUST route links through this so nothing on the site can link a
+    slice that will not be built."""
+    n = SLICE_INVENTORY.get((slug, slice_slug))
+    return f"/categories/{slug}/{slice_slug}/" if (n or 0) >= SLICE_MIN else None
+
+
+def build_category_slice_page(slug, slice_slug, jobs):
+    label = CATEGORY_LABELS.get(slug, slug)
+    # defs are (slug, label, pred, desc)
+    for ss, sl, sd, sde in CATEGORY_SLICE_DEFS:
+        if ss == slice_slug:
+            slice_label, pred, desc = sl, sd, sde
+            break
+
+    h1 = f"{slice_label} {label} Remote Jobs"
+
+    with_pay = sum(1 for x in jobs if x["salary_min"] and x["salary_currency"])
+    entry, rest = sort_entry_first(jobs)
+
+    bands = ""
+    if entry:
+        bands += f"""<div class="cat-band">
+<div class="roles__tag"><b>No experience required</b><i>{len(entry)}</i></div>
+<div class="rolelist">{''.join(role_row(x) for x in entry)}</div>
+<p class="job-fineprint">Every role here is open to South Africans. Pay is shown wherever the posting states one.</p>
+</div>"""
+    ledger_jobs = rest if entry else jobs
+    if ledger_jobs:
+        heading = "Everything else" if entry else f"All {len(ledger_jobs)} roles"
+        bands += f"""<div class="cat-band">
+<div class="roles__tag"><b class="is-plain">{heading}</b><i>{len(ledger_jobs)}</i></div>
+<div class="ledger">
+<div class="ledger__row ledger__head"><span>Role</span><span>Company</span><span>Level</span><span>Posted</span></div>
+{''.join(ledger_row(x, show_pay=True) for x in ledger_jobs)}</div>
+</div>"""
+
+    body = f"""<section class="section"><div class="container">
+<p style="margin-bottom:10px"><a href="/categories/{slug}/" style="color:var(--brand);font-size:0.9rem">&larr; {esc(label)}</a></p>
+<h1 style="font-size:2rem;margin-bottom:8px">{esc(h1)}</h1>
+<p style="color:var(--body);max-width:660px;margin-bottom:20px">{esc(label)} remote work {desc} &mdash; all open to South Africans.</p>
+<p class="cat-stats">{len(jobs)} role{'s' if len(jobs) != 1 else ''} &middot; {with_pay} state a figure</p>
+{bands}
+</div></section>"""
+    return page(f"{h1} — South Africa | SA Remote Jobs",
+                f"{len(jobs)} {slice_label.lower()} remote {label} roles open to South Africans, {with_pay} with pay published.",
+                f"/categories/{slug}/{slice_slug}/", body)
+
 
 def col(row, name, default=None):
     """Safe column access - platform fields are new and not every query
@@ -1698,6 +1936,41 @@ does not mean an empty board there.</p>
         toc.append('<li><a href="#entry">How hard is it to get in?</a></li>')
     toc.append(f'<li><a href="#roles">Open roles{f" ({len(jobs)})" if jobs else ""}</a></li>')
 
+    # ── BreadcrumbList (Phase 4.3) ── mirrors company_back_link() above.
+    back = company_back_link(comp)
+    import re as _re
+    m = _re.search(r'href="([^"]+)"', back)
+    crumb_items = [("Home", "/")]
+    if m:
+        crumb_items.append(("All platforms" if "/companies/" not in m.group(1)
+                            else "All companies", m.group(1)))
+    crumb_items.append((comp["name"] or "", f"/companies/{slug}/"))
+    ld_extra = breadcrumb_ld(crumb_items)
+
+    # ── This platform's jobs by category (Phase 5.3) ── Somewhere spans 8
+    # categories; a reader on its page had no route into any of them. Only
+    # real categories link - an absorbed one would land on a redirect.
+    cat_counts = {}
+    for x in jobs:
+        cslug = x["category"]
+        if cslug and cslug in CATEGORY_LABELS:
+            cat_counts[cslug] = cat_counts.get(cslug, 0) + 1
+    browse_html = ""
+    if len(cat_counts) >= 2:
+        links = "".join(
+            '<a href="/categories/%s/" class="chip">%s <i>%d</i></a>'
+            % (cs, esc(CATEGORY_LABELS[cs]), n)
+            for cs, n in sorted(cat_counts.items(), key=lambda kv: -kv[1]))
+        browse_html = (f'<div class="side-card"><h2>Browse these roles</h2>'
+                       f'<div class="cat-chips">{links}</div></div>')
+
+    # ── WhatsApp share (Phase 7.1) ──
+    share_btn = ('<a href="%s" class="btn btn--ghost wa-share" target="_blank" '
+                 'rel="noopener">Share on WhatsApp</a>') % esc(
+                     whatsapp_share_link(
+                         f"{comp['name']} - checked for South African remote workers:",
+                         SITE["domain"] + f"/companies/{slug}/"))
+
     side_cta = ""
     if signup:
         # Do not offer "Sign up" where signing up is not what happens. On a
@@ -1762,7 +2035,9 @@ does not mean an empty board there.</p>
 <div class="side-stat"><span>{pay_label}</span>{pay_stat}</div>
 <div class="side-stat"><span>Getting in</span>{difficulty_badge_html(difficulty) or '<em>Not stated</em>'}</div>
 {side_cta}
+{share_btn}
 </div>
+{browse_html}
 <div class="side-toc"><h2 style="font-family:var(--font-mono);font-size:0.68rem;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:var(--body);margin-bottom:9px">On this page</h2>
 <ul>{''.join(toc)}</ul></div>
 </aside>
@@ -1771,8 +2046,40 @@ does not mean an empty board there.</p>
 <div class="plat-roles">{roles_html}</div>"""
 
     meta = desc[:150] if desc else f"{comp['name']} hires South Africans for remote work."
+
+    # ── FAQPage JSON-LD (Phase 4.1) ──
+    # Built from the SAME variables that rendered the blocks above, in THIS
+    # function - never re-queried. That is the structural guarantee that the
+    # markup cannot claim anything the page does not show (the Rule 6 line).
+    # A Q/A pair ships only when its block actually renders: payment and
+    # diff_note are conditional in the body, so they are conditional here too.
+    faq = [(
+        "Can a South African join " + (comp["name"] or "") + "?",
+        sa_quote or ("We list no statement from " + (comp["name"] or "")
+                     + " about South Africa. Read the sources we checked."),
+    )]
+    if pay_note:
+        faq.append(("What does " + (comp["name"] or "") + " pay?", pay_note))
+    else:
+        faq.append(("What does " + (comp["name"] or "") + " pay?",
+                    "Not published by this company."))
+    if payment:
+        faq.append(("How do you get paid by " + (comp["name"] or "") + "?", payment))
+    if diff_note:
+        faq.append(("How hard is it to get into " + (comp["name"] or "") + "?", diff_note))
+    faq_ld = ld_script({
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+            {"@type": "Question", "name": q,
+             "acceptedAnswer": {"@type": "Answer", "text": a}}
+            for q, a in faq
+        ],
+    })
+
     return page(f"{comp['name']} — Remote Jobs for South Africans | SA Remote Jobs",
-                meta, f"/companies/{slug}/", body)
+                meta, f"/companies/{slug}/", body,
+                extra=ld_extra + faq_ld)
 
 
 def build_company_page(comp, jobs):
@@ -2033,10 +2340,12 @@ def build_platform_category_page(cat_slug, companies, jobs):
 <p style="font-family:var(--font-mono);color:var(--body);margin-bottom:20px">{len(members)} platform{'s' if len(members) != 1 else ''} &middot; {roles_label}</p>
 <div class="platform-grid">{cards}</div>
 </div></section>{roles_band}"""
+    # 4.4: the platform cards are the list.
+    ld = itemlist_ld(heading, [(c["name"] or "", f"/companies/{c['slug']}/") for c in members])
     return page(f"{heading} Hiring South Africans | SA Remote Jobs",
                 f"{len(members)} platform{'s' if len(members) != 1 else ''} South Africans can join "
                 f"for this kind of remote work, checked against their own sites.",
-                f"/{cat_slug}/", body)
+                f"/{cat_slug}/", body, extra=ld)
 
 
 def build_platforms_index(companies, jobs):
@@ -2120,9 +2429,12 @@ def build_companies_index(companies):
 <p style="color:var(--body);margin-bottom:28px;max-width:680px">{len(companies)} companies that hire South Africans for remote work, paying in foreign currency. Companies we've individually verified sit up top; everything else is sourced automatically and grouped by what kind of listing it is.</p>
 {sections_html}
 </div></section>"""
+    # 4.4: the directory as a list of its member pages.
+    ld = itemlist_ld("Companies hiring South Africans for remote work",
+                     [(c["name"] or "", f"/companies/{c['slug']}/") for c in companies[:100]])
     return page(f"Companies Hiring Remote Workers in South Africa | SA Remote Jobs",
                 f"Browse {len(companies)} companies that hire South Africans for remote work. Foreign currency pay, remote positions.",
-                "/companies/", body)
+                "/companies/", body, extra=ld)
 
 def build_categories_index(categories):
     # Absorbed slugs are skipped: their page 301s to the platform category that
@@ -2751,6 +3063,12 @@ def main():
     guide_posts = guide_posts_rendered(jobs, companies, cat_dist)
 
     # ── Build pages ──
+    # Slice inventory (Phase 6.1-6.3) is computed once here and read through
+    # category_slice_link(), so a card can never link a slice the gate will
+    # not build.
+    SLICE_INVENTORY.clear()
+    SLICE_INVENTORY.update(category_slice_inventory(jobs))
+
     pages = {}
     sitemap_slugs = [("/", "1.0", build_date), ("/companies/", "0.9", build_date),
                      ("/categories/", "0.8", build_date), ("/guides/", "0.8", build_date),
@@ -2789,6 +3107,7 @@ def main():
     # Platform categories - the primary browse, at the top level. Company
     # pages keep their existing /companies/{slug}/ URLs so nothing already
     # indexed moves.
+    PLATFORM_CAT_POPULATED.update("/%s/" % cs for cs in populated)
     for cat_slug in populated:
         os.makedirs(os.path.join(OUT_DIR, cat_slug), exist_ok=True)
         pages[f"{cat_slug}/index.html"] = build_platform_category_page(cat_slug, companies, jobs)
@@ -2823,6 +3142,19 @@ def main():
             os.makedirs(os.path.join(OUT_DIR, "categories", slug), exist_ok=True)
             pages[f"categories/{slug}/index.html"] = build_category_page(slug, cat_jobs)
             sitemap_slugs.append((f"/categories/{slug}/", "0.7", category_lastmod[slug]))
+            # Slices (Phase 6.1-6.3): built only when inventory clears the gate,
+            # and each parent page links its own slices (5.x) so none are orphans.
+            for slice_slug, _sl, pred, _sde in CATEGORY_SLICE_DEFS:
+                n = SLICE_INVENTORY.get((slug, slice_slug), 0)
+                if n >= SLICE_MIN:
+                    slice_jobs = [x for x in cat_jobs if pred(x)]
+                    os.makedirs(os.path.join(OUT_DIR, "categories", slug, slice_slug),
+                                exist_ok=True)
+                    pages[f"categories/{slug}/{slice_slug}/index.html"] = \
+                        build_category_slice_page(slug, slice_slug, slice_jobs)
+                    sitemap_slugs.append(
+                        (f"/categories/{slug}/{slice_slug}/", "0.6",
+                         newest([job_lastmods[x["id"]] for x in slice_jobs])))
 
     # Guides (blog)
     os.makedirs(os.path.join(OUT_DIR, "guides"), exist_ok=True)
