@@ -722,6 +722,106 @@ PLATFORMS = [
         ),
         signup_url="https://portal.rex.zone/signup",
     ),
+    # Researched 2026-08-26 (subagent, primary sources). Braintrust CLEARS
+    # Rule 1 outright: South Africa is named, verbatim, in their own
+    # supported-countries list on their support site. Framing note recorded in
+    # the quote: the list is their payment-country coverage, and it gates the
+    # full job feed - unsupported countries are explicitly downgraded to
+    # direct-pay-only roles. Their ToS restricted territories are US-sanctions
+    # only; South Africa is not among them.
+    dict(
+        slug="braintrust", name="Braintrust",
+        platform_category=CATEGORY_AI_TRAINING,
+        domain="usebraintrust.com", kind="platform", tier="B",
+        difficulty="medium",
+        description=(
+            "Talent network for AI training and consulting work - RLHF rating, data "
+            "labelling, expert evaluation, red teaming, code review - alongside "
+            "traditional freelance engineering and design roles. Zero fees for talent: "
+            "clients pay Braintrust, you keep 100% of your rate. Payments weekly on "
+            "AI-training work, net-30 invoicing on client contracts."
+        ),
+        sa_quote=(
+            "Braintrust's support site publishes a supported-countries list for payouts "
+            "that names South Africa under \"Middle East & Africa\": \"United Arab "
+            "Emirates / Israel / South Africa / Egypt / Kenya\". Per the same page, \"If "
+            "your country isn't currently supported, you can still use Braintrust and "
+            "apply to jobs. However, your job feed will only show opportunities where "
+            "clients can pay you directly\" - so supported-country status is what unlocks "
+            "the full feed for South Africans. Their Terms restrict only sanctioned "
+            "\"Restricted Territory\" persons (Cuba, Iran, North Korea, Syria, Crimea/"
+            "Donetsk/Luhansk); South Africa is not among them."
+        ),
+        evidence_urls=[
+            "https://support.usebraintrust.com/hc/en-us/articles/41239692662807-Where-does-Braintrust-send-payments",
+            "https://www.usebraintrust.com/terms",
+            "https://www.usebraintrust.com/ai-training",
+        ],
+        pay_note=(
+            "Published on their own AI-training page: \"$20-200/hr\" overall - RLHF "
+            "Rating $25-60, Data Labeling $20-45, Expert Evaluation $60-150, Prompt & "
+            "Content Creation $35-80, Red Teaming $50-120, Code Review & Generation "
+            "$75-200. Role examples on /join range from English Linguistics $10-30 to "
+            "Staff ML Engineer $180-260. \"Keep 100% of your earnings\" - no talent fees."
+        ),
+        payment_methods=(
+            "Per their support article: \"Braintrust sends payments through Wise and "
+            "Stripe\" to bank accounts in supported countries. Invoiced contracts are "
+            "net-30; fallback options described include a Wise multi-currency account "
+            "or Payoneer account details."
+        ),
+        signup_url="https://app.usebraintrust.com/auth/sign_up/goals",
+    ),
+    # Researched 2026-08-26 (subagent, primary sources). Turing CLEARS Rule 1:
+    # turing.com runs dedicated South Africa recruiting pages addressing
+    # engineers located here, in their own words. No published rate card
+    # exists anywhere (their own salary-review blog declines to publish
+    # figures) - pay_note therefore records that honestly instead of
+    # inventing a range.
+    dict(
+        slug="turing", name="Turing",
+        platform_category=CATEGORY_DEVELOPER,
+        domain="turing.com", kind="platform", tier="B",
+        difficulty="hard",
+        description=(
+            "Vetted developer network matching remote engineers with US companies. "
+            "You set your own expected rate at profile creation, work as an independent "
+            "contractor, and manage your own taxes. Their South Africa pages pitch "
+            "long-term roles with US companies paid in USD."
+        ),
+        sa_quote=(
+            "From Turing's own South Africa recruiting page: \"If you're a seasoned "
+            "software engineer based in South Africa, we at Turing are offering you the "
+            "chance to build your dream career with a high-paying opportunity focused on "
+            "your growth. Turing jobs offer you the flexibility to work from anywhere "
+            "and pay you in US dollars.\" A companion page opens: \"Get the best software "
+            "developer jobs in South Africa and accelerate your career while working "
+            "with leading U.S. companies.\" Both carry live Apply CTAs."
+        ),
+        evidence_urls=[
+            "https://www.turing.com/jobs/software-engineer-jobs-in-south-africa",
+            "https://www.turing.com/jobs/software-developer-jobs-in-south-africa",
+            "https://help.turing.com/articles/6582454854-what-if-i-haven-t-received-my-deel-contract-yet",
+        ],
+        pay_note=(
+            "Not published. Turing states no rate card anywhere public - their own "
+            "salary-review blog explicitly does \"not reveal actual Turing salaries\". "
+            "Developers propose their own rate during signup and are paid in USD; the "
+            "SA pages market \"high-paying\" roles with US companies without figures."
+        ),
+        payment_methods=(
+            "Per their knowledge base, most talent is now paid direct to a bank account "
+            "with invoices through the Developer Portal (\"Deel is not used for payments "
+            "in this flow\"); some talent remains on Deel contracts, where payslips and "
+            "payments sit inside Deel."
+        ),
+        intake_note=(
+            "Pitched at experienced hires - \"seasoned software engineer\" is their own "
+            "threshold wording - with a multi-step application including technical "
+            "screening before matching. Selective by design."
+        ),
+        signup_url="https://developers.turing.com/signup",
+    ),
 ]
 
 ALLOWED_DIFFICULTY = {"easy", "medium", "hard"}
