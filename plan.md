@@ -956,6 +956,19 @@ real rendered page before claiming anything is done.
 
 ## Small open items
 
+- **The rasterised icons have opaque white corners.** `favicon.ico`,
+  `apple-touch-icon.png`, `assets/icon-192.png` and `icon-512.png` all carry
+  `(255,255,255,255)` at their corners, because `make_brand_assets.py` screenshots
+  without `omit_background=True` and Playwright's default page background is white.
+  `icon.svg` is fine (written from source, never rasterised) and is currently
+  masking the problem in browser tabs - but **the ICO is what Google results,
+  bookmarks, history and Windows shortcuts use.** Fix needs care: apple-touch-icon
+  must stay OPAQUE (iOS masks it; transparent renders black on some versions) and
+  should be full-bleed brand purple, and the OG card must keep its background
+  because JPEG has no alpha. Offered to Wellington 2026-08-27, not yet done.
+- **`/contact/` is now linked from the footer** (item 5.5), which removes the
+  stated reason it was dropped from the sitemap on 08-25 (zero in-links).
+  Re-adding it is a live judgement call - deliberately not taken.
 - ~~Move the daily run out of DeepSeek's peak window (06:00-10:00 UTC)~~
   **CLOSED 2026-08-26 as obsolete.** DeepSeek is `"paid": True` and unreachable
   without `allow_paid` (`scripts/llm_provider.py`); all inference is free-tier
@@ -968,9 +981,7 @@ real rendered page before claiming anything is done.
   repo, so `data/curated.sql` regenerates each run (step 4b) and sits
   uncommitted. This session's commits were all manual. Wellington has not
   decided whether an unattended job should push to his repo.
-- 88 titles carry an `SU - ` prefix. Not stripped, because `BDR - ` and
-  `CFO - ` are in the same column and are real titles. Needs someone who knows
-  what SU stands for.
+- ~~88 titles carry an `SU - ` prefix.~~ **CLOSED 2026-08-26 - all 90 retired.** See CLAUDE.md open item 10 for the method and the trap (never re-scrape Somewhere with a changed adapter to persist the flag).
 - Remote Raven: three of its apply links died in a past gate, and its page
   still cites a 410 posting as eligibility evidence. Unchanged since 08-21 —
   a pattern now, not a one-off.
