@@ -1,5 +1,10 @@
 # DRAFT GUIDE - NOT WIRED INTO THE SITE
 #
+# WHEN WIRING THIS IN: strip this entire header block (everything above
+# the first '## ' heading). It is notes to a reviewer, not article copy,
+# and it discusses token syntax in prose - shipping it verbatim would put
+# meta-commentary in front of a reader.
+#
 # Typo fix note: the byline below must read "saremotejobs.co.za" when wired.
 
 **Status:** proposal only. This file is imported by nothing. Do not add it to
@@ -11,8 +16,12 @@ exact question the audience asks ("is this another remote-work scam") and it
 needs no platform-eligibility claims at all, which makes it the safest guide
 on the site to write.
 
-**Token rule:** every board-wide number is a `{{token}}`. The tokens used
-below already exist in `compute_guide_tokens()`: `{{total_published}}`,
+**Token rule:** every board-wide number is written as a double-brace
+placeholder rather than typed, so it is computed from the DB at build
+time. (Not spelled out literally here: a bare placeholder with no
+matching entry would make `render_guide_tokens()` fail the build, which
+is the designed behaviour.) The placeholders used below already exist in
+`compute_guide_tokens()`: `{{total_published}}`,
 `{{with_pay_count}}`, `{{without_pay_count}}`, `{{build_date_long}}`.
 No new token is required. If any are added later, extend
 `compute_guide_tokens()` FIRST, or the build fails on unresolved braces -

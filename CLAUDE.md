@@ -89,18 +89,30 @@ World's first pass). **Identical evidence repeated across rows is the tell.**
   `32750399297`: `success`, 47m25s, cache saved, deployed. The two runs before
   it were cancelled at exactly `timeout-minutes: 90`; the Windows task had 1
   success in 12. See `plan.md` for the deadlock and the fixes.
-- **836 published live; the local `jobs.db` holds 821 and is BEHIND the bot,**
-  which scrapes, builds and pushes on its own now. Do not build from the local
-  DB and push. `site-output/` itself was resynced (head `48e86e25`).
-- **14 companies hold the platform content floor** (`platform_category` set),
+- **854 published live; the local `jobs.db` holds 731 after the Sourcing Unit
+  retirement, and is otherwise BEHIND the bot,** which scrapes, builds and
+  pushes on its own now. Do not build from the local DB and push. **The gap is
+  now two things at once** — the bot is ahead on scraping, and this machine is
+  ahead on the 90 retirements, which do not reach the site until the branch
+  merges. Reconcile deliberately; do not read one number as the other's error.
+- **17 companies hold the platform content floor** (`platform_category` set),
   spanning 8 of 9 named categories: Somewhere, Assist World (agencies);
-  Micro1, Mercor, AfterQuery, Prolific (AI training); Respondent, Testbirds
-  (testing); Appen, TELUS Digital (microtask); Way With Words (transcription);
-  Arc.dev (developer platforms); Superprof (tutoring); Upwork (freelance
-  marketplaces). **Support Platforms is the one category still empty** —
-  every named candidate (ModSquad, SupportNinja, Working Solutions, TTEC,
-  Concentrix, Foundever) was either a confirmed exclusion or nothing beyond
-  inference, which does not clear Rule 1.
+  Micro1, Mercor, AfterQuery, Prolific, **Braintrust**, **RemoExperts**
+  (AI training); Respondent, Testbirds (testing); Appen, TELUS Digital
+  (microtask); Way With Words (transcription); Arc.dev, **Turing** (developer
+  platforms); Superprof (tutoring); Upwork (freelance marketplaces).
+  **Support Platforms is the one category still empty** — every named candidate
+  (ModSquad, SupportNinja, Working Solutions, TTEC, Concentrix, Foundever) was
+  either a confirmed exclusion or nothing beyond inference, which does not
+  clear Rule 1.
+- **Checked 2026-08-26/27 and REFUSED a floor — do not re-research without new
+  evidence:** Ethos (country-neutral terms, payouts at Ethos's sole discretion,
+  SA never affirmed); SME Careers (SA-naming evidence exists only as
+  search-indexed snippets of Cloudflare-gated Indeed ads — one verified fetch
+  away, do not cite until fetched); Vetto ("work from anywhere" and +27 in
+  their forms, but no country list, no eligibility statement, no named rail).
+  Recording a refusal is the point: it stops the next session re-doing the work
+  and stops a guess drifting in as fact.
 - **`intake_open` distinguishes "never accepts SA" from "accepts SA but shut
   right now".** `sa_accepted=0` is the permanent no (Prolific). Way With Words
   is the first `intake_open=0` case: eligible, real pay, real payout rail, but
@@ -272,6 +284,20 @@ list, refuses to write unless every floor field is present**) ·
   one does nothing for the other four; each was found only by clicking through
   to a specific company after the "fix" and finding the bug still there. Grep
   for the literal string before claiming a zero-state bug is closed.
+- **The same split applies to WHOLE PAGES, not just cards — it bit twice more
+  on 08-26.** `build_platform_page()` and `build_company_page()` are two page
+  builders for one URL shape (`/companies/<slug>/`); which one runs depends
+  entirely on whether `platform_category` is set. A batch added `BreadcrumbList`
+  and the Phase 5.3 category chips to the floored builder only, and shipped
+  **17 of 73** company pages with breadcrumbs and **2 of 18** qualifying
+  companies with chips — VirtuHire (83 roles, 7 categories) and Hire Hangar
+  (69, 7) among the misses. Both times the build passed and the schema counts
+  looked plausible until they were counted against the number of pages that
+  should have had them. **Every page-level addition must land in both builders,
+  and the count to check is coverage (`grep -rl X | wc -l` against the page
+  count), never mere presence.** The durable fix is to put the markup in one
+  shared helper both builders call — `company_crumbs()` and
+  `category_chip_links()` now do exactly that; add to those, not to a builder.
 - **CSS column count is not card size.** `.cat-grid` at 3 columns still read as
   "smaller" than the homepage's `.ent-grid` cards at the same 3 columns,
   because a category card had a heading and one line while an ent-card has a
@@ -309,11 +335,12 @@ See `plan.md` for the detail. Headlines:
    and `/categories/` (the index) got a real pass on 08-24 — bigger cards with
    actual description text, matching the homepage's `.ent-card` sizing — so
    check those two off before assuming this item is still all-open.
-4. **Homepage "Browse by Category" is still second-to-last** in `build_home()`
-   (`scripts/build_site.py`). Wellington asked for it at the top, sliced by
-   **platform category**, with AI Training as its own section. Untouched this
-   session — only the role-count math inside that section got fixed (it was
-   silently showing 0 for AI Training instead of the 9 absorbed roles).
+4. ~~Homepage "Browse by Category" is still second-to-last.~~ **DONE 2026-08-26,
+   on the `hermes/batch-2026-08-26` branch.** It now sits second, directly under
+   the hero, sliced by **platform category** with **AI Training as its own
+   section** — the shape Wellington asked for three times. The same pass closed
+   traffic item 5.1: the homepage links all 7 individual `/categories/{slug}/`
+   pages, having previously linked none of them.
 5. Tier-C long tail (~130 employers) still needs demoting and `noindex`.
 6. ~~Daily run moves to GitHub Actions.~~ **DONE — it is the primary now.**
    Three consecutive successes (47m25s, 35m08s, 37m45s), warm cache each time;
@@ -329,9 +356,21 @@ See `plan.md` for the detail. Headlines:
    timeout item in item 6 was done in the same pass.
 8. `update_pipeline.py` pushes `site-output/` nightly but **never commits the code repo**, so `data/curated.sql` regenerates each run (step 4b) and sits uncommitted. Wellington has not decided whether an unattended job should push to his repo.
 9. Remote Raven: three of its apply links died in the 2026-08-21 gate, and its page still cites a 410 posting as eligibility evidence. A pattern now, not a one-off.
-10. ~~88 job titles carry an `SU - ` prefix.~~ **Resolved: SU = Sourcing Unit**,
-    from Somewhere's own `isSourcingUnit: true` API field (470 of their 1,735
-    listings, matching 470 of 471 `SU -` titles). Talent-pool entries, not
-    client vacancies — and 88 are published as ordinary jobs, including
-    "SU - Chief Executive Officer". **Wellington's call what to do; do not act
-    unasked.**
+10. ~~88 job titles carry an `SU - ` prefix.~~ **CLOSED 2026-08-26. Wellington's
+    decision: unpublish them all.** SU = Sourcing Unit, from Somewhere's own
+    `isSourcingUnit: true` API field — talent-pool entries, not client
+    vacancies. `scripts/retire_sourcing_units.py` retired **90** rows (not the
+    88 on record) with `retired_reason='sourcing_unit'`; local published fell
+    821 → 731. **It matched on the live flag by `source_uid`, never on the
+    title** — `BDR - ` and `CFO - ` are real titles in the same column, and two
+    genuine Sourcing Units had been renamed upstream to carry a prefix our
+    stored copies lacked, so title-matching would have both over- and
+    under-reached. No redirects, per `build_redirects()`'s settled call that
+    retired listings 404. `normalise_jobs.py` keeps them unpublished on
+    re-scrape, so it sticks.
+    **Do NOT "fix" this by adding `isSourcingUnit` to `scrape_somewhere.py`'s
+    adapter:** the adapter dict is what `content_hash` is computed over, so a
+    new key marks all ~1,735 Somewhere rows changed and triggers a ~2.8-hour
+    re-normalise that exhausts the Gemini free tier — the 08-22→08-24 deadlock,
+    re-created on purpose. Persisting the flag needs its own session with that
+    cost budgeted.

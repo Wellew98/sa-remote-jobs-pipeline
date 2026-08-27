@@ -791,12 +791,70 @@ cheap and stay ahead of it only because they are hours, not sessions.
 | ~~3~~ | ~~Per-URL `lastmod` + redirect chain~~ | 1 hr | **DONE 2026-08-25 (this session).** Verified: companies whose newest job dates to 08-11/08-13 now show that in the sitemap instead of the build date; 8 doorway-page 301-into-301 chains found and fixed. `/contact/` also dropped from the sitemap (0 in-links). |
 | ~~5.2~~ | ~~Job page -> guides (821 in-links to 2 pages)~~ | ~1 hr | **DONE 2026-08-25 (this session).** All 839 job pages now carry a "Worth reading first" card; a floored `platform_category` company's jobs would additionally link the matching guide (none currently do — the 4 ai-training-floored companies all sit at 0 published jobs). |
 | ~~**6.7**~~ | ~~**Guides: token-substitution**~~, then a real posting cadence | **multi-session, the main line of work** | **Token-substitution part DONE 2026-08-25 (this session).** `remote-jobs-south-africans-can-get-2026` now computes every board-wide number (totals, per-category, per-company, USD/ZAR pay percentiles) from the live DB at build time via `compute_guide_tokens()`/`guide_posts_rendered()` in build_site.py — an unresolved `{{token}}` fails the build rather than shipping brace text. **Still open: the actual posting cadence** — this session fixed the one guide that was drifting, it did not write a new one. See 6.8. |
-| 6.8 | Write the next guide(s) | ~a session each | The cadence 6.7 was a prerequisite for. Not started. |
-| 6.1-6.3 | Programmatic category slices (entry-level / with-pay / part-time) | ~a session | 18 pages against verified inventory gates |
-| 4 | FAQPage on 14 platform pages, Organization, breadcrumb JSON-LD | ~half a day | Entity + exact intent match, zero new prose |
-| 5.1, 5.3-5.5 | Rest of internal linking | ~half a day | Free redistribution |
-| 7.1 | WhatsApp share button | ~1 hr | Now unblocked; distribution for every guide published |
+| 6.8 | Write the next guide(s) | ~a session each | **Draft written 2026-08-26, deliberately UNWIRED** - `drafts/guide-3-spotting-remote-work-scams.md` (scam-spotting, 6.7's top-ranked safe topic). Imported by nothing; names only Prolific, which carries a verbatim `sa_quote`. Every board figure is a placeholder resolved by `compute_guide_tokens()`. **Needs Wellington's read before it is added to `POSTS`** - strip its reviewer header when wiring. |
+| ~~6.1-6.3~~ | ~~Programmatic category slices~~ | ~a session | **DONE 2026-08-26.** 18 pages built behind a `>= 5` inventory gate enforced in code (`_slice_eligible_cats()` / `category_slice_inventory()`), so a page vanishes when supply drops - that gate is what keeps these from being doorway pages. `ABSORBED_JOB_CATS` excluded, so nothing is built under `ai-data-training`. Every parent category links its own slices via `category_slice_link()`, which returns `None` below the gate: nothing on the site can link a slice that will not be built. |
+| ~~4~~ | ~~FAQPage, Organization, breadcrumb JSON-LD~~ | ~half a day | **DONE 2026-08-26/27.** `FAQPage` on all 17 floored platform pages, built from the same variables the page renders and only for blocks that actually render. `Organization` + `WebSite` on the homepage; **no `SearchAction`** - there is no on-site search and claiming one is its own fabrication. `BreadcrumbList` on every job, company, category and slice page; `ItemList` on the list-shaped pages. **Breadcrumbs and chips initially reached the floored builder only** (17/73 company pages) - see the CLAUDE.md hard-won entry on two page builders. |
+| ~~5.1, 5.3-5.5~~ | ~~Rest of internal linking~~ | ~half a day | **DONE 2026-08-26/27.** 5.1 homepage -> all 7 job-category pages (was zero). 5.3 category chips on all 18 companies whose roles span 2+ categories, via the shared `category_chip_links()`. 5.4 category -> populated platform-category pages only (`/support-platforms/` is deliberately empty and has no page). 5.5 footer -> `/privacy/`, `/terms/`, `/disclaimer/`, `/contact/`, all four previously at zero in-links. **`/contact/` now has an in-link, which was the stated reason it was dropped from the sitemap on 08-25 - re-adding it is a live judgement call, not an oversight.** |
+| ~~7.1~~ | ~~WhatsApp share button~~ | ~1 hr | **DONE 2026-08-26.** `wa.me` share on all 731 job pages and 17 platform pages via `whatsapp_share_link()`. Its `.wa-share` CSS lives in the SITE repo and had to be committed there separately - it sat uncommitted on a branch with no commits and was one `git checkout -- .` from being lost. |
 | 7.2 | Facebook groups | ongoing, Wellington | Where the content actually gets read |
+
+### The 2026-08-26/27 batch (hermes, then a review pass)
+
+On branches `hermes/batch-2026-08-26` (pipeline) and
+`hermes/css-batch-2026-08-26` (site). **Not merged** - see the note at the
+end of this section.
+
+**Pipeline hygiene.** CI `timeout-minutes` 330 -> 120, its precondition
+finally evidenced (two consecutive warm-cache runs, 35m08s and 37m45s).
+VirtuHire fixed - and **the recorded diagnosis was wrong**: plan.md said
+IP-blocking of GitHub's range, but the log shows the fetch succeeding (118
+rows) and the acceptance test passing, then a crash in a debug
+`--- SAMPLE PAYLOADS ---` block doing `json.loads('')` on a settled row that
+`dump_db.py` writes with an empty payload. Guarded, not deleted. The
+"move off DeepSeek's peak window" item was closed as obsolete twice over -
+DeepSeek is gated behind `allow_paid` and the cron is already outside that
+window.
+
+**The Windows backup task was disabled**, and the evidence was worse than
+the record. `SAJobsUpdate` ran daily with no `--skip-push` and no `git pull`;
+on 08-25 it built from the stale local DB and committed
+`961 files changed, 4719 insertions, 6752 deletions`, deleting hundreds of
+job and company pages, then failed at the push **only because DNS could not
+resolve github.com**. Root cause of its constant dying: it was registered
+`LogonType: Interactive`, so any session disturbance killed it
+(`0xC000013A`) - 14 scheduled starts, one clean exit. The 08-25
+reconfiguration fixed the battery flags and never touched the logon type.
+
+**Observability.** `scripts/smoke_test.py` added and wired into `daily.yml`:
+key pages 200, and a guard on the job count dropping more than ~20% against
+the build that just ran. It sends a browser UA and a real `Accept` header,
+and separates a network failure from a real 404 - all three are documented
+traps. A registry self-check now runs at `update_pipeline.py` import: every
+`scripts/scrape_*.py` must be scheduled or explicitly `RETIRED`. A table
+would not have helped - the failure mode is forgetting an entry, and you
+would equally forget a row.
+
+**Tier 4 - the floor went 14 -> 17.** Braintrust (South Africa named in
+their own supported-countries payout list) and Turing (their own SA
+recruiting page addresses engineers "based in South Africa"; pay honestly
+recorded as *Not published*, since they decline to state rates). RemoExperts
+was added on rex.zone's per-posting `Available in: All Countries` field,
+confirmed by Wellington against a dated screenshot on 2026-08-27; its
+`sa_quote` was **reordered on 08-27 to lead with that affirmative evidence**
+rather than opening on the caveat that they never name South Africa. The
+caveat is still there, at the end - the facts did not change, the order did.
+**Ethos, SME Careers and Vetto were checked and refused**; reasons in
+CLAUDE.md's STATE section so nobody re-runs that research.
+
+**What the review pass had to fix afterwards.** The batch shipped
+breadcrumbs and category chips into `build_platform_page()` only, leaving
+**17 of 73** company pages with a `BreadcrumbList` and **2 of 18**
+qualifying companies with chips. Both are now behind shared helpers
+(`company_crumbs()`, `category_chip_links()`) that both page builders call.
+A latent bug went with them: the chip filter tested `in CATEGORY_LABELS`
+while its own comment claimed absorbed categories were excluded, so a
+company with `ai-data-training` roles spanning 2+ categories would have
+linked a URL that 301s. It never fired; it would have.
 
 **Also done 2026-08-25 (this session), not in the original table:** the
 Phase 1 leftovers plan.md had flagged as still open — **1.10** (the 13

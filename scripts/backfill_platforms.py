@@ -673,12 +673,24 @@ PLATFORMS = [
         signup_url="https://www.upwork.com/nx/signup",
     ),
     # Researched 2026-08-26. RemoExperts operates at rex.zone (legal entity
-    # "Remoexperts Inc." per their Terms of Use) - NOT remoexperts.com. They
-    # publish no supported/excluded-country list and never name South Africa;
-    # the evidence is their explicit global-inclusion policy, quoted verbatim
-    # from three separate pages of their own site plus per-job "Available in -
-    # All Countries" fields. Framing follows Rule 1: quote what they say, say
-    # plainly that SA is never named.
+    # "Remoexperts Inc." per their Terms of Use) - NOT remoexperts.com.
+    #
+    # Reordered 2026-08-27 (Wellington). The evidence is unchanged; the order
+    # is not. The quote used to OPEN with "RemoExperts never names South Africa
+    # anywhere on its site", which is true but is the caveat, not the answer -
+    # and it was the first line a South African read under the heading "Can a
+    # South African join?". It now leads with the affirmative per-posting field
+    # and keeps the caveat at the end.
+    #
+    # The strongest evidence is structured, not prose: every open posting
+    # carries an "Available in" field reading "All Countries". Wellington
+    # captured it 2026-08-27 (screencapture-rex-zone-open-opportunities-
+    # 2026-08-27-10_22_45.pdf, in the repo root). That is an affirmative
+    # inclusion statement, which is stronger than the Upwork precedent - there,
+    # SA merely fails to appear on an exclusion list.
+    #
+    # Rule 1 still holds: everything below is quoted, nothing inferred, and the
+    # fact that SA is never named by name is stated rather than papered over.
     dict(
         slug="remoexperts", name="RemoExperts",
         platform_category=CATEGORY_AI_TRAINING,
@@ -691,15 +703,18 @@ PLATFORMS = [
             "entry exam with no retakes, and VPN use is prohibited. Pay is monthly."
         ),
         sa_quote=(
-            "RemoExperts never names South Africa anywhere on its site - it publishes "
-            "no country list at all. What its own pages do say: \"Can I sign up if I am "
-            "not in the US? Yes. REX welcomes talents globally unless restricted by the "
-            "project.\" (rex.zone/faqs); \"from any country, any time zone\" (homepage); "
-            "\"This Agreement applies to all users worldwide, regardless of nationality, "
-            "place of residence, or payment method\" (Terms of Use, section 2); and live "
-            "postings marked \"Available in - All Countries\". The only geographic "
-            "exclusion in their Terms is standard US-sanctions language, which does not "
-            "affect South Africa."
+            "Every open posting on rex.zone carries an \"Available in\" field, and on "
+            "each one it reads \"All Countries\" (checked 27 August 2026). Their FAQ "
+            "puts it directly: \"Can I sign up if I am not in the US? Yes. REX welcomes "
+            "talents globally unless restricted by the project.\" The homepage invites "
+            "experts \"from any country, any time zone\", and the Terms of Use state "
+            "that \"This Agreement applies to all users worldwide, regardless of "
+            "nationality, place of residence, or payment method\" (section 2). The only "
+            "geographic exclusion anywhere in their Terms is standard US-sanctions "
+            "language, which does not affect South Africa. Note that RemoExperts "
+            "publishes no supported-country list and never names South Africa "
+            "specifically - the permission above is global rather than country-by-"
+            "country."
         ),
         evidence_urls=[
             "https://www.rex.zone/faqs",

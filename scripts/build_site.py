@@ -528,6 +528,51 @@ def itemlist_ld(name, items):
     })
 
 
+def company_crumbs(comp):
+    """Breadcrumb (name, path) pairs for ANY company page - floored or not.
+
+    Shared because there are two company page builders, not one:
+    build_platform_page() renders a floored company and build_company_page()
+    renders everything else. Phase 4.3 was written into the first and missed
+    the second, so 56 of 73 company pages shipped with no BreadcrumbList at
+    all. Same split, same bug shape, as the five card render paths already in
+    CLAUDE.md's hard-won list. Keep this the ONLY place the trail is built.
+
+    The trail mirrors company_back_link(), which is the link the page already
+    shows a human - never a path the reader is not also offered."""
+    m = re.search(r'href="([^"]+)"', company_back_link(comp))
+    items = [("Home", "/")]
+    if m:
+        items.append(("All platforms" if "/companies/" not in m.group(1)
+                      else "All companies", m.group(1)))
+    items.append((comp["name"] or "", "/companies/%s/" % comp["slug"]))
+    return items
+
+
+def category_chip_links(jobs, minimum=2):
+    """Chip links to the job categories a company's roles actually sit in, or
+    "" when fewer than `minimum` categories are represented. Phase 5.3.
+
+    Excludes ABSORBED_JOB_CATS. An absorbed category still has a CATEGORY_LABELS
+    entry but no page - /categories/ai-data-training/ 301s to /ai-training/ -
+    so linking it sends a reader through a redirect. The original filter tested
+    only `in CATEGORY_LABELS` while its comment claimed absorbed ones were
+    excluded; it never fired because no company both carried ai-data-training
+    roles and spanned two categories, but it was one scrape away from doing so.
+    Same rule as category_slice_link(): never link what is not built."""
+    counts = {}
+    for x in jobs:
+        cslug = x["category"]
+        if cslug and cslug in CATEGORY_LABELS and cslug not in ABSORBED_JOB_CATS:
+            counts[cslug] = counts.get(cslug, 0) + 1
+    if len(counts) < minimum:
+        return ""
+    return "".join(
+        '<a href="/categories/%s/" class="chip">%s <i>%d</i></a>'
+        % (cs, esc(CATEGORY_LABELS[cs]), n)
+        for cs, n in sorted(counts.items(), key=lambda kv: -kv[1]))
+
+
 def whatsapp_share_link(text, url):
     """wa.me share URL. Phase 7.1 - this audience shares via WhatsApp, so give
     the page a button that opens a prefilled message. Text stays plain (wa.me
@@ -984,6 +1029,28 @@ def fmt_pay(j):
     return "{}{}<em>{}</em>".format(sym, body, per)
 
 
+def roles_label(c, job_count):
+    """What a card says where a role count would go. ONE state machine, shared,
+    because this exact text has been wrong in a different render path every
+    time it was "fixed" - see CLAUDE.md's entry on the five card paths.
+
+    Order matters and is not arbitrary. `sa_accepted == 0` is a permanent no
+    for South Africa (Prolific) and outranks everything: a card offering
+    "Sign-up open" over a platform whose own page says South Africans cannot
+    join contradicts the site on the site. `intake_open == 0` is the temporary
+    version (Way With Words). Only then does kind decide the verb - you sign up
+    to a platform, you apply to an agency."""
+    if job_count:
+        return "%d open role%s" % (job_count, "s" if job_count != 1 else "")
+    if col(c, "sa_accepted") == 0:
+        return "Not open to South Africa"
+    if col(c, "intake_open") == 0:
+        return "Registrations closed"
+    if (c["kind"] or "") == "platform":
+        return "Sign-up open"
+    return "No live roles"
+
+
 def ent_card(c, entry_count=0, job_count=None):
     """One card for anything with a logo and a name - platform, agency or
     employer. Replaces the three that grew separately. The stamp sits in the
@@ -1173,14 +1240,19 @@ def build_home(jobs, companies, categories, guide_posts):
         absorbed = PLATFORM_CAT_ABSORBS.get("ai-training")
         n_roles = sum(1 for j in jobs if j["company_slug"] in member_slugs
                       or (absorbed and j["category"] == absorbed))
+        # Via the shared roles_label(): these six cards used to print a raw
+        # "0 roles" apiece directly under a heading saying "N live now across
+        # these platforms", which reads as broken rather than honest - and gave
+        # Prolific, which does not accept South Africans at all, the same "0
+        # roles" as a platform you can join today.
         ai_cards = "".join(
             f"""<a href="/companies/{c['slug']}/" class="cat-card">
-<h3>{esc(c['name'])}</h3><div class="cat-card__count">{c['job_count'] or 0} role{'s' if (c['job_count'] or 0) != 1 else ''}</div></a>"""
+<h3>{esc(c['name'])}</h3><div class="cat-card__count">{esc(roles_label(c, c['job_count'] or 0))}</div></a>"""
             for c in sorted(ai_members, key=lambda x: -(x["job_count"] or 0)))
         ai_section = f"""<section class="section section--alt"><div class="container">
 <div class="sec-head"><div class="sec-head__text"><span class="eyebrow eyebrow--brand">Join, don't apply</span>
 <h2>AI Training Platforms</h2>
-<p>Sign up once, then get matched to training and evaluation work - {n_roles} live now across these platforms.</p></div>
+<p>Sign up once, then get matched to training and evaluation work. {n_roles} AI training role{'s' if n_roles != 1 else ''} on the board today.</p></div>
 <a href="/ai-training/" class="sec-head__link">All AI training &rarr;</a></div>
 <div class="cat-grid">{ai_cards}</div></div></section>"""
 
@@ -1657,6 +1729,10 @@ def build_category_page(slug, jobs):
     # 4.4: the items are exactly the cards/rows this page renders.
     ld = itemlist_ld(f"{label} remote jobs for South Africans",
                      [(x["title"] or "", f"/jobs/{x['slug']}/") for x in jobs[:50]])
+    # 4.3: mirrors the page's own "All categories" link. ld_script() returns a
+    # complete <script> block, so the two concatenate.
+    ld += breadcrumb_ld([("Home", "/"), ("All categories", "/categories/"),
+                         (label, f"/categories/{slug}/")])
     return page(f"{label} Remote Jobs — South Africa | SA Remote Jobs",
                 f"{len(jobs)} remote {label} roles open to South Africans, {with_pay} with pay published.",
                 f"/categories/{slug}/", body, extra=ld)
@@ -1761,9 +1837,16 @@ def build_category_slice_page(slug, slice_slug, jobs):
 <p class="cat-stats">{len(jobs)} role{'s' if len(jobs) != 1 else ''} &middot; {with_pay} state a figure</p>
 {bands}
 </div></section>"""
+    # 4.3 + 4.4: the trail mirrors this page's own back-link to its parent
+    # category, and the list is the rows it renders.
+    ld = itemlist_ld(f"{slice_label} {label} remote jobs for South Africans",
+                     [(x["title"] or "", f"/jobs/{x['slug']}/") for x in jobs[:50]])
+    ld += breadcrumb_ld([("Home", "/"), ("All categories", "/categories/"),
+                         (label, f"/categories/{slug}/"),
+                         (slice_label, f"/categories/{slug}/{slice_slug}/")])
     return page(f"{h1} — South Africa | SA Remote Jobs",
                 f"{len(jobs)} {slice_label.lower()} remote {label} roles open to South Africans, {with_pay} with pay published.",
-                f"/categories/{slug}/{slice_slug}/", body)
+                f"/categories/{slug}/{slice_slug}/", body, extra=ld)
 
 
 def col(row, name, default=None):
@@ -1936,33 +2019,16 @@ does not mean an empty board there.</p>
         toc.append('<li><a href="#entry">How hard is it to get in?</a></li>')
     toc.append(f'<li><a href="#roles">Open roles{f" ({len(jobs)})" if jobs else ""}</a></li>')
 
-    # ── BreadcrumbList (Phase 4.3) ── mirrors company_back_link() above.
-    back = company_back_link(comp)
-    import re as _re
-    m = _re.search(r'href="([^"]+)"', back)
-    crumb_items = [("Home", "/")]
-    if m:
-        crumb_items.append(("All platforms" if "/companies/" not in m.group(1)
-                            else "All companies", m.group(1)))
-    crumb_items.append((comp["name"] or "", f"/companies/{slug}/"))
-    ld_extra = breadcrumb_ld(crumb_items)
+    # ── BreadcrumbList (Phase 4.3) ── shared with build_company_page().
+    ld_extra = breadcrumb_ld(company_crumbs(comp))
 
     # ── This platform's jobs by category (Phase 5.3) ── Somewhere spans 8
-    # categories; a reader on its page had no route into any of them. Only
-    # real categories link - an absorbed one would land on a redirect.
-    cat_counts = {}
-    for x in jobs:
-        cslug = x["category"]
-        if cslug and cslug in CATEGORY_LABELS:
-            cat_counts[cslug] = cat_counts.get(cslug, 0) + 1
-    browse_html = ""
-    if len(cat_counts) >= 2:
-        links = "".join(
-            '<a href="/categories/%s/" class="chip">%s <i>%d</i></a>'
-            % (cs, esc(CATEGORY_LABELS[cs]), n)
-            for cs, n in sorted(cat_counts.items(), key=lambda kv: -kv[1]))
-        browse_html = (f'<div class="side-card"><h2>Browse these roles</h2>'
-                       f'<div class="cat-chips">{links}</div></div>')
+    # categories; a reader on its page had no route into any of them. Here it
+    # is a sidebar card; the pre-floor template has no sidebar and renders the
+    # same chips inline - see build_company_page().
+    links = category_chip_links(jobs)
+    browse_html = (f'<div class="side-card"><h2>Browse these roles</h2>'
+                   f'<div class="cat-chips">{links}</div></div>') if links else ""
 
     # ── WhatsApp share (Phase 7.1) ──
     share_btn = ('<a href="%s" class="btn btn--ghost wa-share" target="_blank" '
@@ -2145,6 +2211,16 @@ def build_company_page(comp, jobs):
                       f'<div class="job-grid">{"".join(job_card(j) for j in rest)}</div>')
         return html
 
+    # ── This company's jobs by category (Phase 5.3) ── Same chips as a floored
+    # platform page, but this template has no sidebar, so they render inline
+    # above the roles. VirtuHire (83 roles across 7 categories) and Hire Hangar
+    # (69 across 7) are the reason: both are pre-floor, so the sidebar-only
+    # version reached neither.
+    chip_links = category_chip_links(jobs)
+    browse_html = (f'<div style="margin-top:24px"><h2 style="font-size:1.3rem">Browse these roles</h2>'
+                   f'<div class="cat-chips" style="margin-top:10px">{chip_links}</div></div>'
+                   ) if chip_links else ""
+
     # If no page-floor, redirect to jobs listing
     if not has_page:
         body = f"""<section class="section"><div class="container">
@@ -2153,6 +2229,7 @@ def build_company_page(comp, jobs):
 <span style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">{verified_html}<span class="company-card__badge">{kind_badge}</span>
 {domain and f'<span style="color:var(--body);font-family:var(--font-mono);font-size:0.85rem">{domain}</span>' or ''}</span>
 {referral and f'<div style="margin-top:16px"><a href="{esc(referral)}" class="btn btn--primary" target="_blank" rel="noopener">View on {name} &rarr;</a></div>' or ''}
+{browse_html}
 <h2 style="font-size:1.3rem;margin-top:24px">Open Roles{f" ({len(jobs)})" if jobs else ""}</h2>
 {roles_section_html()}
 </div></section>"""
@@ -2178,15 +2255,19 @@ def build_company_page(comp, jobs):
 {salaries and f'<div style="margin-top:20px"><h2 style="font-size:1.3rem">Observed Pay Ranges</h2><p style="color:var(--body)">{", ".join(salaries[:10])}</p></div>' or ''}
 
 {referral and f'<div style="margin-top:24px"><a href="{esc(referral)}" class="btn btn--primary btn--lg" target="_blank" rel="noopener">Apply / Sign Up on {name} &rarr;</a></div>' or ''}
-
+{browse_html}
 <h2 style="font-size:1.3rem;margin-top:32px">Open Roles{f" ({len(jobs)})" if jobs else ""}</h2>
 {roles_section_html()}
 </div></section>"""
 
+    # BreadcrumbList (Phase 4.3) - the SAME helper build_platform_page() uses.
+    # This branch shipped without it: 56 of 73 company pages had no breadcrumb
+    # because the markup was added to the floored builder only.
     return page(f"{name} — Remote Jobs for South Africans | SA Remote Jobs",
                 f"{name} hires South Africans for remote work."
                 f"{f' {len(jobs)} open roles.' if jobs else ''} {'Foreign currency pay.' if salaries else ''}",
-                f"/companies/{comp['slug']}/", body)
+                f"/companies/{comp['slug']}/", body,
+                extra=breadcrumb_ld(company_crumbs(comp)))
 
 # Three sections, named for what they actually are to a visitor — not a
 # trust ranking. "Verified" is the only one that makes a claim; the other
@@ -2264,17 +2345,13 @@ def platform_card(c, job_count):
     """Card for the category index. Leads with the two things a beginner
     actually needs: how hard it is to get in, and whether there is work now."""
     diff = col(c, "difficulty") or ""
-    if job_count:
-        roles = f'<span class="platform-card__stat">{job_count} open role{"s" if job_count != 1 else ""}</span>'
-    elif col(c, "intake_open") == 0:
-        roles = '<span class="platform-card__stat platform-card__stat--none">Registrations closed</span>'
-    elif (c["kind"] or "") == "platform":
-        roles = '<span class="platform-card__stat platform-card__stat--none">Sign-up open</span>'
-    else:
-        # This card also serves /agencies/, where members are matched on kind,
-        # not the platform_category floor - "sign up" is the wrong verb for
-        # an agency you apply to, so say what's actually true instead.
-        roles = '<span class="platform-card__stat platform-card__stat--none">No live roles</span>'
+    # Text via the shared roles_label(); this card also serves /agencies/, where
+    # members are matched on kind rather than the platform_category floor, and
+    # it previously offered Prolific a "Sign-up open" its own page contradicts.
+    label = roles_label(c, job_count)
+    cls = ("platform-card__stat" if job_count
+           else "platform-card__stat platform-card__stat--none")
+    roles = f'<span class="{cls}">{label}</span>'
     return f"""<a href="/companies/{c['slug']}/" class="platform-card">
 <div class="platform-card__head">{logo_img_html(c['slug'], c['name'], 40)}
 <div><h3>{esc(c['name'])}</h3>{difficulty_badge_html(diff)}</div></div>
@@ -2451,9 +2528,17 @@ def build_categories_index(categories):
 <p style="color:var(--body);margin-bottom:20px">Find remote jobs for South Africans by role type.</p>
 <div class="cat-grid">{items}</div>
 </div></section>"""
+    # 4.4 + 4.3: the items are the very cards rendered above, and the trail is
+    # the two-step one this hub actually sits on. Kept consistent with the
+    # individual category pages rather than left as the one gap in the set.
+    listed = [s for s in CATEGORY_SLUGS
+              if categories.get(s, 0) >= 3 and s not in ABSORBED_JOB_CATS]
+    ld = itemlist_ld("Remote job categories open to South Africans",
+                     [(CATEGORY_LABELS[s], f"/categories/{s}/") for s in listed])
+    ld += breadcrumb_ld([("Home", "/"), ("All categories", "/categories/")])
     return page(f"Remote Job Categories — South Africa | SA Remote Jobs",
                 f"Browse remote jobs by category: AI training, software, marketing, finance, design & more.",
-                "/categories/", body)
+                "/categories/", body, extra=ld)
 
 def build_about():
     body = """<section class="section"><div class="container"><div class="prose" style="max-width:800px">
