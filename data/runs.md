@@ -3,6 +3,38 @@
 Newest first, last 30 runs. Written by `update_pipeline.py`.
 `degraded` means a guard refused to act on a fetch that looked broken - see `pipeline_guard.py`.
 
+## 2026-08-27T20:54:14Z
+
+| source | fetched | stored | unchanged | unpublished | status |
+|---|---:|---:|---:|---:|---|
+| assist_world | 108 | 2 | 98 | 5 | ok |
+| cherry_assistant | 22 | 4 | 18 | 4 | ok |
+| greenhouse_alxafrica | 14 | 0 | 10 | 0 | ok |
+| hire_hangar | 105 | 0 | 78 | 0 | ok |
+| hire_overseas | 379 | 1 | 60 | 0 | ok |
+| ray_ai | 5 | 0 | 5 | 0 | ok |
+| scalesource | 112 | 0 | 24 | 1 | ok |
+| somewhere | 452 | 30 | 422 | 15 | ok |
+| virtuhire | 124 | 6 | 118 | 0 | ok |
+| welo_data | 609 | 0 | 3 | 0 | ok |
+| workable_search | 1677 | 185 | 633 | 0 | ok |
+
+## 2026-08-26T11:27:33Z
+
+| source | fetched | stored | unchanged | unpublished | status |
+|---|---:|---:|---:|---:|---|
+| assist_world | 113 | 4 | 100 | 0 | ok |
+| cherry_assistant | 23 | 2 | 21 | 2 | ok |
+| greenhouse_alxafrica | 14 | 0 | 10 | 0 | ok |
+| hire_hangar | 105 | 0 | 78 | 0 | ok |
+| hire_overseas | 373 | 3 | 58 | 0 | ok |
+| ray_ai | 5 | 0 | 5 | 0 | ok |
+| scalesource | 130 | 0 | 30 | 0 | ok |
+| somewhere | 446 | 17 | 429 | 10 | ok |
+| virtuhire | 118 | 0 | 118 | 0 | ok |
+| welo_data | 611 | 0 | 3 | 0 | ok |
+| workable_search | 1671 | 141 | 653 | 0 | ok |
+
 ## 2026-08-25T11:24:57Z
 
 | source | fetched | stored | unchanged | unpublished | status |
