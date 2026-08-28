@@ -323,6 +323,24 @@ def main():
         if not run(f"{sys.executable} fetch_logos.py"):
             print("WARNING: logo refresh failed - existing logos still render.")
 
+    # 4a. Platform content floor backfill. A closed, hand-researched list
+    # (scripts/backfill_platforms.py's PLATFORMS) that INSERTs a bare company
+    # row when a platform was found by research rather than by a scraper, then
+    # UPDATEs the floor fields on it - idempotent, no LLM calls, touches only
+    # the companies table. Added 2026-08-28 because this list existed for two
+    # days without a way to reach the bot's own database: it only ever ran
+    # against a local jobs.db, on a machine the bot's GitHub Actions runner
+    # does not share, so 19 researched platforms (Preply, italki, Toptal, the
+    # nine agencies...) sat committed on main but 404ing live. Its own
+    # validate() aborts loudly if an entry is missing a Rule-1 field - that is
+    # a real content-floor violation, worth knowing about, but not a reason to
+    # withhold a site that otherwise built clean, so it warns rather than
+    # gates like classify_categories/fetch_logos below.
+    if os.path.exists(os.path.join(SCRIPTS, "backfill_platforms.py")):
+        if not run(f"{sys.executable} backfill_platforms.py"):
+            print("WARNING: platform content floor backfill failed - some "
+                  "platform pages may still 404 or lack the floor template")
+
     # 4b. Snapshot the curated tables to text so git versions them.
     # data/jobs.db is gitignored binary, so without this step the only copy of
     # the normalised layer is one file on one machine. It ran from the repo
