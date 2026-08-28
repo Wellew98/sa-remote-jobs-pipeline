@@ -273,16 +273,43 @@ somewhere/` (427 jobs, the volume test).
 
 | # | Category | Status |
 |---|---|---|
-| 1 | **Agencies & Talent** | Supply done. 2 of 12 have the content floor (Somewhere, Assist World). |
-| 2 | **AI Training** | 4 platforms, all floored. 9 roles absorbed from the job-category merge. |
-| 3 | **Testing** | 2 platforms, floored: Respondent, Testbirds. UserTesting still unresearched. |
-| 4 | **Microtask** | 2 platforms, floored: Appen, TELUS Digital. Clickworker, Toloka still unresearched. |
-| 5 | **Transcription & Writing** | 1 platform, floored: Way With Words (registrations closed). Rev, TranscribeMe, GoTranscript, Scribie still unresearched. |
-| 6 | **Tutoring** | 1 platform, floored: Superprof. Preply, italki, Cambly, AmazingTalker, Verbling stayed "likely" not "confirmed" — need a primary fetch before they can go up. |
-| 7 | **Support Platforms** | **0 rows.** ModSquad, SupportNinja unclear; Working Solutions, TTEC, Concentrix excluded (Rule 3); Foundever softest exclusion. Genuinely nothing ready. |
-| 8 | **Freelance Marketplaces** | 1 platform, floored: Upwork. Fiverr, Contra, Malt stayed "likely"/"unclear". |
-| 9 | **Developer Platforms** | 1 platform, floored: Arc.dev. Toptal, Lemon.io, Proxify, Gun.io still unresearched. |
+| 1 | **Agencies & Talent** | Supply done. 9 of 12 have the content floor (Somewhere, Assist World, VirtuHire, Hire Hangar, Cherry Assistant, Hire Overseas, Remote Raven, RAY AI, Globaltize — all added 2026-08-27). |
+| 2 | **AI Training** | 5 platforms floored (added SME Careers, Toloka/Mindrift 2026-08-27). 9 roles absorbed from the job-category merge. |
+| 3 | **Testing** | 3 platforms floored: Respondent, Testbirds, **UserTesting** (added 2026-08-27). |
+| 4 | **Microtask** | 3 platforms floored: Appen, TELUS Digital, **Toloka/Mindrift**. Clickworker checked 2026-08-27 and did NOT clear — only a generic "136 countries" claim, no SA-specific quote. |
+| 5 | **Transcription & Writing** | 2 platforms floored: Way With Words, **TranscribeMe** (a named SA contributor testimonial on their own site). Rev, GoTranscript, Scribie checked 2026-08-27 and did NOT clear — see notes below. |
+| 6 | **Tutoring** | 6 platforms floored: Superprof, **Preply, italki, Cambly, AmazingTalker, Verbling** — all cleared 2026-08-27 via the same method: a real, named, currently-listed South African tutor on the platform's own site. |
+| 7 | **Support Platforms** | **0 rows.** ModSquad, SupportNinja unclear; Working Solutions, TTEC, Concentrix excluded (Rule 3); Foundever softest exclusion. Genuinely nothing ready. Untouched 2026-08-27. |
+| 8 | **Freelance Marketplaces** | 3 platforms floored: Upwork, **Contra, Malt** (added 2026-08-27). Fiverr checked again and still did not clear — see notes below. |
+| 9 | **Developer Platforms** | 2 platforms floored: Arc.dev, **Toptal** (added 2026-08-27, same "named SA developers on their own site" method). Lemon.io, Proxify, Gun.io still unresearched/inconclusive — see notes below. |
 | — | Companies Hiring Directly | ~130 unresearched employers, still to be demoted + `noindex` (unchanged since 08-21). |
+
+**2026-08-27 research method, for next time:** the thing that moved 11 platforms from "likely/unclear" to
+floored in one pass was giving up on eligibility *policy* pages (FAQs are frequently vague — "join from
+anywhere", "150+ countries" — deliberately so) and instead searching the platform's own site for a real,
+named, currently-active South African contributor: a tutor profile, a developer resume, a freelancer hire
+page. Every tutoring and developer platform that cleared, cleared this way. Structured data (a country
+filter, an open/blocked table, an exclusion list) is the other thing that works when it exists (Toloka,
+Malt, UserTesting's client-facing country list) — it beats a marketing quote every time.
+
+**What did NOT clear this pass, and why (do not re-research without new evidence):**
+- **Clickworker** — only "136 countries" (unrestrictive, un-checkable); its own signup form's country
+  dropdown lists ~727 near-universal options with no filtering, so it isn't a meaningful gate either.
+- **Rev** — third-party sources agree South Africa is on Rev's list, but the one Rev help-centre article
+  that would confirm it first-party (`Accepted-Freelancer-Locations`) now 404s. Re-attempt only if that
+  page resurfaces or a fresh first-party source appears — do not cite the secondary paraphrase as Rev's
+  own words.
+- **GoTranscript, Scribie** — no SA-specific claim of any kind, not even a broad "worldwide" one for
+  Scribie.
+- **Fiverr** — still nothing first-party (the exact gap CLAUDE.md already recorded); the signup form is
+  behind a bot-check wall.
+- **Lemon.io** — the one worth flagging specially: two independent secondary sources both describe the
+  same region list with Africa absent, one saying outright "most African countries, including South
+  Africa, are currently not accepted." Lemon.io's own pages neither confirm nor deny it. Leaning excluded,
+  not confirmed — one more direct attempt at their FAQ/signup form is worth it before calling this either
+  way.
+- **Proxify, Gun.io** — genuinely thin, no claim in either direction, no named-contributor evidence
+  (unlike Toptal/Arc.dev, their talent isn't publicly/individually indexed).
 
 Platform names still listed as "unresearched" above are **research targets,
 not verified entries.** Each needs a primary fetch of the platform's own site
@@ -295,25 +322,27 @@ itself, which is why Fiverr is still not listed).
 
 ## Agencies & Talent — where it stands
 
-Unchanged since 08-21 except platform_category confirmed at exactly 2, not 3
-as previously recorded (HireSava does not have the floor — it renders the
-pre-floor template, `kind='board'`, zero jobs, page-only).
+**Updated 2026-08-27 — eight of these moved to "done" this session** (see
+CLAUDE.md STATE for the sourced quote behind each). Every board was
+re-fetched live on 2026-08-27, not carried over from the 08-19/08-21 counts —
+Scalesource is exactly why that mattered: its old count said 15 SA postings,
+its live board that day had zero.
 
-| Agency | Jobs | Content floor | Source |
+| Agency | Jobs (2026-08-27, live) | Content floor | Source |
 |---|---|---|---|
 | Somewhere | ~430 | **done** | `scrape_somewhere.py` (tRPC) |
 | Assist World | ~96 | **done** | `scrape_lever_company.py` |
 | HireSava | 0 | no (page-only, pre-floor template) | no board — page only |
-| VirtuHire | 83 | no | Workable |
-| Hire Hangar | 75 | no | Ashby |
-| Cherry Assistant | 22 | no | `scrape_cherryassistant.py` |
-| Hire Overseas | 11 | no | Workable |
-| Remote Raven | 6 | no | workable_search |
-| Scalesource | 6 | no | Workable |
-| RAY AI | 5 | no | `scrape_teamtailor_company.py` |
-| Globaltize | 0 | no | Workable board exists, empty today |
-| SupportYourApp | 0 | no | Workable board has ~425 roles, only ~3 SA |
-| Staff Scout | 0 | no | 403s everything — page only |
+| VirtuHire | 124 total, 10/10 sampled = SA | **done** | Workable |
+| Hire Hangar | 105 total, 47 = SA | **done** | Ashby |
+| Cherry Assistant | live, ZAR-denominated SA roles confirmed | **done** | `scrape_cherryassistant.py` |
+| Hire Overseas | 70 total, 3/10 sampled = SA | **done** | Workable |
+| Remote Raven | 6 published, 2 confirmed alive | **done** | workable_search |
+| RAY AI | 6 (was mis-slugged, see STATE) | **done** | `scrape_teamtailor_company.py` |
+| Globaltize | 0 (board empty) | **done** — candidate-facing "Regions we recruit from: ... South Africa" | Workable board exists, empty |
+| **Scalesource** | **0 SA of 25 total today** | **REFUSED 2026-08-27** — board turned over from the 08-19 count, no longer names SA anywhere | Workable |
+| SupportYourApp | 0 SA found (careers copy + live board search) | **REFUSED 2026-08-27** (re-checked) | Workable board has ~425 roles, 0 named SA today |
+| Staff Scout | 0 (own site never names SA; only Glassdoor mirrors do) | **REFUSED 2026-08-27** (re-checked) | 403s everything — page only |
 
 ---
 
@@ -348,16 +377,11 @@ sliced by platform category, AI Training as its own section. This session
 only fixed the role-count math inside that section (it was silently showing
 0 instead of 9 for AI Training) — the position itself is unmoved.
 
-### 3. Finish the content floor for the remaining un-floored platform-kind companies
-Confirmed still lacking it as of 08-24: **Braintrust, Turing, Ethos, SME
-Careers** (each still renders the plain pre-floor template — verified by
-loading the page, not just checking the DB). Vetto and RemoExperts unchecked
-this session. Same process as before: research against the platform's own
-site, verbatim quote + source URL, real pay or honest "not published",
-payment rail only if stated, difficulty from the real evidence, signup URL.
-Add to `PLATFORMS` in `backfill_platforms.py` (now insert-or-update — no
-longer needs an existing company row first), run it, rebuild with the real
-link gate, screenshot before claiming done.
+### 3. ~~Finish the content floor for the remaining un-floored platform-kind companies~~
+**DONE across three sessions.** Braintrust, Turing, RemoExperts (08-26); SME
+Careers (08-27, via its own jobs API, not the Indeed snippets that blocked it
+before). Ethos and Vetto stayed refused both times they were checked — treat
+that as settled, not merely unattempted.
 
 **Do not shortcut this by setting `platform_category` directly** without the
 floor fields — the validate() gate in `backfill_platforms.py` refuses a thin
@@ -379,10 +403,12 @@ not trusting a search-engine synthesis of what the platform "probably" says.
 fewer than ~3 jobs, drop them from the sitemap. Pages stay live so apply
 links keep working. Nothing gets unpublished. Unchanged since 08-21.
 
-### 6. Ten agencies still lack the content floor
-VirtuHire (83 jobs), Hire Hangar (75), Cherry Assistant (22), Hire Overseas
-(11), Remote Raven (6), Scalesource (6), RAY AI (5), Globaltize, SupportYourApp,
-Staff Scout (all 0). Same process as #3.
+### 6. ~~Ten agencies still lack the content floor~~
+**DONE 2026-08-27 for seven of ten** — VirtuHire, Hire Hangar, Cherry
+Assistant, Hire Overseas, Remote Raven, RAY AI, Globaltize. **Three refused
+on fresh evidence, not skipped:** Scalesource's board turned over to zero SA
+postings since the 08-19 count; SupportYourApp and Staff Scout still have no
+first-party SA evidence. See the Agencies table above and CLAUDE.md STATE.
 
 ---
 
@@ -869,6 +895,21 @@ describing the actual card rather than a generic label). **1.4b** (move
 the LLM normalisation path and this session had no `.env`/API key to run
 and verify it against, so it was left rather than shipped unverified
 (Rule 4/9).
+
+**1.4b resolved 2026-08-27, verified against a live run, not just code
+review.** `normalise_jobs.py` already had the mechanism this item asked for
+(`ALLOWED_TYPES` + `TYPE_SYNONYMS` in `validate()`, canonicalising to exactly
+`Full-time|Part-time|Contract|Freelance|Internship|None`) — it just predates
+the one legacy row still in `jobs` (`"Freelance / Independent Contractor"`,
+job 69, from before that canonicalisation existed). Ran
+`normalise_jobs.py --source virtuhire` for real (10 pending rows, free tier,
+$0 charged) and confirmed every fresh `employment_type` came back inside the
+allowed set with zero drift. Fixed the one legacy row directly
+(`UPDATE jobs SET employment_type='Freelance' WHERE id=69`). `build_site.py`'s
+own `EMPLOYMENT_TYPE_MAP` (the schema.org JSON-LD mapping, a separate concern
+one stage later) was left alone — it still carries lowercase/spacing variants
+that can now never be hit for real, which is dead-code clutter, not a bug;
+simplifying it is optional cleanup, not correctness work.
 
 Pushed to `claude/resume-from-repo-r4kduo` on both repos, not merged to
 main/master — this session ran without laptop access and could not do the

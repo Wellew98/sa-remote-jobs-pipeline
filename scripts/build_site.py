@@ -1108,6 +1108,17 @@ def role_row(j):
 {pay_html}
 </a>"""
 
+ROLELIST_HEAD = '<div class="rolelist__head"><span>Role</span><span>Level</span><span>Pay</span></div>'
+
+def rolelist_html(rows_html):
+    """Wraps already-rendered role_row() html in a .rolelist band with its
+    column header. Single call site so every place that renders this list
+    gets the same header row - the .ledger bands next to these on the same
+    pages have always had one (CLAUDE.md's coverage-not-presence lesson:
+    a page-level piece of markup added to one render path is not "done"
+    until every call site routes through it)."""
+    return f'<div class="rolelist">{ROLELIST_HEAD}{rows_html}</div>'
+
 
 def ledger_row(j, show_pay=False):
     """Recent postings render as a record rather than a fourth grid of cards.
@@ -1199,8 +1210,11 @@ def build_home(jobs, companies, categories, guide_posts):
     # Browse by platform category. Rendered from the database and skipping
     # empty categories, so it is correct today with one category and correct
     # later with nine - no second edit. Held back entirely until a second
-    # category has members, because one lone card at the top of the homepage
-    # reads as thin rather than as a start.
+    # category has members, because one lone card reads as thin rather than
+    # as a start. Sits second-to-last, just above the guides band (Wellington,
+    # 2026-08-28: reverted the 08-26 move to under the hero, and dropped the
+    # separate "Join, don't apply" AI Training section entirely - too much
+    # stacked right under the fold).
     cat_blocks = []
     for cat_slug, (heading, _blurb) in PLATFORM_CATEGORIES.items():
         members = [c for c in companies if in_platform_category(c, cat_slug)]
@@ -1230,32 +1244,6 @@ def build_home(jobs, companies, categories, guide_posts):
 {' &middot; '.join('<a href="/categories/%s/">%s</a>' % (s, esc(CATEGORY_LABELS[s])) for s in CATEGORY_SLUGS if s not in ABSORBED_JOB_CATS and categories.get(s, 0) >= 3)}</p>
 </div></section>"""
 
-    # AI Training gets its own section (Wellington, asked 2026-08-24): the
-    # absorbed roles belong to it, and its platforms read differently from
-    # agencies - join-and-get-matched rather than get-placed.
-    ai_members = [c for c in companies if in_platform_category(c, "ai-training")]
-    ai_section = ""
-    if ai_members:
-        member_slugs = {c["slug"] for c in ai_members}
-        absorbed = PLATFORM_CAT_ABSORBS.get("ai-training")
-        n_roles = sum(1 for j in jobs if j["company_slug"] in member_slugs
-                      or (absorbed and j["category"] == absorbed))
-        # Via the shared roles_label(): these six cards used to print a raw
-        # "0 roles" apiece directly under a heading saying "N live now across
-        # these platforms", which reads as broken rather than honest - and gave
-        # Prolific, which does not accept South Africans at all, the same "0
-        # roles" as a platform you can join today.
-        ai_cards = "".join(
-            f"""<a href="/companies/{c['slug']}/" class="cat-card">
-<h3>{esc(c['name'])}</h3><div class="cat-card__count">{esc(roles_label(c, c['job_count'] or 0))}</div></a>"""
-            for c in sorted(ai_members, key=lambda x: -(x["job_count"] or 0)))
-        ai_section = f"""<section class="section section--alt"><div class="container">
-<div class="sec-head"><div class="sec-head__text"><span class="eyebrow eyebrow--brand">Join, don't apply</span>
-<h2>AI Training Platforms</h2>
-<p>Sign up once, then get matched to training and evaluation work. {n_roles} AI training role{'s' if n_roles != 1 else ''} on the board today.</p></div>
-<a href="/ai-training/" class="sec-head__link">All AI training &rarr;</a></div>
-<div class="cat-grid">{ai_cards}</div></div></section>"""
-
     body = f"""<section class="hero"><div class="hero__inner">
 <div class="hero__lead">
 <span class="eyebrow">Checked against primary sources</span>
@@ -1280,9 +1268,6 @@ def build_home(jobs, companies, categories, guide_posts):
 <div class="startbar__title">Read first</div><div class="startbar__sub">How the money reaches a SA account &rarr;</div></a>
 </div></section>
 
-{cat_section}
-{ai_section}
-
 <section class="section"><div class="container">
 <div class="sec-head"><div class="sec-head__text">{verified_count and verified_badge_html('A') or ''}
 <h2>{verified_count} platforms we checked by hand</h2>
@@ -1296,7 +1281,7 @@ def build_home(jobs, companies, categories, guide_posts):
 <h2>Where to start with no track record</h2>
 <p>{entry_total} roles across the verified platforms say outright that they take beginners.</p></div>
 <a href="/companies/#verified" class="sec-head__link">All {entry_total} &rarr;</a></div>
-<div class="rolelist">{entry_rows}</div>
+{rolelist_html(entry_rows)}
 </div></section>''' if entry_rows else ''}
 
 {f'''<section class="section"><div class="container">
@@ -1306,6 +1291,8 @@ def build_home(jobs, companies, categories, guide_posts):
 <div class="ledger"><div class="ledger__row ledger__head"><span>Role</span><span>Platform</span><span>Level</span><span style="text-align:right">Posted</span></div>
 {ledger_html}</div>
 </div></section>''' if ledger_html else ''}
+
+{cat_section}
 
 <section class="section section--alt"><div class="container"><div class="guides-band">
 <div class="guides-band__intro"><h2>Read before you apply</h2>
@@ -1554,7 +1541,7 @@ Employers change eligibility without notice &mdash; the employer&rsquo;s page is
     if others:
         more_html = f"""<div class="floor-block" id="more">
 <h2>More from {company}</h2>
-<div class="rolelist">{''.join(role_row(o) for o in others)}</div>
+{rolelist_html(''.join(role_row(o) for o in others))}
 <p class="job-fineprint"><a href="/companies/{company_slug}/">See everything {company} has open &rarr;</a></p>
 </div>"""
 
@@ -1704,7 +1691,7 @@ def build_category_page(slug, jobs):
     if entry:
         bands += f"""<div class="cat-band">
 <div class="roles__tag"><b>No experience required</b><i>{len(entry)}</i></div>
-<div class="rolelist">{''.join(role_row(x) for x in entry)}</div>
+{rolelist_html(''.join(role_row(x) for x in entry))}
 <p class="job-fineprint">Every role here is open to South Africans. Pay is shown wherever the posting states one.</p>
 </div>"""
     ledger_jobs = rest if entry else jobs
@@ -1817,7 +1804,7 @@ def build_category_slice_page(slug, slice_slug, jobs):
     if entry:
         bands += f"""<div class="cat-band">
 <div class="roles__tag"><b>No experience required</b><i>{len(entry)}</i></div>
-<div class="rolelist">{''.join(role_row(x) for x in entry)}</div>
+{rolelist_html(''.join(role_row(x) for x in entry))}
 <p class="job-fineprint">Every role here is open to South Africans. Pay is shown wherever the posting states one.</p>
 </div>"""
     ledger_jobs = rest if entry else jobs
@@ -2393,7 +2380,7 @@ def build_platform_category_page(cat_slug, companies, jobs):
         if entry:
             roles_band += f"""<div class="cat-band">
 <div class="roles__tag"><b>No experience required</b><i>{len(entry)}</i></div>
-<div class="rolelist">{''.join(role_row(x) for x in entry)}</div></div>"""
+{rolelist_html(''.join(role_row(x) for x in entry))}</div>"""
         ledger_jobs = rest if entry else cat_jobs
         if ledger_jobs:
             roles_band += f"""<div class="cat-band">

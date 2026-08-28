@@ -837,6 +837,579 @@ PLATFORMS = [
         ),
         signup_url="https://developers.turing.com/signup",
     ),
+    # Researched 2026-08-27. CLAUDE.md flagged this as "one verified fetch
+    # away" - the only SA-naming evidence on record was search-indexed
+    # snippets of Cloudflare-gated Indeed ads, which Rule 1 does not accept.
+    # The real primary source turned out to be sme.careers' own public jobs
+    # API (api.sme.careers/v1/jobs/paginated/open), which sme.careers/jobs
+    # itself calls client-side to render the page - not scraped, not
+    # third-party. Its own `facets.countries` list includes South Africa (ZA)
+    # as a recognised country, and walking all 242 live postings on
+    # 2026-08-27 found exactly 2 that list South Africa in their per-job
+    # `countries` array. That clears Rule 1, but it is thin - 240 of 242 open
+    # postings did NOT include South Africa - hence "hard", not an open door.
+    dict(
+        slug="sme-careers", name="SME Careers",
+        platform_category=CATEGORY_AI_TRAINING,
+        domain="sme.careers", kind="platform", tier="B",
+        difficulty="hard",
+        description=(
+            "AI-training-data platform run by SuperAnnotate (\"SME\" = subject-matter "
+            "expert), matching contractors to short paid tasks - annotation, evaluation "
+            "and screen-recorded task demonstrations across software tools, languages "
+            "and professional domains - used to train AI models. You apply once, are "
+            "qualified, then take individual paid tasks as they appear. Pay is set per "
+            "task listing, not platform-wide."
+        ),
+        sa_quote=(
+            "South Africa is not named on SME Careers' marketing pages or FAQ, but its "
+            "own jobs API - the data that feeds sme.careers/jobs directly - lists South "
+            "Africa (ZA) among its recognised countries, and checking all 242 open "
+            "postings on 2026-08-27 found two that explicitly include it: \"Mandarin "
+            "Language Expert\" (eligible in 21 countries including South Africa) and "
+            "\"Arabic Language Expert\" (eligible in Egypt, Saudi Arabia and South "
+            "Africa only). That is real, structured, first-party evidence - not an "
+            "inference - but it is narrow: the other 240 open postings we read did not "
+            "include South Africa, so most of the board is not open to a South African "
+            "applicant at any given time. Whether a South African can actually work here "
+            "depends entirely on which language/task postings are live when you look."
+        ),
+        evidence_urls=["https://sme.careers/jobs", "https://sme.careers"],
+        pay_note=(
+            "Per posting, not platform-wide. The two South-Africa-eligible roles found "
+            "2026-08-27 state \"up to $40/hr\" (Mandarin Language Expert) and \"up to "
+            "$15/hr\" (Arabic Language Expert) - both USD, both \"up to\" figures with no "
+            "published minimum, which is typical of task-based pay here: your actual rate "
+            "depends on the task and your qualification level."
+        ),
+        payment_methods=(
+            "Weekly, through Deel. SME Careers' own site: \"receive reliable weekly "
+            "payments\", with \"full tax and regulatory compliance handled for your "
+            "country through Deel.\" No other rail is named."
+        ),
+        signup_url="https://sme.careers/apply",
+    ),
+
+    # ---- 2026-08-27 research pass: the ten agencies flagged in CLAUDE.md as
+    # still lacking the content floor. Each already had real scraped SA jobs
+    # in the DB (from backfill_tier.py's Tier-A research, 08-19) but none had
+    # ever been promoted to the floor - platform_category, difficulty,
+    # pay_note, sa_quote, signup_url. Every quote below was re-fetched fresh
+    # on 2026-08-27, not carried over from the old description text, because
+    # a Workable/Ashby board can turn over completely in days (see Scalesource
+    # below, which is why it is NOT in this batch).
+    dict(
+        slug="virtuhire", name="VirtuHire",
+        platform_category=CATEGORY_AGENCIES,
+        domain="virtuhire.com", kind="agency", tier="A",
+        difficulty="medium",
+        description=(
+            "South African recruitment agency (founders Nicholas and Brandon) placing "
+            "local professionals into fully remote roles with international clients. "
+            "Their own site: \"bridge the gap between businesses and exceptional remote "
+            "talent from South Africa.\" They report 272+ clients served, 783+ hires "
+            "made and a 94% retention rate. Does not publish whether it acts as an "
+            "Employer of Record for these placements."
+        ),
+        sa_quote=(
+            "VirtuHire is built around South African candidates specifically, not a "
+            "global board that happens to include them. Their live Workable API (2026-"
+            "08-27) reports 124 open roles; every one of the first 10 we read set "
+            "\"South Africa\" as the location, country code ZA."
+        ),
+        evidence_urls=["https://apply.workable.com/virtuhire/", "https://virtuhire.com/about"],
+        pay_note=(
+            "Not published platform-wide - pay is set per role and not shown on the "
+            "board listings we read. VirtuHire's own site markets to employers on cost "
+            "savings rather than to candidates on rate; ask before accepting a role."
+        ),
+        payment_methods=None,
+        signup_url="https://apply.workable.com/virtuhire/",
+    ),
+    dict(
+        slug="hire-hangar", name="Hire Hangar",
+        platform_category=CATEGORY_AGENCIES,
+        domain="hirehangar.com", kind="agency", tier="A",
+        difficulty="medium",
+        description=(
+            "US (Sacramento) staffing intermediary. Static careers copy says \"US-based "
+            "companies only\" but that describes their clients, not candidates - their "
+            "live Ashby board is heavily South African in practice."
+        ),
+        sa_quote=(
+            "Their public Ashby board (2026-08-27): of 105 total open roles, 47 set "
+            "the location to South Africa - 27 \"South Africa - Cape Town\", 20 "
+            "\"South Africa - Johannesburg\" - the single largest country on the board, "
+            "ahead of Mexico and Argentina at 6 each. Roles span Data Analyst, Account "
+            "Executive, SDR, UI/UX Designer, Recruiter and Customer Success."
+        ),
+        evidence_urls=["https://jobs.ashbyhq.com/hirehangar"],
+        pay_note=(
+            "Not published on the board - Ashby listings here carry titles and "
+            "locations but no rate. Confirm pay at interview stage."
+        ),
+        payment_methods=None,
+        signup_url="https://jobs.ashbyhq.com/hirehangar",
+    ),
+    dict(
+        slug="cherry-assistant", name="Cherry Assistant",
+        platform_category=CATEGORY_AGENCIES,
+        domain="cherryassistant.com", kind="agency", tier="A",
+        difficulty="easy",
+        description=(
+            "US staffing firm placing virtual assistants across admin, support, sales "
+            "and ops with US clients. Candidates apply directly on their own jobs page; "
+            "clients hire through a separate \"Browse Candidates\" flow on /roles."
+        ),
+        sa_quote=(
+            "Their own site, re-checked 2026-08-27: \"Cherry Assistant supports South "
+            "Africa and the Philippines across managed hire, direct placement, and "
+            "custom enterprise hiring.\" Their candidate jobs page (/jobs) currently "
+            "lists open, ZAR-denominated South African roles - e.g. Recruitment "
+            "Interview Specialist (R15,000-R18,000), Senior Executive Assistant "
+            "(R20,000-R38,000), Sales Operations Assistant - Early Career "
+            "(R15,000-R25,000/mo) - and states plainly: \"Cherry Assistant does not "
+            "charge candidates fees to apply.\""
+        ),
+        evidence_urls=["https://www.cherryassistant.com/jobs", "https://www.cherryassistant.com/roles"],
+        pay_note=(
+            "Published in Rand, per listing. Current examples (2026-08-27): "
+            "R15,000-R18,000/mo (Recruitment Interview Specialist), R20,000-R38,000/mo "
+            "(Senior Executive Assistant), R7,500-R8,500/mo (Social Media Manager, "
+            "South Africa/Egypt) - a wide spread by seniority and role, not one figure."
+        ),
+        payment_methods=(
+            "Rand, quoted directly on each listing (own board). No third-party payout "
+            "rail (Deel/Wise/Payoneer) is named."
+        ),
+        signup_url="https://www.cherryassistant.com/jobs",
+    ),
+    dict(
+        slug="hire-overseas", name="Hire Overseas",
+        platform_category=CATEGORY_AGENCIES,
+        domain="hireoverseas.com", kind="agency", tier="A",
+        difficulty="medium",
+        description=(
+            "Staffing intermediary running a public Workable board across admin, sales, "
+            "finance and AI-adjacent roles for US clients."
+        ),
+        sa_quote=(
+            "Their live Workable API (2026-08-27) reports 70 open roles; 3 of the first "
+            "10 we read set the location to South Africa outright - Customer Success "
+            "Manager (Implementation), Customer Onboarding Specialist, and one of five "
+            "parallel Sales Development Representative postings (the others target "
+            "Jamaica, North Macedonia, El Salvador and the Philippines)."
+        ),
+        evidence_urls=["https://jobs.workable.com/company/cvRB9R7vtuSYbz8sUcfYEC/jobs-at-hire-overseas?location=south+africa"],
+        pay_note="Not published on the board listings we read. Confirm pay at interview stage.",
+        payment_methods=None,
+        signup_url="https://jobs.workable.com/company/cvRB9R7vtuSYbz8sUcfYEC/jobs-at-hire-overseas?location=south+africa",
+    ),
+    dict(
+        slug="remote-raven", name="Remote Raven",
+        platform_category=CATEGORY_AGENCIES,
+        domain="hireremoteraven.com", kind="agency", tier="C",
+        difficulty="medium",
+        # Fixes the dead-evidence bug the 2026-08-27 handoff flagged: the old
+        # evidence_urls pointed at a Senior Denials Specialist posting that now
+        # 410s. Re-verified live on 2026-08-27 before citing - of the 6 jobs we
+        # had published, 4 of 6 apply links are ALSO now 410 (a real link-gate
+        # issue, separate from this floor entry - see plan.md housekeeping).
+        description=(
+            "US remote-staffing agency placing virtual assistants and specialists "
+            "(100+ role types across admin, support, tax/accounting and marketing) with "
+            "individual US client companies. Remote Raven's own marketing site does not "
+            "name South Africa; the evidence sits in each job posting's own structured "
+            "location field."
+        ),
+        sa_quote=(
+            "Remote Raven's marketing site never names South Africa - the evidence is "
+            "structural, not a slogan. Verified live 2026-08-27: of the roles we had "
+            "published, two current postings set South Africa as the required location "
+            "in Workable's own applicantLocationRequirements field - \"Tax Preparer "
+            "(Lacerte experience, required)\" and \"AccuLynx Systems Administrator\" - "
+            "each is its own client role, not a general pool."
+        ),
+        evidence_urls=[
+            "https://jobs.workable.com/view/5qfPyxQvNzp3BrpRgA4ivU/remote-tax-preparer-(lacerte-experience%2C-required)-in-south-africa-at-remote-raven",
+            "https://jobs.workable.com/view/fweTk8SDSaEAw7FEJFJCUj/remote-acculynx-systems-administrator-in-south-africa-at-remote-raven",
+        ],
+        pay_note=(
+            "Set per client and role, not company-wide. The two current South African "
+            "postings state \"Compensation up to $12/hour\" (Tax Preparer) and \"Up to "
+            "$13/hour\" (AccuLynx Systems Administrator), both USD."
+        ),
+        payment_methods=(
+            "Not stated on either current South African posting - no rail, currency "
+            "handling or employer-of-record detail is published. Ask before accepting."
+        ),
+        signup_url="https://apply.workable.com/remote-raven/",
+    ),
+    dict(
+        slug="ray-ai", name="RAY AI",
+        platform_category=CATEGORY_AGENCIES,
+        domain="getray.ai", kind="agency", tier="A",
+        difficulty="medium",
+        description=(
+            "Berlin-based agency placing full-time AI-literate executive assistants "
+            "with founders, VCs and operators in the US and Europe, recruiting from "
+            "Africa, South America and Asia."
+        ),
+        sa_quote=(
+            "Their own careers page lists South Africa explicitly across their open "
+            "tracks. Structurally confirmed too: every posting we hold is scraped "
+            "straight from their Teamtailor board's own JSON-LD `jobLocation.address."
+            "addressCountry` field filtered to ZA - not their unreliable "
+            "`applicantLocationRequirements` field, which defaults to \"Argentina\" on "
+            "every posting regardless of the real location (see CLAUDE.md)."
+        ),
+        evidence_urls=["https://getray.ai/careers", "https://getray.ai/careers/executive-support"],
+        pay_note=(
+            "Not published. Clients are charged EUR2,520-3,000/month per assistant; "
+            "what the assistant is actually paid is never stated on their site."
+        ),
+        payment_methods=None,
+        signup_url="https://getray.ai/careers",
+    ),
+    dict(
+        slug="globaltize", name="Globaltize",
+        platform_category=CATEGORY_AGENCIES,
+        domain="globaltize.com", kind="agency", tier="A",
+        difficulty="medium",
+        description=(
+            "Global EOR/recruitment agency placing candidates with international "
+            "clients across three regions. No live public job board today - a company "
+            "profile candidates can sign up to, not yet a jobs source."
+        ),
+        sa_quote=(
+            "Their own careers page, re-checked 2026-08-27: \"Regions we recruit from: "
+            "Latin America, South Africa, South East Asia\" - stated as \"the only "
+            "three regions we recruit from\" at this time. This is candidate-facing "
+            "(the careers page, not the client-sales page) and names South Africa "
+            "directly rather than by absence from an exclusion list."
+        ),
+        evidence_urls=["https://globaltize.com/careers",
+                       "https://globaltize.com/regions-guide/south-africa/hire-virtual-assistants-in-cape-town"],
+        pay_note=(
+            "Not published as a figure. Their own regional page states only that "
+            "\"clients pay 8x higher than local minimum wages in many countries\" - "
+            "marketing language, not a rate card."
+        ),
+        payment_methods=(
+            "Client pays in USD; Globaltize converts and pays the South African hire in "
+            "ZAR directly to their South African bank account, per their own regional "
+            "page. No live job board today (Workable board exists, 0 open roles "
+            "2026-08-27), so there is nothing to apply to yet - sign up and wait."
+        ),
+        signup_url="https://globaltize.com/careers",
+    ),
+
+    # ---- 2026-08-27 research pass, part 2: the ~24 "likely/unclear" platforms
+    # from the 08-23 pass. 11 of ~19 checked this pass cleared Rule 1 - full
+    # notes (including the ones that did NOT clear, and why) are in the
+    # session record, not repeated here. None of these had a company row yet.
+    dict(
+        slug="usertesting", name="UserTesting",
+        platform_category=CATEGORY_TESTING,
+        domain="usertesting.com", kind="platform", tier="B",
+        difficulty="easy",
+        description=(
+            "US user-research platform paying people to complete recorded usability "
+            "tests, surveys and interviews for companies' UX teams - narrating your "
+            "screen and thoughts while using a website or app. You are not hired; you "
+            "take individual tests as they become available for your profile."
+        ),
+        sa_quote=(
+            "UserTesting's own participant-facing help article is deliberately vague - "
+            "\"We welcome participants from various countries, but availability depends "
+            "on supply and demand... we don't share a fixed list\" - but their separate "
+            "client-facing help page, \"Supported Countries for Participant Recruitment\", "
+            "names South Africa directly in its EMEA list: \"Austria, Belgium, Bulgaria, "
+            "Czechia, Denmark, Finland, France, Germany, Greece, Ireland, Italy, "
+            "Netherlands, Norway, Poland, Portugal, Romania, South Africa, Spain, Sweden, "
+            "Switzerland, United Kingdom.\" That is the platform's own record of which "
+            "countries it can actually draw study participants from."
+        ),
+        evidence_urls=[
+            "https://help.usertesting.com/hc/en-us/articles/36204984430365-Supported-Countries-for-Participant-Recruitment",
+            "https://participant-support.usertesting.com/hc/en-us/articles/38410176419603-Can-I-join-the-UserTesting-Network-from-my-country",
+        ],
+        pay_note=(
+            "Not published as a figure. Their own support article: \"reward amounts for "
+            "each test can vary... your dashboard will always let you know exactly how "
+            "much you'll earn for each test\" before you accept it."
+        ),
+        payment_methods="PayPal only (own site: \"Is PayPal the only way to get paid? Yes.\"), paid ~14 days after a test is uploaded.",
+        signup_url="https://www.usertesting.com/get-paid-to-test",
+    ),
+    dict(
+        slug="toloka", name="Toloka (now Mindrift)",
+        platform_category=CATEGORY_MICROTASK,
+        domain="toloka.ai", kind="platform", tier="B",
+        difficulty="easy",
+        description=(
+            "AI-training microtask platform - originally Toloka (data labelling, search-"
+            "relevance rating, general crowdsourcing), now consolidating into the newer "
+            "Mindrift brand for AI-evaluation work. Same company, same eligibility rules; "
+            "new signups land on mindrift.ai. All-access tasks are open immediately, "
+            "higher-paying specialised projects unlock as you build skills/qualifications."
+        ),
+        sa_quote=(
+            "Toloka's own legal eligibility page lists a Restricted Jurisdictions list "
+            "(sanctions-driven - Afghanistan, Belarus, Central African Republic, China, "
+            "Cuba, Iran, Kosovo, Libya, Myanmar, North Korea, Palestine, Russia, Somalia, "
+            "South Sudan, Sudan, Syria, Yemen, plus parts of Ukraine and Georgia) and a "
+            "separate \"Other Locations We Cannot Currently Support\" list for onboarding/"
+            "payment reasons (Antarctica, Aruba, Kenya, Switzerland, Taiwan, and others). "
+            "South Africa is in NEITHER list. Mindrift's own welcome page states outright: "
+            "\"Join from any country and get paid for every accepted task\", and links the "
+            "same eligibility page as the actual rule."
+        ),
+        evidence_urls=[
+            "https://toloka.ai/legal/eligibility-and-geographic-restrictions",
+            "https://mindrift.ai/welcome",
+        ],
+        pay_note=(
+            "Not published as a platform-wide figure. Mindrift's own page: \"Every task "
+            "shows a clear, fixed reward before you start, so you always know what you'll "
+            "earn\" - varies by task complexity and unlocked specialisation."
+        ),
+        payment_methods=(
+            "Payoneer or Tipalti, twice monthly. Payoneer specifically: $20 minimum "
+            "withdrawal, 0% fee from Mindrift (up to 2% from your own bank), a further "
+            "$1-per-payment Payoneer fee."
+        ),
+        signup_url="https://mindrift.ai/welcome",
+    ),
+    dict(
+        slug="transcribeme", name="TranscribeMe",
+        platform_category=CATEGORY_TRANSCRIPTION,
+        domain="transcribeme.com", kind="platform", tier="B",
+        difficulty="easy",
+        description=(
+            "Transcription platform for audio/video files, entry-level friendly - no "
+            "prior transcription experience required, just an entrance exam. You take "
+            "individual jobs from a queue rather than being assigned a schedule."
+        ),
+        sa_quote=(
+            "TranscribeMe's own freelancers page carries a named tester testimonial: "
+            "\"Shadrack Ndjate, South Africa, 2 years with TranscribeMe\" - a real, "
+            "currently-featured contributor, not a policy statement, but the platform's "
+            "own words about its own workforce."
+        ),
+        evidence_urls=["https://www.transcribeme.com/freelancers/"],
+        pay_note=(
+            "Own page: \"STARTING AT $15-22 per audio hour\", with \"SPECIAL TEAMS "
+            "$60-70+ per audio hour\" for advanced/specialised queues."
+        ),
+        payment_methods="PayPal (own page: \"While registering, you'll provide your PayPal info\").",
+        signup_url="https://www.transcribeme.com/freelancers/",
+    ),
+    dict(
+        slug="preply", name="Preply",
+        platform_category=CATEGORY_TUTORING,
+        domain="preply.com", kind="platform", tier="B",
+        difficulty="easy",
+        description=(
+            "Online tutoring marketplace across languages and academic subjects. You set "
+            "your own rate and schedule; Preply's own matching brings you students. No "
+            "degree or certificate required for most subjects."
+        ),
+        sa_quote=(
+            "A real, currently-listed tutor profile on Preply's own site: \"My name is "
+            "Portia, a South African with a B.Sc degree in Computer Science\" - her "
+            "profile header reads \"From South Africa\" (preply.com/en/tutor/41451)."
+        ),
+        evidence_urls=["https://preply.com/en/tutor/41451", "https://preply.com/en/teach"],
+        pay_note=(
+            "Tutor-set. Own page: \"On average, English tutors charge $15-25 per hour\"; "
+            "\"Most popular tutors on Preply earn up to $550 a week.\""
+        ),
+        payment_methods="PayPal, Payoneer, Skrill or TransferWise/Wise (own /teach page).",
+        signup_url="https://preply.com/en/teach",
+    ),
+    dict(
+        slug="italki", name="italki",
+        platform_category=CATEGORY_TUTORING,
+        domain="italki.com", kind="platform", tier="B",
+        difficulty="easy",
+        description=(
+            "Language-tutoring marketplace, split between \"Professional Teachers\" "
+            "(credentialed) and \"Community Tutors\" (informal conversation practice, no "
+            "credential needed - just native/C2 fluency and an intro video)."
+        ),
+        sa_quote=(
+            "Two real, currently-active teacher profiles on italki's own site are based "
+            "in South Africa: Maryna (italki.com/teacher/5687024) - \"Living in Tshwane "
+            "Metro, South Africa\", 133 students, 5.0 rating; and Brends, teaching since "
+            "2018. Both set their own lesson prices in USD."
+        ),
+        evidence_urls=["https://www.italki.com/teacher/5687024?hl=en"],
+        pay_note="Tutor-set. Maryna's own listed rates run USD 8-11+ per lesson type.",
+        payment_methods="Payoneer, PayPal, Alipay or Skrill; $30 USD minimum withdrawal; italki charges no withdrawal fee itself (per support.italki.com).",
+        signup_url="https://www.italki.com/en/teach",
+    ),
+    dict(
+        slug="cambly", name="Cambly",
+        platform_category=CATEGORY_TUTORING,
+        domain="cambly.com", kind="platform", tier="B",
+        difficulty="easy",
+        # Deliberately not citing the two third-party blogs found during research -
+        # they directly contradict each other (one says SA is prioritised, the other
+        # says Cambly hires from only 6 named countries, none African). Cambly's own
+        # site is the tiebreaker and is what is quoted below.
+        description=(
+            "Conversational-English tutoring app. No teaching certificate or degree "
+            "required - native or near-native English is the bar. Fastest approval of "
+            "any tutoring platform researched: no live interview, no demo lesson."
+        ),
+        sa_quote=(
+            "Cambly's own \"Meet Our Featured English Tutors\" page currently features "
+            "\"Tutor Bridgett - South Africa\", carrying a \"Certified Teacher\" badge "
+            "and 99% positive reviews - a real, currently-active, company-selected "
+            "example, not an inference."
+        ),
+        evidence_urls=["https://www.cambly.com/english/featured-tutors?lang=en"],
+        pay_note="Own page: \"You make $0.17/min ($10.2/hour) on Cambly and $0.20/min ($12/hour) on Cambly Kids.\"",
+        payment_methods="\"Weekly pay via direct deposit and more\" (own page; the underlying rail for non-US tutors is not detailed further).",
+        signup_url="https://www.cambly.com/english/tutors",
+    ),
+    dict(
+        slug="amazingtalker", name="AmazingTalker",
+        platform_category=CATEGORY_TUTORING,
+        domain="amazingtalker.com", kind="platform", tier="B",
+        difficulty="medium",
+        description=(
+            "Language-tutoring marketplace with an AI-matching system pairing students "
+            "to tutors. Requires teaching experience or a language-teaching certificate, "
+            "plus a live 25-minute demo class scored out of 5 stars - a real bar, not "
+            "just a sign-up form."
+        ),
+        sa_quote=(
+            "AmazingTalker runs an Afrikaans-teaching track (Afrikaans is essentially a "
+            "South African/Namibian language), and its own tutors listing page names "
+            "eight currently active tutors who each state \"from South Africa\" in their "
+            "own profile text, several with the SA flag - e.g. Danie van Schalkwyk: \"I am "
+            "a native Afrikaans speaker from Johannesburg South Africa.\" Same shape as "
+            "Welo Data's Afrikaans/Zulu Talent Hub evidence already in this database."
+        ),
+        evidence_urls=["https://en.amazingtalker.com/tutors/afrikaans"],
+        pay_note=(
+            "Tutor-set, no upper limit. Own page: \"most Afrikaans teachers charge "
+            "US$15-28 per 50 minute private lesson, and US$6-10 per 25 minute trial "
+            "lesson.\""
+        ),
+        payment_methods="PayPal, Payoneer or Bank Transfer; paid monthly on a 2nd-15th cycle.",
+        signup_url="https://en.amazingtalker.com/apply-to-teach/english",
+    ),
+    dict(
+        slug="verbling", name="Verbling",
+        platform_category=CATEGORY_TUTORING,
+        domain="verbling.com", kind="platform", tier="B",
+        difficulty="medium",
+        description=(
+            "Language-tutoring marketplace requiring verifiable teaching experience or a "
+            "reference letter to be accepted - a stricter bar than Cambly or Preply."
+        ),
+        sa_quote=(
+            "A real, currently-listed teacher on Verbling's own site is based in South "
+            "Africa: \"Shaun McEwan - South Africa\", 30 years' teaching experience, "
+            "IELTS/TOEFL specialist - and Verbling prices his lessons directly in Rand "
+            "(\"R 127.89 ZAR/h\") on his own listing, not just USD."
+        ),
+        evidence_urls=["https://www.verbling.com/find-teachers/english"],
+        pay_note="Tutor-set. Shaun McEwan's own listed rate is R127.89/hour.",
+        payment_methods="PayPal, Wise, Payoneer, or Verbling Credit (own /teach page); cashout weekly.",
+        signup_url="https://www.verbling.com/teach",
+    ),
+    dict(
+        slug="contra", name="Contra",
+        platform_category=CATEGORY_FREELANCE,
+        domain="contra.com", kind="platform", tier="B",
+        difficulty="medium",
+        description=(
+            "Commission-free freelance marketplace and portfolio tool - independents "
+            "keep 100% of what a client pays, with no platform cut taken from either "
+            "side's invoice."
+        ),
+        sa_quote=(
+            "Contra's own location-specific hire pages list real, named, currently "
+            "active independents based in South Africa - e.g. \"Best freelance Graphic "
+            "Designers in Gauteng\" names Nomthandazo Masilela (Johannesburg), Linda van "
+            "der Merwe (Melville), Matthew Flaherty (Springs) and Adri Moolman "
+            "(Pretoria), each with real portfolio work shown."
+        ),
+        evidence_urls=["https://contra.com/hire/graphic-designers-in-gauteng-south-africa"],
+        pay_note="Freelancer-set rate; zero commission taken from the freelancer's side.",
+        payment_methods=(
+            "Bank Account payout for \"Stripe Supported Countries\" (own FAQ) - South "
+            "Africa is one of Stripe's supported countries via Stripe's own \"Extended "
+            "network\" (Paystack), confirmed on stripe.com/global. A USDC Wallet payout "
+            "option also exists regardless of country."
+        ),
+        signup_url="https://contra.com/sign-up",
+    ),
+    dict(
+        slug="malt", name="Malt",
+        platform_category=CATEGORY_FREELANCE,
+        domain="malt.com", kind="platform", tier="B",
+        difficulty="medium",
+        description=(
+            "European freelance marketplace (France-founded) spanning tech, design, "
+            "marketing and consulting. Freelancers set their own day rate and pay no "
+            "commission - Malt charges the client instead."
+        ),
+        sa_quote=(
+            "Malt's own help centre publishes an explicit open/blocked country table for "
+            "freelancer registration: \"Malt distinguishes open countries (registration "
+            "allowed) and blocked countries (registration refused)\" - and \"ZA - South "
+            "Africa\" is in the open column, where \"the platform is open to all "
+            "freelancers regardless of status or legal form.\" Checked separately on the "
+            "payment side too: their guide to paying international freelancers lists "
+            "which countries bank-transfer payment is NOT authorised for (mostly other "
+            "African nations - Burundi, Botswana, DRC, CAR, Ivory Coast, Eritrea, "
+            "Ethiopia, Ghana, Guinea, Liberia, Libya, Mali, Rwanda, Sudan, Somalia, South "
+            "Sudan, Uganda, Zimbabwe) - South Africa is not on that list either, so "
+            "payment genuinely works, not just registration."
+        ),
+        evidence_urls=[
+            "https://help.malt.com/hc/en-150/articles/29511599491090-I-am-a-freelancer-registered-abroad-For-which-countries-does-Malt-authorize-registration-in-this-situation",
+            "https://help.malt.com/hc/en-150/articles/29569316129938-How-do-I-pay-an-international-freelancer-on-Malt",
+        ],
+        pay_note="Freelancer-set day rate. Freelancers pay zero commission - Malt charges the client (10% new, 5% after 6 months, 2% self-sourced).",
+        payment_methods=(
+            "Bank transfer (via Mangopay) in EUR, USD or GBP, paid ~10 days after "
+            "invoicing; Payoneer or Qonto suggested as a workaround if direct transfer "
+            "has friction."
+        ),
+        signup_url="https://www.malt.com/join-us",
+    ),
+    dict(
+        slug="toptal", name="Toptal",
+        platform_category=CATEGORY_DEVELOPER,
+        domain="toptal.com", kind="platform", tier="B",
+        difficulty="hard",
+        description=(
+            "Selective freelance network for developers, designers and finance/project "
+            "experts - markets itself as the \"top 3%\". A multi-stage vetting process "
+            "(language screen, technical tests, live interviews) gates entry; once in, "
+            "you are matched to client engagements rather than applying to postings."
+        ),
+        sa_quote=(
+            "Toptal's own site publicly lists multiple real, named, currently-listed "
+            "developers based in South Africa - e.g. toptal.com/resume/dembe-tshifaro: "
+            "\"Johannesburg, Gauteng, South Africa\" - alongside others in Johannesburg "
+            "and Cape Town. Same evidentiary shape as this site's existing Arc.dev entry."
+        ),
+        evidence_urls=["https://www.toptal.com/resume/dembe-tshifaro"],
+        pay_note=(
+            "Own FAQ: \"All members of the Toptal network set their own hourly rate\"; "
+            "\"Toptal does not take a cut from that.\" No platform-wide figure - it is "
+            "individually negotiated."
+        ),
+        payment_methods="USD, \"fully automated\" payment (own FAQ) - the specific rail (bank/wire) is not named on their public pages.",
+        signup_url="https://www.toptal.com/talent/apply",
+    ),
 ]
 
 ALLOWED_DIFFICULTY = {"easy", "medium", "hard"}

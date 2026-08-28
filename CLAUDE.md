@@ -89,30 +89,82 @@ World's first pass). **Identical evidence repeated across rows is the tell.**
   `32750399297`: `success`, 47m25s, cache saved, deployed. The two runs before
   it were cancelled at exactly `timeout-minutes: 90`; the Windows task had 1
   success in 12. See `plan.md` for the deadlock and the fixes.
-- **854 published live; the local `jobs.db` holds 731 after the Sourcing Unit
-  retirement, and is otherwise BEHIND the bot,** which scrapes, builds and
+- **854 published live; the local `jobs.db` holds 739 after the Sourcing Unit
+  retirement (731) plus a small live normalise run on VirtuHire (+8) this
+  session, and is otherwise BEHIND the bot,** which scrapes, builds and
   pushes on its own now. Do not build from the local DB and push. **The gap is
   now two things at once** — the bot is ahead on scraping, and this machine is
-  ahead on the 90 retirements, which do not reach the site until the branch
-  merges. Reconcile deliberately; do not read one number as the other's error.
-- **17 companies hold the platform content floor** (`platform_category` set),
-  spanning 8 of 9 named categories: Somewhere, Assist World (agencies);
-  Micro1, Mercor, AfterQuery, Prolific, **Braintrust**, **RemoExperts**
-  (AI training); Respondent, Testbirds (testing); Appen, TELUS Digital
-  (microtask); Way With Words (transcription); Arc.dev, **Turing** (developer
-  platforms); Superprof (tutoring); Upwork (freelance marketplaces).
-  **Support Platforms is the one category still empty** — every named candidate
-  (ModSquad, SupportNinja, Working Solutions, TTEC, Concentrix, Foundever) was
-  either a confirmed exclusion or nothing beyond inference, which does not
-  clear Rule 1.
+  ahead on the 90 retirements plus the 8 platform-content-floor additions,
+  none of which reach the site until the branch merges. Reconcile
+  deliberately; do not read one number as the other's error.
+- **36 companies hold the platform content floor** (`platform_category` set),
+  spanning 8 of 9 named categories. Agencies: Somewhere, Assist World,
+  VirtuHire, Hire Hangar, Cherry Assistant, Hire Overseas, Remote Raven, RAY
+  AI, Globaltize. AI training: Micro1, Mercor, AfterQuery, Prolific,
+  Braintrust, RemoExperts, SME Careers, **Toloka (now Mindrift)**. Testing:
+  Respondent, Testbirds, **UserTesting**. Microtask: Appen, TELUS Digital.
+  Transcription: Way With Words, **TranscribeMe**. Developer platforms:
+  Arc.dev, Turing, **Toptal**. Tutoring: Superprof, **Preply, italki, Cambly,
+  AmazingTalker, Verbling**. Freelance marketplaces: Upwork, **Contra, Malt**.
+  19 in bold were added 2026-08-27 in two passes — see
+  `scripts/backfill_platforms.py` for the sourced quote and evidence URL on
+  each. Second pass worked through CLAUDE.md's ~19-24 "likely/unclear"
+  backlog; the method that worked repeatedly was finding a real, named,
+  currently-listed contributor based in South Africa on the platform's OWN
+  site (a tutor/developer/freelancer profile), not a policy statement — same
+  shape as the pre-existing Arc.dev entry. **Support Platforms is the one
+  category still empty** — every named candidate (ModSquad, SupportNinja,
+  Working Solutions, TTEC, Concentrix, Foundever) was either a confirmed
+  exclusion or nothing beyond inference, which does not clear Rule 1.
+- **Still unresolved after a real attempt, 2026-08-27** (do not re-research
+  without new evidence): Clickworker, Rev, GoTranscript, Scribie, Fiverr,
+  Proxify, Gun.io — no first-party South Africa naming found despite a direct
+  fetch of their own sites. **Lemon.io is a special case**: two independent
+  secondary sources agree it currently excludes Africa entirely, but Lemon.io's
+  own pages never confirmed or denied it — worth one more direct attempt at
+  their own FAQ/signup form before calling it either way.
 - **Checked 2026-08-26/27 and REFUSED a floor — do not re-research without new
   evidence:** Ethos (country-neutral terms, payouts at Ethos's sole discretion,
-  SA never affirmed); SME Careers (SA-naming evidence exists only as
-  search-indexed snippets of Cloudflare-gated Indeed ads — one verified fetch
-  away, do not cite until fetched); Vetto ("work from anywhere" and +27 in
-  their forms, but no country list, no eligibility statement, no named rail).
+  SA never affirmed); Vetto ("work from anywhere" and +27 in their forms, but
+  no country list, no eligibility statement, no named rail); **SupportYourApp**
+  (current careers copy and a live Workable search both came back with no
+  South Africa mention or posting — the one historical SA listing on record is
+  expired); **Staff Scout** (own site never names South Africa; the only
+  SA-specific postings on record are Glassdoor mirrors, not first-party).
+  **Scalesource is a NEW reversal, not a first refusal:** the 08-19 research
+  pass found 15 of 159 board postings named South Africa (Gauteng); their live
+  Workable board checked in full on 2026-08-27 has turned over to 25 postings,
+  all US-commercial-landscaping recruiting, **zero of which name South Africa
+  anywhere**. **A board can go from floored to refused between sessions — this
+  is exactly the "recorded diagnosis is not evidence" trap, caught this time by
+  re-checking instead of trusting the old count.**
   Recording a refusal is the point: it stops the next session re-doing the work
   and stops a guess drifting in as fact.
+- **RAY AI's `source_uid` bug, found and fixed 2026-08-27.**
+  `scrape_teamtailor_company.py` was doing `str(ld.get("identifier"))` on a
+  schema.org PropertyValue *object*, stringifying the whole dict into
+  `source_uid` — and since `normalise_jobs.py` builds every slug as
+  `title-company-{source_uid[:6]}`, six live job URLs read
+  `ray-ai-{'@typ` (both locally and on the deployed site). Fixed at the
+  source (`identifier_value()` now extracts `.value`) and the 6 already-
+  published rows were migrated directly (`source_uid` + `slug` on both
+  `raw_jobs` and `jobs`) — cross-checked against each job's own `apply_url`,
+  which still carries the real numeric id, so the recovered value is provably
+  correct, not guessed.
+- **Remote Raven's evidence_urls carried a 410'd posting** (the exact bug the
+  2026-08-27 handoff flagged) because `backfill_platforms.py`'s UPDATE
+  *merges* old and new evidence_urls rather than replacing them — a URL that
+  goes dead after being cited is never retired automatically. Fixed for this
+  row directly; **the merge-not-replace behaviour is still there and will
+  zombie any other evidence URL that later dies — worth a real fix, not done
+  this session.** Separately: of Remote Raven's 6 published jobs, a real
+  link-check build confirmed 2 genuinely alive and found the other 4 already
+  410 by direct curl, but the pipeline's own concurrent check saw those 4 as
+  network-`UNREACHABLE` rather than a formal dead verdict (Workable appears to
+  rate-limit concurrent checks) — they have **zero** dead strikes recorded, not
+  one, so `DEAD_STREAK_TO_UNPUBLISH` will not retire them until a future real
+  build gets a clean read. Deliberately not hand-unpublished — that would
+  bypass the two-strike safeguard on a single manual check.
 - **`intake_open` distinguishes "never accepts SA" from "accepts SA but shut
   right now".** `sa_accepted=0` is the permanent no (Prolific). Way With Words
   is the first `intake_open=0` case: eligible, real pay, real payout rail, but
@@ -319,10 +371,16 @@ See `plan.md` for the detail. Headlines:
    **The rule it produced, now in `guides_content.py`'s docstring: a platform
    may be named as accepting South Africans only if `companies.sa_quote` holds
    a verbatim published statement. Check any new prose against the DB.**
-1. **Companies still lacking the platform content floor:** Braintrust, Turing,
-   Ethos, SME Careers (verified 08-24); Vetto and RemoExperts unchecked; ten
-   agencies including VirtuHire (83 live jobs) and Hire Hangar (75); plus ~24
-   researched platforms that never cleared a verbatim quote. Full list and
+1. **Companies still lacking the platform content floor:** Ethos and Vetto
+   remain refused (no new evidence); SupportYourApp and Staff Scout newly
+   refused 2026-08-27 (re-checked, neither clears Rule 1 today); Scalesource
+   newly refused 2026-08-27 (its board turned over — see STATE). The ten
+   agencies, SME Careers, and 11 of the ~19 "likely/unclear" platforms are all
+   DONE — see STATE, 36 companies now hold the floor. What is left: Support
+   Platforms (still 0, genuinely nothing clears Rule 1), 7 platforms checked
+   2026-08-27 that did NOT clear (Clickworker, Rev, GoTranscript, Scribie,
+   Fiverr, Proxify, Gun.io — see plan.md for why each), Lemon.io (leaning
+   excluded, not confirmed either way), and the Tier-C long tail. Full list and
    reasoning in `plan.md`. **`platform_category` grants the floor template AND
    guarantees a page — never set it speculatively.**
 2. **Referral codes go on all outbound links** (Wellington, 2026-08-22).
@@ -355,7 +413,14 @@ See `plan.md` for the detail. Headlines:
    from a DB that is behind origin. The task remains defined but disabled; the
    timeout item in item 6 was done in the same pass.
 8. `update_pipeline.py` pushes `site-output/` nightly but **never commits the code repo**, so `data/curated.sql` regenerates each run (step 4b) and sits uncommitted. Wellington has not decided whether an unattended job should push to his repo.
-9. Remote Raven: three of its apply links died in the 2026-08-21 gate, and its page still cites a 410 posting as eligibility evidence. A pattern now, not a one-off.
+9. ~~Remote Raven: three of its apply links died in the 2026-08-21 gate, and
+   its page still cites a 410 posting as eligibility evidence.~~ **The dead
+   citation is FIXED 2026-08-27** — see STATE. The link-death pattern itself
+   continues (now 4 of 6 published jobs, not 3) and is not fixed, deliberately:
+   the pipeline's own two-strike safeguard hasn't confirmed them dead yet
+   (Workable's concurrent-check behaviour is reading them as unreachable, not
+   dead — also recorded in STATE), and hand-unpublishing on a single manual
+   check would bypass that safeguard rather than fix it.
 10. ~~88 job titles carry an `SU - ` prefix.~~ **CLOSED 2026-08-26. Wellington's
     decision: unpublish them all.** SU = Sourcing Unit, from Somewhere's own
     `isSourcingUnit: true` API field — talent-pool entries, not client

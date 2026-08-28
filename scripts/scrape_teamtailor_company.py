@@ -112,6 +112,20 @@ EMP_MAP = {"FULL_TIME": "Full-time", "PART_TIME": "Part-time",
            "INTERN": "Internship", "OTHER": None}
 
 
+def identifier_value(ld, url):
+    """schema.org's `identifier` on a JobPosting is typically a PropertyValue
+    OBJECT ({"@type": "PropertyValue", "name": "...", "value": "7938916"}),
+    not a bare string. str()-ing it directly used to stringify the whole dict
+    into source_uid - and normalise_jobs.py builds the job slug from
+    source_uid[:6], so that produced live slugs like 'ray-ai-{'@typ' for six
+    RAY AI jobs (found 2026-08-27). Pull the real value out; fall back to the
+    URL's own id segment if identifier is missing or an unrecognised shape."""
+    ident = ld.get("identifier")
+    if isinstance(ident, dict):
+        ident = ident.get("value") or ident.get("name")
+    return str(ident) if ident else url.rsplit("/", 1)[-1]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base-url", required=True, help="careers site root, e.g. https://careers.getray.ai")
@@ -194,7 +208,7 @@ def main():
             "company": {"title": args.company_name, "website": args.company_domain, "image": None},
             "url": url,
         }
-        source_uid = str(ld.get("identifier") or url.rsplit("/", 1)[-1])
+        source_uid = identifier_value(ld, url)
         payload = json.dumps(adapter, ensure_ascii=False)
         content_hash = hashlib.sha256(payload.encode()).hexdigest()
 
