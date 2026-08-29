@@ -191,12 +191,26 @@ World's first pass). **Identical evidence repeated across rows is the tell.**
 ## PIPELINE
 
 ```
-scrape_* -> raw_jobs -> normalise_jobs.py (Gemini, free) -> jobs
-  -> dedupe -> classify_categories -> fetch_logos -> dump_db (4b)
+migrate_db -> migrate_legacy_sources (0b)
+  -> scrape_* + scrape_workable_companies (1b2) -> raw_jobs
+  -> normalise_jobs.py (Gemini, free) -> jobs
+  -> dedupe -> classify_categories -> fetch_logos
+  -> fix_ray_ai_source_uid (3b) -> backfill_platforms (4a) -> dump_db (4b)
   -> expire_jobs (21-day age-out) -> runs.md
-  -> build_site (link gate, writes link_status back) -> site-output/
+  -> build_site (budgeted link gate, writes link_status back) -> site-output/
   -> git push -> Cloudflare
 ```
+
+**Company freshness is three tiers, not one** (measured 2026-08-29 against the
+bot's own snapshot). **12 companies have a dedicated daily scraper** in
+`COMPANY_SCRAPERS` — Somewhere (430 jobs), Assist World (93), VirtuHire (90),
+Hire Hangar (71), Cherry Assistant (21), Hire Overseas (12), Scalesource (5),
+RAY AI (5), Welo Data (3), ALX Africa (1), plus **INFUSE, 5CA and Lionbridge,
+adopted 2026-08-29**. **61 companies (152 jobs) arrive via the Workable search**
+and had no scraper of their own until `scrape_workable_companies.py`; before it,
+25 of the 61 had not been re-confirmed on the day checked, three not since
+08-13. **343 company records have no jobs at all** — the hand-researched
+platform pages, refreshed by nobody.
 
 `python scripts/update_pipeline.py [--skip-push]` runs the lot.
 **`COMPANY_SCRAPERS` in that file is the single registry — add every new
@@ -263,6 +277,13 @@ list, refuses to write unless every floor field is present**) ·
 
 **Scrapers — bespoke:** `scrape_somewhere.py` · `scrape_cherryassistant.py`
 · `scrape_mercor_v2.py` · `scrape_workable_search.py` (cross-customer Workable search)
+· `scrape_workable_companies.py` (**per-company refresh for the search-only
+companies** — asks the same index about each company BY NAME so it is
+re-confirmed daily instead of only when it happens to match a keyword query)
+
+**Migrations (idempotent, live in the pipeline):** `fix_ray_ai_source_uid.py`
+· `migrate_legacy_sources.py` (re-points INFUSE/5CA/Lionbridge off their
+scraper-less legacy `source` strings)
 
 `data/jobs.db` is the source of truth. `jobs_data.json` is legacy, do not extend.
 
@@ -350,6 +371,77 @@ list, refuses to write unless every floor field is present**) ·
   count), never mere presence.** The durable fix is to put the markup in one
   shared helper both builders call — `company_crumbs()` and
   `category_chip_links()` now do exactly that; add to those, not to a builder.
+- **A throttled link check is not a verdict, and that made dead jobs immortal.**
+  Workable rate-limits: `check_links()` correctly treats 429 as "unreachable"
+  and KEEPS the job published, and `persist_link_verdicts()` correctly writes
+  nothing for it. Together they meant a job Workable *always* throttled never
+  got a verdict, never earned a dead strike, and so never retired — however long
+  it had been gone. Measured 2026-08-29: **51 published jobs had never once been
+  verified** (`link_status IS NULL`), five confirmed dead by hand (Chemin,
+  Cloudlinux x2, ReWorks, TydeCo). The cause was checking ALL ~890 links every
+  night, which tripped the limit early and blinded the rest of the run. **The
+  lever is VOLUME, not spacing** — 12s spacing still drew 429s once tripped.
+  `select_links_to_check()` now spends a per-host budget backlog-first
+  (dead-streak, then never-verified, then oldest); one run went from 0 verdicts
+  to **15 real dead verdicts**. A skipped job always has an ALIVE last verdict,
+  because anything whose last verdict was dead carries a streak and is always
+  re-checked.
+- **One angry host can hold the whole build hostage.** Workable is paced at ONE
+  request at a time, and `THROTTLE_RETRIES` waits up to ~20s per attempt, so a
+  host that has decided to punish this IP costs ~80s for a SINGLE link. A
+  42-link sweep was still running after 15 minutes on 2026-08-29. Against CI's
+  `timeout-minutes: 120` that can eat the run — and a cancelled run saves no
+  cache and loses all its work, which is the 08-22->08-24 deadlock exactly.
+  `LINK_CHECK_BUDGET_SECONDS` now caps the sweep; anything not reached returns
+  `SKIPPED`, which like a 429 is **not a verdict** — the job stays published,
+  nothing is written, and `select_links_to_check()` puts it first next run.
+  **Checking fewer links than planned is fine; not finishing the run is not.**
+- **A site-wide safety floor must not live inside a function that stopped
+  seeing the whole site.** `check_links()` ended with "fewer than 40 survive ->
+  abort", which was right while it was handed every published job. The moment
+  the gate became budgeted it was handed ~40, so an ordinary run with a dozen
+  genuinely dead links tripped the floor and raised `SystemExit(1)` — **killing
+  the build after the checker had spent minutes obtaining 15 real dead verdicts
+  and before `persist_link_verdicts()` could write a single one.** Two runs in a
+  row silently discarded their findings this way (the first to a unicode crash
+  at the same point, the second to this). The floor is now
+  `enforce_job_floor()`, applied at the call site where the whole site is known.
+  **When you narrow what a function sees, re-check every guard inside it.**
+- **A stored `link_status=200` is not proof a link is alive today.** TydeCo's
+  "Sr. Accountant" carried a 200 on record and answered 410 when asked. That is
+  why the recheck cycle exists, not just the never-verified backlog.
+- **Lever runs regional instances and there is no cross-region fallback.**
+  Lionbridge is EU-hosted (`jobs.eu.lever.co/lionbridge/...`); every guess at
+  `api.lever.co` — `lionbridge`, `lionbridge-technologies`, `lionbridge-ai` —
+  404s. `scrape_lever_company.py` takes `--base-url` for this.
+- **A Workable company's ACCOUNT SLUG is not recoverable from anything we
+  store.** Four routes checked and all failed: `jobs.workable.com/view/<code>/`
+  carries a display name, the search payload has `company.id`/`title`/`website`
+  but no subdomain, `apply.workable.com/j/<code>` redirects to `/oops`, and the
+  rendered job page contains no `apply.workable.com/<account>` link. That is why
+  the 61 search-only companies are refreshed by querying the search index per
+  company rather than by pointing `scrape_workable_company.py` at each board.
+- **Two Workable scrapers, two different identities for the same posting.**
+  `workable_search` stores `source_uid` = the job UUID;
+  `scrape_workable_company.py` stores the shortcode. Since `normalise_jobs.py`
+  identifies a posting by `(source, source_uid)`, moving a company between them
+  does not migrate it — it DUPLICATES it, and the slug-collision retry just
+  lengthens the uid rather than failing, so every job silently re-URLs itself.
+  Re-point identity with a migration instead; `normalise_jobs.py`'s UPDATE
+  branch never touches `slug`, so a re-pointed row keeps its live URL.
+- **A per-company query returns a company's ENTIRE listing, not its SA slice.**
+  Unfiltered that measured ~2,255 new rows and ~1,280 needing normalisation
+  across ~60 companies, against `NORMALISE_LIMIT=250` a night — the
+  08-22->08-24 deadlock, re-created. `worth_storing()` gates DISCOVERY only;
+  a row we already carry is always refreshed regardless, or `mark_seen()` would
+  skip it and `expire_jobs.py` would age out a listing we just proved is live.
+- **Unicode in DATA can kill an ASCII-only script, and it cost a whole run's
+  findings.** A coconut emoji (U+1F965) in one Workable job title raised
+  `UnicodeEncodeError` from the link gate's own progress print — AFTER the
+  checker had obtained 15 dead verdicts and BEFORE `persist_link_verdicts()`
+  could write them. The convention ("ASCII-only in prints") covers our own
+  literals; job titles are not ours. `build_site.py` now calls
+  `sys.stdout.reconfigure(errors="replace")` at import.
 - **CSS column count is not card size.** `.cat-grid` at 3 columns still read as
   "smaller" than the homepage's `.ent-grid` cards at the same 3 columns,
   because a category card had a heading and one line while an ent-card has a

@@ -19,6 +19,10 @@ Usage:
   python scrape_lever_company.py --account weloglobal --source welo_data \
       --company-slug welo-data --company-name "Welo Data"
 
+  # EU-hosted board (jobs.eu.lever.co/...) - the US API 404s for these:
+  python scrape_lever_company.py --account lionbridge --base-url https://api.eu.lever.co \
+      --source lever_lionbridge --company-slug lionbridge --company-name Lionbridge
+
 ASCII-only prints - Windows console is cp1252 (see CLAUDE.md).
 """
 import pipeline_guard as G
@@ -36,7 +40,14 @@ from scrape_workable_search import slugify as company_slugify  # never drift
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.path.join(ROOT, "data", "jobs.db")
 
-API_URL = "https://api.lever.co/v0/postings/{slug}?mode=json"
+API_URL = "{base}/v0/postings/{slug}?mode=json"
+
+# Lever runs regional instances, and a board on one is a 404 on the other -
+# there is no cross-region fallback. Lionbridge is served from the EU instance
+# (its live apply links are jobs.eu.lever.co/lionbridge/...), and every guess
+# at api.lever.co - lionbridge, lionbridge-technologies, lionbridge-ai - 404s.
+# Default stays the US instance; pass --base-url for an EU-hosted board.
+DEFAULT_BASE_URL = "https://api.lever.co"
 
 WORKPLACE_MAP = {"remote": "remote", "hybrid": "hybrid", "onsite": "on_site", "on-site": "on_site"}
 
@@ -89,6 +100,9 @@ def is_south_africa(job):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--account", required=True, help="Lever job-board slug")
+    ap.add_argument("--base-url", default=DEFAULT_BASE_URL,
+                    help="Lever API instance, e.g. https://api.eu.lever.co for "
+                         "an EU-hosted board (default: %s)" % DEFAULT_BASE_URL)
     ap.add_argument("--source", required=True)
     ap.add_argument("--company-slug", required=True)
     ap.add_argument("--company-name", required=True)
@@ -111,7 +125,7 @@ def main():
     db.commit()
 
     print(f"Fetching {args.company_name} ({args.account}) Lever board...")
-    jobs = fetch(API_URL.format(slug=args.account))
+    jobs = fetch(API_URL.format(base=args.base_url.rstrip("/"), slug=args.account))
     print(f"  Found {len(jobs)} total postings")
 
     sa_jobs = [j for j in jobs if is_south_africa(j)]

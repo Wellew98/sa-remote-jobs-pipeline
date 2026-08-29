@@ -13,6 +13,20 @@ from contextlib import contextmanager
 from urllib.parse import urlparse
 import guides_content
 
+# Windows console is cp1252 (see CLAUDE.md). Our own print literals are
+# ASCII-only by convention, but JOB TITLES are data we do not control. On
+# 2026-08-29 a coconut emoji (U+1F965) in one Workable title raised
+# UnicodeEncodeError out of the link gate's own progress print - AFTER the
+# checker had obtained 15 real dead verdicts and BEFORE persist_link_verdicts()
+# could write them. Every finding was lost and the same links were re-checked
+# from scratch the next run, which is one reason the dead-link backlog never
+# drained. Degrade an unprintable character instead of killing the build.
+try:
+    sys.stdout.reconfigure(errors="replace")
+    sys.stderr.reconfigure(errors="replace")
+except (AttributeError, ValueError):   # non-reconfigurable stream; not fatal
+    pass
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # scripts/ -> project root
 DB = os.path.join(ROOT, "data", "jobs.db")
 OUT_DIR = os.path.join(ROOT, "site-output")
@@ -765,6 +779,21 @@ border-top-color:#533afd;border-radius:50%;animation:s 0.7s linear infinite}}
 # never "the posting is gone".
 UNREACHABLE = -1
 
+# Budget exhausted before we got to this link. Like UNREACHABLE it is NOT a
+# verdict: the job stays published and nothing is written, it simply goes to the
+# front of tomorrow's queue (select_links_to_check orders never-verified first).
+SKIPPED = -2
+
+# Wall-clock ceiling for the whole link sweep. Workable is paced at one request
+# at a time and answers 429 to anything it dislikes, and THROTTLE_RETRIES then
+# waits up to ~20s per attempt - so a host that has decided to punish this IP
+# can cost ~80s for a single link. Measured 2026-08-29: a 42-link sweep was
+# still running after 15 minutes for exactly that reason. Without a ceiling the
+# gate can eat an entire nightly run (timeout-minutes: 120), and a cancelled run
+# saves no cache and loses all its work - the 08-22->08-24 deadlock. Checking
+# fewer links than planned is fine; not finishing the run is not.
+LINK_CHECK_BUDGET_SECONDS = 480
+
 # Workable throttles a fast sweep and answers 429, which the checker used to
 # read as "alive" - it published three roles that were already 410 Gone. The
 # cure is per-host pacing plus backoff: one strict board must not be able to
@@ -775,8 +804,12 @@ HOST_LIMITS = {                       # host: (max concurrent, min seconds betwe
     # Workable answers 429 to anything faster than roughly one request a
     # second. Serialised with a 1.5s gap it gives real verdicts; at 2/0.6s it
     # still throttled 71 of 80 and hid a 410 among them. ~2 min for the host.
-    "jobs.workable.com":  (1, 1.5),
-    "apply.workable.com": (1, 1.5),
+    # Widened 1.5 -> 3.0 on 2026-08-29. 1.6s spacing was measured drawing a
+    # solid block of 429s. Spacing alone does not fix it (12s still throttled
+    # once tripped) - HOST_CHECK_CAP below is the real control - but a slower
+    # pace makes tripping the limit less likely in the first place.
+    "jobs.workable.com":  (1, 3.0),
+    "apply.workable.com": (1, 3.0),
 }
 HOST_DEFAULT = (6, 0.0)
 
@@ -786,6 +819,96 @@ HOST_DEFAULT = (6, 0.0)
 # The host limits above stay here - they are the link checker's policy, not the
 # mechanism.
 from pacing import HostPacer
+
+
+# How long a clean verdict is trusted before the link is re-checked.
+LINK_RECHECK_DAYS = 5
+
+# Hard ceiling on how many links we ask ONE host for in a single run.
+# Measured 2026-08-29: probing 51 unverified apply URLs at 1.6s spacing drew a
+# solid block of 429s from Workable after roughly 29 answers, and re-probing the
+# throttled ones at 12s spacing WITH retries still returned 429 - the penalty
+# outlives the burst that caused it by a long way. So the lever that works here
+# is VOLUME, not spacing: ask for few enough that the limit is never tripped,
+# and the answers mean something. Hosts not listed are uncapped.
+HOST_CHECK_CAP = {
+    "jobs.workable.com": 40,
+    "apply.workable.com": 40,
+}
+
+
+def select_links_to_check(jobs):
+    """Split jobs into (to_check, trusted) for this run's link gate.
+
+    WHY THIS EXISTS. The gate used to check every published link every night.
+    With ~890 jobs, most of them already known healthy, the scarce Workable
+    budget was spent re-confirming links that were fine - tripping the rate
+    limit early, after which every remaining check came back 429. A 429 is not a
+    verdict: check_links() keeps the job published and persist_link_verdicts()
+    writes nothing. So a job Workable always throttles NEVER got a verdict,
+    never accumulated a dead streak, and therefore never retired, however long
+    it had been gone. Measured on the 2026-08-29 data: 51 published jobs had
+    never once been verified, and five of them were confirmed dead by hand
+    (Chemin, Cloudlinux x2, ReWorks, TydeCo).
+
+    Spending the budget backlog-first is what breaks that loop. Priority:
+      0. anything with a dead streak already running - it is one confirmed
+         verdict away from retiring, so it must never be skipped;
+      1. never verified at all - the backlog that caused this bug;
+      2. verified longest ago, oldest first;
+      3. verified cleanly within LINK_RECHECK_DAYS - skipped this run.
+
+    A skipped job keeps rendering on its last known verdict, which is always an
+    ALIVE one: anything whose last verdict was dead has a non-zero streak and so
+    lands in priority 0 and is always re-checked. No job renders on a stale dead
+    verdict.
+    """
+    now = datetime.now(timezone.utc)
+
+    def checked_age_days(row):
+        stamp = row["link_checked_at"]
+        if not stamp:
+            return None
+        try:
+            when = datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(
+                tzinfo=timezone.utc)
+        except (ValueError, TypeError):
+            return None
+        return (now - when).total_seconds() / 86400.0
+
+    ranked = []
+    for j in jobs:
+        streak = j["link_dead_streak"] or 0
+        age = checked_age_days(j)
+        if streak > 0:
+            ranked.append((0, 0.0, j))
+        elif j["link_status"] is None or age is None:
+            ranked.append((1, 0.0, j))
+        elif age >= LINK_RECHECK_DAYS:
+            ranked.append((2, -age, j))          # oldest first
+        # else: fresh and clean - not a candidate at all this run.
+
+    ranked.sort(key=lambda t: (t[0], t[1]))
+
+    to_check, used = [], {}
+    for _rank, _key, j in ranked:
+        host = urlparse(j["apply_url"] or "").netloc.lower()
+        cap = HOST_CHECK_CAP.get(host)
+        if cap is not None:
+            if used.get(host, 0) >= cap:
+                continue                          # over budget for this host
+            used[host] = used.get(host, 0) + 1
+        to_check.append(j)
+
+    check_ids = {j["id"] for j in to_check}
+    trusted = [j for j in jobs if j["id"] not in check_ids]
+
+    print(f"Link gate: {len(to_check)} to check, {len(trusted)} on a recent "
+          f"clean verdict (recheck after {LINK_RECHECK_DAYS}d)")
+    if used:
+        print("  per-host budget used: "
+              + ", ".join(f"{h}={n}/{HOST_CHECK_CAP[h]}" for h, n in sorted(used.items())))
+    return to_check, trusted
 
 
 def check_links(jobs, verdicts=None):
@@ -806,6 +929,7 @@ def check_links(jobs, verdicts=None):
     # HostPacer() would silently fall back to the module default and stop
     # pacing Workable - the exact regression that published three 410 Gone jobs.
     pacer = HostPacer(HOST_LIMITS, HOST_DEFAULT)
+    deadline = time.monotonic() + LINK_CHECK_BUDGET_SECONDS
 
     def fetch(url, method, timeout):
         """One request. Returns an HTTP status, or UNREACHABLE for a network
@@ -813,6 +937,8 @@ def check_links(jobs, verdicts=None):
         board saying 'ask me later', not 'this job is fine'. Treating it as a
         pass published three roles that were already 410 Gone."""
         for attempt in range(THROTTLE_RETRIES + 1):
+            if time.monotonic() > deadline:
+                return SKIPPED        # out of budget mid-retry; not a verdict
             try:
                 req = Request(url, method=method, headers={'User-Agent': 'Mozilla/5.0'})
                 with pacer.slot(url):
@@ -834,6 +960,8 @@ def check_links(jobs, verdicts=None):
 
     def check(j):
         url = j["apply_url"]
+        if time.monotonic() > deadline:
+            return j, SKIPPED
         # HEAD first; some servers (jobs.workable.com/view, t.mercor.com) 404
         # on HEAD while serving GET fine. Fall back to GET before declaring dead.
         status = fetch(url, 'HEAD', 12)
@@ -848,25 +976,33 @@ def check_links(jobs, verdicts=None):
         print("SKIPPING link check (--skip-links) - do not deploy this build")
         return list(jobs)
 
-    print(f"Checking {len(jobs)} apply URLs...")
-    alive, dead, unreachable = [], [], []
+    print(f"Checking {len(jobs)} apply URLs (budget {LINK_CHECK_BUDGET_SECONDS}s)...")
+    alive, dead, unreachable, out_of_budget = [], [], [], []
     with ThreadPoolExecutor(max_workers=CHECK_WORKERS) as pool:
         futures = {pool.submit(check, j): j for j in jobs}
         for f in as_completed(futures):
             j, status = f.result()
             if verdicts is not None:
                 verdicts[j["id"]] = status
-            if status in (UNREACHABLE, 429, 503):
+            if status == SKIPPED:
+                out_of_budget.append(j)
+            elif status in (UNREACHABLE, 429, 503):
                 unreachable.append(j)
             elif status in (404, 410, 0):
                 dead.append(j)
             else:
                 alive.append(j)
 
+    if out_of_budget:
+        print(f"  BUDGET: {len(out_of_budget)} link(s) not reached in "
+              f"{LINK_CHECK_BUDGET_SECONDS}s - kept, and first in line next run.")
+
     # Circuit breaker: if most checks never reached a server, the fault is
     # this machine's connection, not the job boards. Skip the gate entirely
     # rather than deleting the whole site from a local network blip.
-    if jobs and len(unreachable) > len(jobs) // 2:
+    # Budget-skipped links are excluded from this test: running out of time is
+    # not evidence of a broken connection.
+    if jobs and len(unreachable) > max(1, (len(jobs) - len(out_of_budget))) // 2:
         print(f"  NETWORK UNAVAILABLE: {len(unreachable)}/{len(jobs)} checks could not "
               f"reach any server (DNS/connection failure).")
         print("  Skipping link-health gate this run; keeping all jobs as-is.")
@@ -887,11 +1023,28 @@ def check_links(jobs, verdicts=None):
     # buckets: as_completed() returns in completion order, and build_home's
     # round-robin relies on the query's posted_at DESC ordering being intact.
     dead_ids = {j["id"] for j in dead}
-    survivors = [j for j in jobs if j["id"] not in dead_ids]
-    if len(survivors) < 40:
-        print(f"FATAL: Only {len(survivors)} survive (min 40). Aborting.")
+    return [j for j in jobs if j["id"] not in dead_ids]
+
+
+# Never publish a near-empty site: if almost nothing survives the gate, the
+# fault is far more likely to be ours than every board's at once.
+#
+# This floor used to live at the end of check_links(), which was correct only
+# while that function was handed EVERY published job. Since the gate became
+# budgeted (see select_links_to_check) it is handed ~40, so a normal run with a
+# dozen genuinely dead links tripped a "fewer than 40 survive" abort - killing
+# the build BEFORE persist_link_verdicts() could write the verdicts it had just
+# spent minutes obtaining. The floor is a whole-site check, so it belongs where
+# the whole site is known.
+MIN_PUBLISHABLE_JOBS = 40
+
+
+def enforce_job_floor(jobs):
+    if len(jobs) < MIN_PUBLISHABLE_JOBS:
+        print(f"FATAL: Only {len(jobs)} jobs survive the link gate "
+              f"(min {MIN_PUBLISHABLE_JOBS}). Aborting.")
         raise SystemExit(1)
-    return survivors
+    return jobs
 
 STAMP_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
 
@@ -2856,7 +3009,7 @@ def persist_link_verdicts(db, verdicts):
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     dead = alive = retired = 0
     for job_id, status in verdicts.items():
-        if status in (UNREACHABLE, 429, 503):
+        if status in (UNREACHABLE, 429, 503, SKIPPED):
             continue                       # no information; leave the row alone
         if status in (404, 410, 0):
             db.execute("""UPDATE jobs SET link_status=?, link_checked_at=?,
@@ -3037,9 +3190,21 @@ def main():
     # every verdict the checker produced was thrown away - which is exactly why
     # link_status was NULL on 708 of 788 rows and why the DB count and the live
     # count never agreed.
+    #
+    # Checking is now BUDGETED rather than exhaustive - see
+    # select_links_to_check() for why checking all ~890 every night is what
+    # stopped dead Workable links from ever retiring. Jobs not checked this run
+    # keep rendering on their last verdict, which is always an alive one.
     verdicts = {}
-    jobs = check_links(jobs, verdicts)
+    to_check, trusted = select_links_to_check(jobs)
+    checked_alive = check_links(to_check, verdicts)
     persist_link_verdicts(db, verdicts)
+
+    # Filter the ORIGINAL list rather than concatenating the two buckets:
+    # build_home()'s round-robin relies on the query's posted_at DESC ordering
+    # being intact (same reason check_links() rebuilds by filtering).
+    keep_ids = {j["id"] for j in checked_alive} | {j["id"] for j in trusted}
+    jobs = enforce_job_floor([j for j in jobs if j["id"] in keep_ids])
 
     db.close()
 

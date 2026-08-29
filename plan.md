@@ -14,6 +14,52 @@ unblocks every content skill and is the first item after measurement.
 
 ---
 
+## HANDOFF — 2026-08-29 (company freshness + the dead-link gate)
+
+Wellington asked which listed companies actually refresh daily, and reported
+dead apply links on "companies we never looked at recently". Both were answered
+against the bot's own snapshot (`origin/main` `974b5e5`), not the stale local DB.
+
+**The answer, measured.** 889 published jobs, 74 companies with listings.
+Only **10 companies had a dedicated daily scraper** (731 jobs, 82%). **61
+companies (152 jobs) had none** — they appeared only while a posting happened to
+match one of `scrape_workable_search.py`'s five fixed queries; 25 of them had not
+been re-confirmed that day, three not since 08-13. **3 companies were frozen
+entirely** since 08-11 (INFUSE, Lionbridge, 5CA — legacy rows whose `source`
+matched no scraper). 343 further company records have no jobs at all.
+
+**Why dead links rendered.** 51 published jobs had NEVER had a link verdict.
+Probing all 51 by hand: 28 alive, 3 confirmed 410, **20 throttled**. Workable
+rate-limits, a 429 is correctly not a verdict, so those jobs never earned a dead
+strike and never retired — dead forever. Five confirmed-dead published jobs
+found in an afternoon (Chemin, Cloudlinux x2, ReWorks, TydeCo). Root cause: the
+gate checked all ~890 links nightly, tripped the limit early, and ran blind.
+
+**What shipped.**
+1. `scrape_workable_companies.py` — per-company daily refresh for the 61.
+   Queries the same index BY COMPANY (verified: `?query=Pavago` returns Pavago's
+   board), keeping `source`/`source_uid` identical so no URL moves.
+   **Cloudlinux excluded (Wellington).** `worth_storing()` gates DISCOVERY only —
+   unfiltered this measured ~1,280 new LLM calls against a 250/night cap.
+2. `select_links_to_check()` in `build_site.py` — budgeted, backlog-first link
+   verification with a per-host cap. First real run: **15 dead verdicts, from a
+   baseline of zero.**
+3. INFUSE, 5CA and Lionbridge adopted into `COMPANY_SCRAPERS`, with
+   `migrate_legacy_sources.py` re-pointing their 6 legacy rows first so the new
+   adapters adopt them instead of duplicating them. Lionbridge needed
+   `--base-url` support (it is on Lever's EU instance).
+
+**Two bugs found only by running it** — both silently discarded a whole run's
+findings, and both are in CLAUDE.md's traps list now: a unicode job title
+crashing an ASCII print between the check and the write, and a site-wide "min 40
+survivors" floor left inside a function that no longer saw the whole site.
+
+**Not done:** the 61 companies still have no scraper of their own (the search
+index is the refresh path, which is enough for freshness); Tier-4's 343 platform
+pages are unchanged.
+
+---
+
 ## HANDOFF — read this first (2026-08-25)
 
 ### Where things stand in one line

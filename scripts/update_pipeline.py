@@ -68,6 +68,33 @@ COMPANY_SCRAPERS = [
              '--company-name "Assist World" --company-kind agency',
      "source": "assist_world"},
     {"name": "Somewhere", "script": "scrape_somewhere.py", "args": "", "source": "somewhere"},
+    # Added 2026-08-29 (Wellington's call). These three were the site's only
+    # companies with NO scraper at all: legacy hand-inserted rows whose source
+    # strings ('greenhouse.io/infuse', 'lever.co/lionbridge', 'greenhouse.io/5ca')
+    # matched nothing, frozen at 2026-08-11 and 18 days from being aged out by
+    # expire_jobs.py. All three boards were confirmed live before registering:
+    # INFUSE 387 postings (6 naming South Africa), 5CA 15 (1), Lionbridge 44 (1).
+    # Their 6 existing rows carry synthetic hash source_uids and no raw_jobs
+    # backing at all, so migrate_legacy_sources.py re-points them onto these
+    # sources first - otherwise each scraper would insert a parallel row and the
+    # live URLs would move. See that script.
+    {"name": "INFUSE", "script": "scrape_greenhouse_company.py",
+     "args": '--account infuse --source greenhouse_infuse --company-slug infuse '
+             '--company-name "INFUSE" --company-domain infusemedia.com',
+     "source": "greenhouse_infuse"},
+    {"name": "5CA", "script": "scrape_greenhouse_company.py",
+     "args": '--account 5ca --source greenhouse_5ca --company-slug 5ca '
+             '--company-name "5CA" --company-domain 5ca.com',
+     "source": "greenhouse_5ca"},
+    # Lever runs regional instances with no cross-region fallback: Lionbridge is
+    # EU-hosted (jobs.eu.lever.co/lionbridge/...) and every guess at the US
+    # api.lever.co 404s. Hence --base-url, added to the adapter for this.
+    {"name": "Lionbridge", "script": "scrape_lever_company.py",
+     "args": '--account lionbridge --base-url https://api.eu.lever.co '
+             '--source lever_lionbridge --company-slug lionbridge '
+             '--company-name "Lionbridge" --company-domain lionbridge.com',
+     "source": "lever_lionbridge"},
+
     {"name": "RAY AI", "script": "scrape_teamtailor_company.py",
      "args": '--base-url https://careers.getray.ai --source ray_ai --company-slug ray-ai '
              '--company-name "RAY AI" --company-domain getray.ai',
@@ -90,7 +117,8 @@ RETIRED_SCRAPERS = {
     "scrape_mercor.py",
     "scrape_mercor_v2.py",
 }
-_FIXED_STAGES = {"scrape_virtuhire.py", "scrape_workable_search.py"}
+_FIXED_STAGES = {"scrape_virtuhire.py", "scrape_workable_search.py",
+                 "scrape_workable_companies.py"}
 
 def registry_self_check():
     import glob
@@ -267,6 +295,18 @@ def main():
     #    database must be migrated before anything reads it.
     ok &= run(f"{sys.executable} migrate_db.py")
 
+    # 0b. Identity repair for the three companies adopted on 2026-08-29 (INFUSE,
+    # 5CA, Lionbridge). Must run BEFORE their scrapers below: their legacy rows
+    # carry synthetic source_uids, so without this each adapter inserts a
+    # parallel row and the same job goes live twice at two URLs. Idempotent - a
+    # migrated database prints "Nothing to migrate" - and it never touches slug,
+    # so no live URL moves. Not gated: a failure here means possible duplicates,
+    # which dedupe_jobs.py still catches, not a reason to withhold the site.
+    if os.path.exists(os.path.join(SCRIPTS, "migrate_legacy_sources.py")):
+        if not run(f"{sys.executable} migrate_legacy_sources.py"):
+            print("WARNING: legacy source migration failed - INFUSE/5CA/"
+                  "Lionbridge may publish duplicate rows this run")
+
     # 1. Scrape sources that have working scrapers
     if os.path.exists(os.path.join(SCRIPTS, "scrape_virtuhire.py")):
         run_source("VirtuHire", "virtuhire", f"{sys.executable} scrape_virtuhire.py")
@@ -280,6 +320,22 @@ def main():
                    f"{sys.executable} scrape_workable_search.py")
     else:
         print("scrape_workable_search.py missing — skipping")
+
+    # 1b2. Per-company refresh for the companies that ONLY ever arrived through
+    # the search above. The search asks a fixed list of SA-flavoured phrases, so
+    # a company is re-confirmed only while one of its postings happens to match
+    # one of them - measured 2026-08-29, 25 of those 61 companies had not been
+    # re-confirmed that day and three not since 08-13. They were coasting on
+    # stale rows until expire_jobs.py aged them out. This asks the same index
+    # about each company BY NAME, keeping identity (source, source_uid)
+    # unchanged so normalise_jobs.py updates the row it already has and no URL
+    # moves. Runs BEFORE the normalise below so anything new it finds is
+    # normalised the same night rather than waiting a day.
+    if os.path.exists(os.path.join(SCRIPTS, "scrape_workable_companies.py")):
+        run_source("Workable per-company", "workable_search_bycompany",
+                   f"{sys.executable} scrape_workable_companies.py")
+    else:
+        print("scrape_workable_companies.py missing — skipping")
 
     # 2. Normalise anything new or changed (DeepSeek, thinking disabled)
     if os.path.exists(os.path.join(SCRIPTS, "normalise_virtuhire.py")):
