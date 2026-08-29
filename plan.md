@@ -1,6 +1,9 @@
 # PLAN — platform-category directory
 
-Updated 2026-08-25. Read `CLAUDE.md` first for rules, state and the traps.
+Updated 2026-08-29. Read `CLAUDE.md` first for rules, state and the traps —
+**its OPEN, IN PRIORITY ORDER list is the single current todo.** This file
+holds the detail and the history behind it. Completed work was ticked off and
+removed from both on 2026-08-29.
 
 **Two plans live in this file.** The platform-directory work is below;
 the traffic roadmap is at **ORGANIC TRAFFIC** (phases 0-7, counts verified
@@ -54,239 +57,69 @@ findings, and both are in CLAUDE.md's traps list now: a unicode job title
 crashing an ASCII print between the check and the write, and a site-wide "min 40
 survivors" floor left inside a function that no longer saw the whole site.
 
-**Not done:** the 61 companies still have no scraper of their own (the search
-index is the refresh path, which is enough for freshness); Tier-4's 343 platform
-pages are unchanged.
+4. The discovery engine itself, after Wellington's correction that the five
+   phrases were a **good method that simply never refreshed**. Every query
+   shared one flat 500-result ceiling while the file's own recorded measurement
+   had `"south africa"` at totalSize 1095 — the best query cut to under half,
+   silently, since the day it was written. Budgets are now per query, and each
+   run reports whether a query exhausted or was **TRUNCATED**. Added
+   `raw_jobs.discovered_by` (which phrase found a row) because nothing had ever
+   recorded it, so the list could never be tuned on evidence. A failed fetch
+   now says `FETCH FAILED - not a real zero` and marks the run degraded.
+
+**Shipped:** `09ad6e1` (1-3) and `cea576e` (4), both on `main`.
+
+**NOT YET VERIFIED — this is the first thing next session.** Neither commit has
+executed in CI. The last run was 08:48 UTC on 08-29, before the push. The
+per-query budgets and truncation report could not be tested locally at all:
+this session's investigation put the machine's IP in Workable's rate-limit
+penalty box and every `?query=` call returned 429 (production is unaffected —
+`data/runs.md` shows ~1,680 fetched a run, status `ok`). Checklist in
+CLAUDE.md open item 1.
+
+**Not done, deliberately:** no new search phrases (wait for the yield report);
+the 61 companies still have no board scraper of their own — their Workable
+account slugs are not recoverable, verified four ways, so the search index is
+the refresh path; the 343 platform pages are unchanged.
 
 ---
 
-## HANDOFF — read this first (2026-08-25)
+## Previous sessions (context — do not redo)
 
-### Where things stand in one line
-**The nightly pipeline now completes.** It never had before — both GitHub
-Actions runs since the secrets were added were cancelled at exactly 90 minutes,
-and the Windows task had 1 success in 12 attempts. Run `32750399297` finished
-`success` in 47m25s, deployed, and saved its cache. The live site is correct and
-verified by fetch.
+The 2026-08-25 handoff below and the sections after it are kept for background.
+**Everything they list as open has either been done or moved into CLAUDE.md's
+OPEN list, which is the single current todo.** Read that first.
 
-### READ THIS BEFORE YOU BUILD OR PUSH ANYTHING
-**The bot now owns the deploy.** It scrapes, builds and pushes `site-output/`
-on its own. `site-output/` was resynced at the end of this session (head
-`48e86e25`), but **`data/jobs.db` on this machine is still behind** — it holds
-821 published against the bot's 836.
+## HANDOFF — 2026-08-25 and 2026-08-24 (superseded, condensed 2026-08-29)
 
-Do not build from the local DB and push: you would revert 15 jobs. Either let
-the next scheduled run own it, or pull the `jobs-db-<run_id>` artifact from the
-Actions run first. Check with
-`curl -s https://saremotejobs.co.za/sitemap.xml | grep -c /jobs/` against your
-local count before you touch anything.
+Every number these two sessions recorded is now stale (they were written at 821
+and 836 published jobs and 14 floored companies; current figures are in
+CLAUDE.md STATE). The write-ups were removed rather than left to rot. What they
+produced that still matters:
 
-**Also: `site-output/assets/style.css` lives in the SITE repo, not the pipeline
-repo.** Editing it locally and pushing only the pipeline repo ships markup with
-no CSS behind it — exactly what happened to the age flag this session, which
-went live as unstyled text until it was pushed separately.
-
-### The state, in numbers
-| | |
-|---|---|
-| Published live (sitemap) | **836** |
-| Companies with the platform content floor | 14 |
-| Platform pages answering "how the money reaches you" | **14 / 14** (was 9) |
-| Populated platform categories | 8 / 9 (only Support Platforms empty) |
-| Last successful Actions run | `32750399297`, 47m25s, cache saved |
+- **The nightly pipeline was made to complete** — it never had before 08-25.
+  Both prior Actions runs were cancelled at exactly 90 minutes and the Windows
+  task had 1 success in 12. The deadlock and its fixes are in CLAUDE.md's
+  PIPELINE and HARD-WON DETAILS sections.
+- **The editorial audit** (was CLAUDE.md open item 0). Two live guides claimed
+  seven platforms as SA-eligible with no evidence in the DB, and invented
+  micro1's "$50-$200 per hour". Both were rebuilt from the floored platform
+  records and verified gone by fetch. The rule it produced is in
+  `guides_content.py`'s docstring and CLAUDE.md's traps list.
+- **The 08-24 UI pass** — `/platforms/` and `/categories/` got real cards with
+  description text matching the homepage's `.ent-card` sizing. The remaining
+  older card styles are CLAUDE.md open item 5.
 
 ### Repos
-| Repo | Holds | Visibility | Head |
-|---|---|---|---|
-| `Wellew98/sa-remote-jobs` | `site-output/`, deploys via Cloudflare | public | `48e86e25` |
-| `Wellew98/sa-remote-jobs-pipeline` | code + `data/curated.sql` | **private** | `cbf458b` |
 
-### What shipped 2026-08-25 (the pipeline session)
+| Repo | Holds | Visibility |
+|---|---|---|
+| `Wellew98/sa-remote-jobs` | `site-output/`, deploys via Cloudflare on push | public |
+| `Wellew98/sa-remote-jobs-pipeline` | code + `data/curated.sql` | **private** |
 
-**The question was "does the data pipeline work". It did not. Now it does.**
-
-The failure was a deadlock nobody could see:
-1. `actions/cache` missed, so the DB was rebuilt from `curated.sql`
-2. `dump_db.py` excluded `raw_jobs` entirely, so a rebuilt DB had no
-   `content_hash` history and **every scraped row looked new**
-3. The run queued 837 normalisations at ~5.8s each and ran out of clock
-4. `actions/cache` **only saves on a job that finishes**, so the cancellation
-   guaranteed the next run started cold too. It could never converge.
-
-Every night it spent Gemini quota on ~800 normalisations and threw them away.
-
-Fixes, all pushed:
-- **`dump_db.py` dumps `raw_jobs` identity + hash columns**, payload empty —
-  but **only rows where `normalised_hash = content_hash`**. See the trap below;
-  the first cut of this dumped everything and broke ALX Africa.
-- **`timeout-minutes` 90 → 330.** Drop to ~120 once a warm-cache run is timed.
-- **`NORMALISE_LIMIT`** (250 in CI) caps LLM normalisation per source, reusing
-  the `--limit` flag `normalise_jobs.py` already had.
-- **`run()` streams**, and children inherit `PYTHONUNBUFFERED=1`. Both halves
-  are needed — see the trap below.
-- **`scrape_greenhouse_company.py` fixed**: `import pipeline_guard as G` had
-  been pasted into the middle of a sentence in the module docstring, so it
-  never executed and every run since 08-22 died at `G.mark_seen()` with
-  `NameError` after a clean fetch. ALX Africa silently stopped being ingested
-  and the pipeline still reported healthy.
-- **Windows task `SAJobsUpdate` reconfigured** — `StartWhenAvailable` on, both
-  battery restrictions off, 2 retries. It is now the backup, not the primary.
-
-**Result:** 142 normalisations instead of 837; finished in 47m against a 90m
-wall; `Cache saved with key: jobs-db-32750399297`.
-
-**The guard was exercised for real and held.** `workable_search` was
-429-throttled to a zero fetch on the local run. It was marked `degraded`,
-unpublished **0** of its 93 jobs, and `expire_jobs` then skipped it too — two
-independent defences on the failure that would otherwise empty the site.
-
-### Also shipped: the editorial audit (was CLAUDE.md item 0 — now DONE)
-
-An audit of all 220 companies and 2,486 job rows found the *data* largely sound
-and the *hand-written copy* lying.
-
-- **The AI-training guide asserted South African eligibility for seven
-  platforms with no evidence in the DB at all** — Braintrust, Turing, Ethos,
-  SME Careers, RemoExperts, Vetto, Lionbridge: zero published jobs, no
-  `sa_quote`, `sa_accepted` NULL. It quoted **"$50–$200 per hour" for micro1**
-  as "observed rates in our current data" when micro1 has 26 rows and **not one
-  carries any salary figure**. It contradicted our own platform pages: it said
-  Mercor accepts South Africans while `/companies/mercor/` says "Mercor does not
-  name South Africa, and we will not pretend otherwise." Both posts rebuilt from
-  the four floored AI-training records; Prolific now named as the platform that
-  says no. **Verified gone from the live site by fetch.**
-- **Every job page misstated its own verification date.** The footnote
-  interpolated `posted_at` into "when we checked it on …", so a role re-scraped
-  on 08-22 told the reader "we checked it on 2024-09-27" and the 192 rows with
-  no `posted_at` read "on publication". Now uses `last_seen_at`. Live page now
-  reads **"when we last checked it on 2026-08-24"**.
-- **One fabricated salary killed.** `SU - Sales Manager` published
-  **USD 30,000–100,000/month** from a source note reading "R30,000-R100,000+".
-  Nulled; the board's USD monthly max dropped from $65,000 to $8,500.
-- **Age flags live.** 178 published rows are over 180 days old, oldest
-  2024-08-06. Their sources still list them so `expire_jobs` correctly leaves
-  them, but a bare date is not a warning. Live page reads
-  **"Posted 2024-09-27 · over a year old"**.
-- **`payment_methods` filled on the five platform pages that had none** —
-  assist-world, somewhere, arc-dev, telus-digital, superprof. All 14 now answer
-  "how the money reaches you".
-- **Cherry Assistant's 19 composed "Eligible locations: X" strings** stopped
-  rendering as pull-quotes nobody wrote (`basis_for()` no longer counts a
-  `requirementsSection` we composed as body text).
-- **`SU -` resolved** (was open item 10). Somewhere's own API field is
-  `isSourcingUnit: true` — **SU = Sourcing Unit**. 470 of their 1,735 listings,
-  mapping to 470 of 471 `SU -` titles. These are talent-pool entries, not client
-  vacancies. 88 are published on our site as jobs. **Wellington has not yet
-  decided what to do with them** — see NEXT SESSION.
-
-### What did NOT get done
-- **VirtuHire "fails" in CI — DIAGNOSED 2026-08-26, not IP blocking.** The old
-  note here blamed `JSONDecodeError` on IP-based blocking of GitHub's range.
-  Wrong. The log shows the fetch succeeds (`Total in raw_jobs: 118`), the
-  acceptance test passes (`PASS: Median description >= 800`), and only then the
-  crash: a debug `--- SAMPLE PAYLOADS ---` block doing `json.loads(payload)` on
-  an empty payload. Empty payloads are expected in CI because the cache-chain DB
-  was written by `dump_db.py`, which stores `payload=''` for rows where
-  `normalised_hash = content_hash`. Locally the payloads are real, so it never
-  reproduced there. Fixed 2026-08-26 by guarding the block.
-- The 88 Sourcing Unit listings are still published as ordinary jobs.
-- 31 published jobs have never had a link verdict; 4 sit on a dead-link streak.
-- 558 of 830 published jobs still carry no pay figure at all.
-
-### Previous session, 2026-08-24 (context — the UI/platform-pages pass)
-
-**Six new platform categories populated**, each with a genuine verbatim
-eligibility quote, not an inference:
-- **Testing** — Respondent, Testbirds
-- **Microtask** — Appen, TELUS Digital (both reclassified from job-scrape
-  companies to platforms)
-- **Transcription & Writing** — Way With Words (registrations currently
-  closed — see `intake_open` below)
-- **Developer Platforms** — Arc.dev
-- **Tutoring** — Superprof (found via a support-team reply on their own SA
-  blog: *"you can only register as a tutor on our platform when you have
-  reached the legal working age in South Africa"*)
-- **Freelance Marketplaces** — Upwork (their own eligibility article names a
-  short exclusion list — Iran, North Korea, Cuba, Crimea/Luhansk/Donetsk,
-  Russia, Belarus — South Africa is not on it, and they separately publish a
-  South-Africa-specific VAT guide for freelancers)
-
-**Support Platforms stays empty on purpose.** ModSquad, SupportNinja,
-Working Solutions, TTEC, Concentrix, Foundever were all checked; three are
-confirmed exclusions (Rule 3, on-site BPO), the rest never produced a
-verbatim quote. An empty shelf beats a guess.
-
-**The `/ai-training/` vs `/categories/ai-data-training/` duplicate is gone.**
-The old job-category page (nine scraped rows from Lionbridge/Volga/Welo Data,
-none of them the actual platforms) now 301s to `/ai-training/`, whose four
-platform cards lead with those same nine jobs folded in underneath.
-
-**`intake_open` column added** (`companies.intake_open`, via
-`migrate_db.py`). `sa_accepted=0` already covered the permanent "no"
-(Prolific). Way With Words needed a different flag: eligible, real pay, real
-payout rail, but its own site currently says registrations are suspended.
-Screenshotting the company page after the first pass caught the sidebar CTA
-still saying "Sign up on Way With Words" — a second look found the same
-uncorrected "Sign-up open" claim in **four more places**: the company page's
-own "Open roles" empty state, and three separate card-rendering functions
-(`ent_card`, `platform_card`, `company_card`, `company_card_featured`) used
-across the homepage, every category page, `/agencies/`, and `/companies/`.
-All five now check `intake_open` and print something true.
-
-**"0 jobs" / "0 roles" / "Open Roles (0)" eliminated sitewide**, in stages,
-each caught by the next round of Wellington actually clicking through:
-1. Card text ("0 jobs") on zero-job companies → kind-aware ("Sign-up open"
-   for a platform, "No live roles" for an agency/board).
-2. Category hub and homepage cards dropped "· 0 roles" when a category's
-   platforms have nothing live, while keeping real counts elsewhere
-   (Agencies still reads "12 platforms · 734 roles").
-3. Fixing #2 exposed a real miscount: the homepage's AI Training role total
-   only summed the four platforms' own `job_count` (always 0), missing the 9
-   roles absorbed from Lionbridge/Volga/Welo Data. Now matches the hub.
-4. The worst one, found last: individual pages for companies **without** the
-   full platform floor (Braintrust, Ethos, SME Careers, Turing, Globaltize,
-   HireSava, Staff Scout, SupportYourApp, 360dialog-gmbh) render through
-   `build_company_page()`'s older pre-floor template — a *different function*
-   than `build_platform_page()` — which the card-text fix never touched. It
-   printed a literal "Open Roles (0)" heading over a completely empty,
-   unexplained box. Now says what's true for each.
-
-**`/platforms/` and `/categories/` cards resized**, also in stages. First
-pass matched grid column count/width to the homepage's "checked by hand"
-cards — visually still wrong, because a cat-card had a heading and one line
-against an ent-card's logo + badges + description + footer. Second pass gave
-every card its actual category description (already written, in
-`PLATFORM_CATEGORIES`, previously unused on the card itself) plus a new
-`CATEGORY_BLURBS` dict for the 8 job categories on `/categories/`. Cards now
-measure ~170-180px tall against the ent-card's ~265px — closer, not
-identical, since a category card has no logo/stamp to fill that space with.
-
-**Every category page's back-link now points to `/platforms/`** ("← All
-platforms"), not `/companies/` — was wrong on all 8 category pages via one
-shared function (`build_platform_category_page()`).
-
-**Logos fetched for the 7 newest platforms** (Prolific, Respondent,
-Testbirds, Way With Words, Arc.dev, Superprof, Upwork) — eyeballed each
-against the real brand mark, not just "an image loaded". `fetch_logos.py`'s
-routine sweep only covers tier-A or job-having companies; a new zero-job
-tier-B platform needs `--only <slug>` or it silently renders initials.
-
-**Two pipeline bugs fixed:**
-- `normalise_jobs.py`'s UPDATE path set `is_published` unconditionally on a
-  re-scrape, ignoring `retired_reason` — found while restoring 9 AI-training
-  jobs that had been wrongly unpublished this session (a user correction:
-  "platform listings" means platforms with dedicated pages, not ordinary
-  employer job postings like Volga Partners). Now `retired_reason` rows stay
-  unpublished regardless of what the fresh scrape says.
-- `backfill_platforms.py` was UPDATE-only and silently skipped any platform
-  with no existing company row. Added insert-if-missing, mirroring the
-  pattern already used in `backfill_tier.py`.
-
-### What 2026-08-24 did not finish (carried forward)
-Same three items plan.md has flagged since 08-21, still genuinely open:
-homepage category order, the remaining un-floored platforms, and the
-fabricated-figures guide bug (CLAUDE.md item 0 — still the single highest
-priority, a live Rule 6 breach, untouched this session).
+Heads are deliberately not recorded here — the bot pushes both and any number
+written down is wrong within a day. **The bot owns the deploy.** Do not build
+from the local DB and push; see CLAUDE.md STATE.
 
 ---
 
@@ -394,67 +227,50 @@ its live board that day had zero.
 
 ## NEXT SESSION — do these in order
 
-### 0. FIRST: resync local state, then watch the 11:00 UTC run
-Local `site-output/` is a commit behind the bot and local `jobs.db` is ~15 jobs
-behind. `cd site-output && git pull` before touching anything. Then check the
-scheduled run: `gh run list --workflow daily`. Success criteria — **restores
-from cache** ("Database restored from cache", not "Cache miss"), small
-normalise counts, and VirtuHire either recovers or confirms IP blocking. If the
-warm-cache run is quick, drop `timeout-minutes` from 330 to ~120.
+**The single current todo list is CLAUDE.md's OPEN, IN PRIORITY ORDER.** It was
+reconciled against this file on 2026-08-29 and completed items were removed from
+both. What follows is only the detail that does not fit there.
 
-### 1. ~~The fabricated-figures guide bug~~ — DONE 2026-08-25
-Both guides rebuilt from the floored platform records, verified gone from the
-live site by fetch. See the handoff above. **Do not re-open; do check any NEW
-prose against the DB before publishing it.** The rule that came out of it is in
-`guides_content.py`'s docstring: a platform may be named as accepting South
-Africans only if `companies.sa_quote` holds a verbatim published statement.
+### 1. Verify the 2026-08-29 commits (CLAUDE.md open item 1)
+`09ad6e1` and `cea576e` are pushed and have never run in CI. Full checklist in
+CLAUDE.md. The one that needs judgement rather than a query: the per-query yield
+report will name which phrases were **TRUNCATED** by their new budgets. A
+phrase still truncated at its raised budget is finding more than we let it —
+raise it again. A phrase that exhausts far below its budget is cheap to keep.
 
-### 1b. Decide what to do with the 88 Sourcing Unit listings
-`SU -` means **Sourcing Unit** — Somewhere's own `isSourcingUnit: true` field.
-These are talent-pool entries, not client vacancies, and 88 are published as
-ordinary jobs (10.6% of the board), including "SU - Chief Executive Officer".
-Wellington asked to investigate before acting; the investigation is done and
-the flag is machine-readable, so this is now purely his call: unpublish, label,
-or leave. **Do not act without asking.**
+### 2. Tune the phrase list on that report (CLAUDE.md open item 2)
+No new phrases were added on purpose; there were no numbers to choose them
+with. Two things to weigh: every extra result is a raw row and a possible LLM
+call against `NORMALISE_LIMIT=250` a night, and `raw_jobs.discovered_by` only
+starts accumulating from the first run after `cea576e`, so give it a few nights
+before drawing conclusions. Also worth one probe: whether the search endpoint
+accepts a location/country filter (its response carries `autoAppliedFilters`),
+which would beat phrase-matching outright.
 
-### 2. Homepage — Browse by Category to the top
-Still second-to-last in `build_home()`. Wellington asked for it at the top,
-sliced by platform category, AI Training as its own section. This session
-only fixed the role-count math inside that section (it was silently showing
-0 instead of 9 for AI Training) — the position itself is unmoved.
+### 3. Platform content floor — what is left (CLAUDE.md open item 3)
+Support Platforms is still 0 and every named candidate (ModSquad, SupportNinja,
+Working Solutions, TTEC, Concentrix, Foundever) was a confirmed exclusion or
+pure inference. The 7 that did not clear on 08-27 — Clickworker, Rev,
+GoTranscript, Scribie, Fiverr, Proxify, Gun.io — each need one more
+primary-source attempt, not a re-run of the same search.
 
-### 3. ~~Finish the content floor for the remaining un-floored platform-kind companies~~
-**DONE across three sessions.** Braintrust, Turing, RemoExperts (08-26); SME
-Careers (08-27, via its own jobs API, not the Indeed snippets that blocked it
-before). Ethos and Vetto stayed refused both times they were checked — treat
-that as settled, not merely unattempted.
+**The method that has worked repeatedly:** find a real, named, currently-listed
+contributor based in South Africa on the platform's OWN site (a tutor,
+developer or freelancer profile), rather than hunting for a policy statement.
+That is how 19 platforms cleared on 08-27, and it is the same shape as the
+original Arc.dev entry. Fetching the platform's own help-centre articles
+directly (via the `r.jina.ai/<url>` proxy when a direct fetch 403s) beats
+trusting a search engine's synthesis of what a platform "probably" says.
 
 **Do not shortcut this by setting `platform_category` directly** without the
-floor fields — the validate() gate in `backfill_platforms.py` refuses a thin
-entry, but nothing stops someone editing the DB directly and producing the
-exact "Evidence pending verification, no sign-up button" page Prolific hit
-in the 08-22 session.
+floor fields. `validate()` in `backfill_platforms.py` refuses a thin entry, but
+nothing stops someone editing the DB by hand and producing the exact "Evidence
+pending verification, no sign-up button" page Prolific hit on 08-22.
 
-### 4. The ~24 "likely"/"unclear" platforms from the 08-23 research pass
-Full list by category above. Each needs one more primary-source attempt —
-several already have a plausible secondary source (news mentions, third-party
-guides) but no direct quote from the platform's own site, which is what Rule
-1 actually requires. Upwork and Superprof both cleared this bar this session;
-the method that worked was fetching the platform's own help-center/support
-articles directly (via `r.jina.ai/<url>` proxy when a direct fetch 403s),
-not trusting a search-engine synthesis of what the platform "probably" says.
-
-### 5. Tier-C long tail
+### 4. Tier-C long tail (CLAUDE.md open item 6)
 ~130 unresearched employers. Demote off the main browse, `noindex` pages with
-fewer than ~3 jobs, drop them from the sitemap. Pages stay live so apply
-links keep working. Nothing gets unpublished. Unchanged since 08-21.
-
-### 6. ~~Ten agencies still lack the content floor~~
-**DONE 2026-08-27 for seven of ten** — VirtuHire, Hire Hangar, Cherry
-Assistant, Hire Overseas, Remote Raven, RAY AI, Globaltize. **Three refused
-on fresh evidence, not skipped:** Scalesource's board turned over to zero SA
-postings since the 08-19 count; SupportYourApp and Staff Scout still have no
-first-party SA evidence. See the Agencies table above and CLAUDE.md STATE.
+fewer than ~3 jobs, drop them from the sitemap. Pages stay live so apply links
+keep working. Nothing gets unpublished. Unchanged since 08-21.
 
 ---
 
@@ -465,7 +281,9 @@ inventory counts checked against the DB rather than guessed. **Phases 1 and 2
 were largely built the same day** — marked DONE below. Everything unmarked is
 open.
 
-### Ground truth, verified against `data/jobs.db` (local: 821 published, bot: 836)
+### Ground truth as at 2026-08-25 — **counts are STALE, see CLAUDE.md STATE**
+(written when local held 821 published and the bot 836; it is 889 as at
+2026-08-29. The inventory shapes below still hold; the numbers do not.)
 
 There is **no `validThrough`, `expires_at`, `job_location` or `apply_deadline`
 column.** Any expiry date is derived, which makes it a Rule 6 decision.
@@ -515,154 +333,25 @@ unreachable from any page; `/contact/` is nevertheless in the sitemap.
 
 ---
 
-### Phase 0 — Measurement — **DONE 2026-08-25 (Wellington)**
+### Phases 0-2 — **ALL DONE, condensed 2026-08-29**
 
-GSC verified as a **Domain** property (DNS TXT
-`google-site-verification=GG85E4glnosqHNsWuSO0HbkO3DVzIVLPwywEa6s6ueA`),
-sitemap submitted, and Cloudflare Web Analytics live and collecting.
+Kept as one block because they are finished; the full write-ups were removed to
+stop this file sprawling. Nothing below needs redoing.
 
-**DAY-0 BASELINE — last 24h, bots excluded, 2026-08-25:**
-
-| Metric | Value |
-|---|---|
-| Visits | **4** |
-| Page views | 128 |
-| Pages per visit | 32 |
-| Page load time | 431 ms |
-| LCP P50 / P75 / P90 / P99 | 412 / 532 / 788 / 1,820 ms |
-| LCP rated Good | **100%** |
-| Top URLs | `/`, `/platforms/`, `/categories/`, `/companies/virtuh...`, `/about/` |
-
-**Read this honestly: 4 visits at 32 pages each is Wellington browsing his own
-site, not traffic.** That is the point — it is a true zero, recorded before
-anything shipped, so Phase 1 has something to be measured against. Re-read at
-day 14 and day 42.
-
-**Two things the baseline already tells us:**
-
-1. **No `/jobs/` page appears in the top URLs.** Job pages are 839 of ~940 URLs
-   — 89% of the site — and are getting no views at all. Everything landing is
-   hitting nav pages. That is exactly what Google Jobs (Phase 1) and internal
-   linking (5.2) exist to change, and it is the number to watch.
-2. **LCP is already excellent — 100% Good, P75 at 532 ms.** This **demotes
-   Phase 2.4's font-weight reduction** from a real item to a nice-to-have. Ten
-   font files across three families sounds wasteful, but the measurement says it
-   is costing nothing. Do not spend a session on it. The `preconnect` that
-   shipped was worth it; the diet is not.
-
-**Still open in Phase 0:** read the GSC **indexed count** and the **Job postings**
-enhancement report and record both — neither is visible from outside an
-authenticated session. Do it AFTER the nightly run deploys the Phase 1 markup,
-not before, or the verdict is on markup that has already been replaced.
-
-**Unverified:** whether CF Web Analytics breaks out 821 distinct `/go/` paths or
-truncates path cardinality. The `/go/` interstitials are the apply-click
-conversion metric; check after a week of data before building on them.
-
-How it was done, kept for reference:
-
-- **0.1 Google Search Console** — added as a **Domain** property (DNS TXT at
-  Cloudflare), not URL-prefix. Domain type is what unlocks the **Job postings**
-  enhancement report, the only feedback loop that shows whether Phase 1 landed.
-  Submit `sitemap.xml`, then URL-inspect three job pages for an authoritative
-  structured-data verdict.
-- **0.2 Bing Webmaster Tools** — import from GSC, one click. Feeds Copilot and
-  DuckDuckGo.
-- **0.3 Cloudflare Web Analytics** — Pages > sa-remote-jobs > Settings > Web
-  Analytics > Enable. **Leave `CF_ANALYTICS_TOKEN` unset** or every pageview is
-  counted twice (`build_site.py:127-134`).
-- **0.4 Do NOT add GA4.** Cookie consent and POPIA obligations for a metric
-  Cloudflare already gives.
-- **0.5 Freeze the baseline:** at 08-25 it is 939 sitemap URLs, 836 job pages,
-  0 valid JobPostings, 0 in GSC. Record impressions, clicks and "Job postings —
-  valid items" at day 0, 14, 42.
-
-**Unverified:** whether CF Web Analytics breaks out 821 distinct `/go/` paths or
-truncates path cardinality. The `/go/` interstitials are already the
-apply-click conversion metric; check after a week of data before building
-anything on top of them.
-
----
-
-### Phase 1 — JobPosting structured data — **DONE 2026-08-25** (`3f6cecf`, `5e92543`)
-
-Before this, **no job page satisfied Google's required-property set**, so the
-site was never in the Google Jobs auction at all. That box sits above organic
-results and is entered on structured-data validity and freshness rather than
-domain authority — the one surface where 821 evidence-carrying listings can
-out-compete Indeed and PNet.
-
-Shipped, all inside `job_ld_json()`:
-
-- **1.1** `esc()` removed from inside the JSON (155 titles shipped a literal
-  `&amp;`). Output now escapes `<` so a `</script>` in a scraped description
-  cannot end the tag early.
-- **1.2** `datePosted` falls back to `first_seen_at`. Empty dates 193 -> 0.
-- **1.3** `jobLocation` deleted (it was `fmt_loc(sa_evidence)` — evidence
-  quotes, not addresses). `jobLocationType: TELECOMMUTE` on all 809.
-  `applicantLocationRequirements` sourced from `job_countries`, emitted on 760.
-  **Implemented as South Africa only, not the full country array** — 198
-  distinct free-text values on published rows include `LATAM` (37) and
-  `Latin America` (45), which are not countries. The ISO-3166 allowlist that
-  would let the full list ship is still open, and is a normalisation job.
-- **1.4** `employmentType` mapped to the enum; unmapped omits the key.
-  **Still open:** move the map beside `TYPE_SYNONYMS` in `normalise_jobs.py` so
-  both files share one vocabulary.
-- **1.5** `baseSalary` now clears `pay_is_plausible()` — the same gate the
-  visible page uses. It did not before, and one live listing paying **$15-$27
-  per completed task** was telling Google **$15-$27 per month**. Currency is
-  never assumed and `unitText` is never defaulted.
-- **1.6, 1.7** `hiringOrganization.url` / `.logo` / `.sameAs`, and `identifier`
-  from `source` + `source_uid` so Google can de-duplicate against the source
-  board instead of collapsing us.
-- **1.8** `validThrough` = `last_seen_at + expire_jobs.MAX_AGE_DAYS`, imported
-  so the two cannot drift. **Clamped:** if the window has already closed on a
-  still-published job, the field is omitted — that state means
-  `degraded_sources()` skipped the row, so we do not know the expiry, and a
-  past date would tell Google the job is dead while the page still shows it.
-  The count prints at the end of every build grouped by source, so a degraded
-  scraper announces itself instead of quietly shrinking the Jobs footprint.
-- **1.9** `directApply: false` — applications happen on the employer's site.
-
-**Still open from Phase 1:** the `len(desc) < 300` gate is correct and stays,
-but the 12 affected slugs should print in the build summary next to
-`IMPLAUSIBLE_PAY` (1.10). A silent gate is a bad diagnostic. Also worth a
-regression test asserting *every `baseSalary` in the built output corresponds
-to a page that renders a pay figure* — that divergence is invisible to
-screenshots, which is this site's normal verification method.
-
-**Do not judge before day 42.** Google typically takes 2-6 weeks to surface a
-new job board, and indexing 836 pages on a zero-authority domain is itself the
-constraint.
-
----
-
-### Phase 2 — `page()` head — **DONE 2026-08-25** (`3f6cecf`, site repo `4ef68d7a`)
-
-- **2.1** Open Graph + Twitter Card on all 921 pages. **WhatsApp is the
-  constraint, not Facebook** — it is how this audience actually passes jobs
-  around, it needs an absolute `og:image` URL, and it silently drops images
-  much over ~300 KB. Tags reuse `page()`'s raw title/desc and escape once; the
-  already-escaped versions would reproduce the `&amp;amp;` bug.
-- **2.2** One static 1200x630 card at `/assets/og-default.jpg`, **52 KB JPEG**
-  (the PNG was 418 KB and would have killed the preview). Carries no job
-  counts — these get cached for a long time and a stale figure on an image
-  nobody can re-render is exactly the drift Rule 6 exists to prevent.
-- **2.3** Full favicon set. `/favicon.ico` was a live 404. Generated from
-  `LOGO_SVG` by `scripts/make_brand_assets.py` (dev tool, Playwright
-  interpreter, not in the pipeline).
-- **2.4** `preconnect` for both font origins. **Still open:** ten font files
-  across three families is too many — audit `style.css` for which weights are
-  actually used and drop the rest.
-- **2.5 Still open:** no `_headers` in `site-output/`. Immutable caching for
-  `/assets/*` (already cache-busted with `?v={BUILD_TS}`), plus
-  `X-Frame-Options` and `Permissions-Policy`.
-- **2.6 Deliberately skipped:** no `hreflang` (single language, single market —
-  noise). `page()` now takes a `robots=` argument but it is applied to nothing;
-  the tier-C `noindex` is its own item.
-- **2.7 Also open:** `og:image:alt`.
-
----
+- **Phase 0 — Measurement. DONE 2026-08-25 (Wellington).** Search Console and
+  Cloudflare Web Analytics are live and verified. **Trust the dashboard over a
+  fetch:** Cloudflare only injects its beacon when the request carries a real
+  `Accept: text/html,...` header, so `curl -A "Mozilla/..."` alone returns a
+  page with no beacon — which reads exactly like analytics being switched off.
+  That misread was reported to Wellington as fact, twice, while his dashboard
+  was showing live data.
+- **Phase 1 — JobPosting structured data. DONE 2026-08-25** (`3f6cecf`,
+  `5e92543`). Every job page carries valid JSON-LD.
+- **Phase 2 — `page()` head. DONE 2026-08-25** (`3f6cecf`, site repo
+  `4ef68d7a`). Canonicals, OG and meta descriptions sitewide. **`page()`
+  escapes the `<title>` and meta description itself** — passing an already
+  `esc()`d string double-escapes it, and an HTML entity inside a title comes
+  out as literal text. Use a real em dash; files are written UTF-8.
 
 ### Phase 3 — Sitemap. About an hour, not started.
 
@@ -858,23 +547,25 @@ cheap and stay ahead of it only because they are hours, not sessions.
 
 | # | Item | Effort | Leverage |
 |---|---|---|---|
-| ~~0~~ | ~~GSC + Bing + CF Analytics~~ | 1 hr, Wellington | **DONE 2026-08-25** (GSC/CF Analytics; Bing still open — runbook 0.2) |
-| ~~P~~ | ~~`.agents/product-marketing.md`~~ | ~1 hr | **DONE 2026-08-25** |
-| ~~3~~ | ~~Per-URL `lastmod` + redirect chain~~ | 1 hr | **DONE 2026-08-25 (this session).** Verified: companies whose newest job dates to 08-11/08-13 now show that in the sitemap instead of the build date; 8 doorway-page 301-into-301 chains found and fixed. `/contact/` also dropped from the sitemap (0 in-links). |
-| ~~5.2~~ | ~~Job page -> guides (821 in-links to 2 pages)~~ | ~1 hr | **DONE 2026-08-25 (this session).** All 839 job pages now carry a "Worth reading first" card; a floored `platform_category` company's jobs would additionally link the matching guide (none currently do — the 4 ai-training-floored companies all sit at 0 published jobs). |
-| ~~**6.7**~~ | ~~**Guides: token-substitution**~~, then a real posting cadence | **multi-session, the main line of work** | **Token-substitution part DONE 2026-08-25 (this session).** `remote-jobs-south-africans-can-get-2026` now computes every board-wide number (totals, per-category, per-company, USD/ZAR pay percentiles) from the live DB at build time via `compute_guide_tokens()`/`guide_posts_rendered()` in build_site.py — an unresolved `{{token}}` fails the build rather than shipping brace text. **Still open: the actual posting cadence** — this session fixed the one guide that was drifting, it did not write a new one. See 6.8. |
-| 6.8 | Write the next guide(s) | ~a session each | **Draft written 2026-08-26, deliberately UNWIRED** - `drafts/guide-3-spotting-remote-work-scams.md` (scam-spotting, 6.7's top-ranked safe topic). Imported by nothing; names only Prolific, which carries a verbatim `sa_quote`. Every board figure is a placeholder resolved by `compute_guide_tokens()`. **Needs Wellington's read before it is added to `POSTS`** - strip its reviewer header when wiring. |
-| ~~6.1-6.3~~ | ~~Programmatic category slices~~ | ~a session | **DONE 2026-08-26.** 18 pages built behind a `>= 5` inventory gate enforced in code (`_slice_eligible_cats()` / `category_slice_inventory()`), so a page vanishes when supply drops - that gate is what keeps these from being doorway pages. `ABSORBED_JOB_CATS` excluded, so nothing is built under `ai-data-training`. Every parent category links its own slices via `category_slice_link()`, which returns `None` below the gate: nothing on the site can link a slice that will not be built. |
-| ~~4~~ | ~~FAQPage, Organization, breadcrumb JSON-LD~~ | ~half a day | **DONE 2026-08-26/27.** `FAQPage` on all 17 floored platform pages, built from the same variables the page renders and only for blocks that actually render. `Organization` + `WebSite` on the homepage; **no `SearchAction`** - there is no on-site search and claiming one is its own fabrication. `BreadcrumbList` on every job, company, category and slice page; `ItemList` on the list-shaped pages. **Breadcrumbs and chips initially reached the floored builder only** (17/73 company pages) - see the CLAUDE.md hard-won entry on two page builders. |
-| ~~5.1, 5.3-5.5~~ | ~~Rest of internal linking~~ | ~half a day | **DONE 2026-08-26/27.** 5.1 homepage -> all 7 job-category pages (was zero). 5.3 category chips on all 18 companies whose roles span 2+ categories, via the shared `category_chip_links()`. 5.4 category -> populated platform-category pages only (`/support-platforms/` is deliberately empty and has no page). 5.5 footer -> `/privacy/`, `/terms/`, `/disclaimer/`, `/contact/`, all four previously at zero in-links. **`/contact/` now has an in-link, which was the stated reason it was dropped from the sitemap on 08-25 - re-adding it is a live judgement call, not an oversight.** |
-| ~~7.1~~ | ~~WhatsApp share button~~ | ~1 hr | **DONE 2026-08-26.** `wa.me` share on all 731 job pages and 17 platform pages via `whatsapp_share_link()`. Its `.wa-share` CSS lives in the SITE repo and had to be committed there separately - it sat uncommitted on a branch with no commits and was one `git checkout -- .` from being lost. |
+| 6.8 | Write the next guide(s) | ~a session each | **Draft written 2026-08-26, deliberately UNWIRED** — `drafts/guide-3-spotting-remote-work-scams.md` (scam-spotting, 6.7's top-ranked safe topic). Imported by nothing; names only Prolific, which carries a verbatim `sa_quote`. Every board figure is a placeholder resolved by `compute_guide_tokens()`. **Needs Wellington's read before it is added to `POSTS`** — strip its reviewer header when wiring. |
+| 0.2 | Bing Webmaster Tools | ~15 min, Wellington | The only part of Phase 0 still open; GSC and Cloudflare Analytics are live. |
 | 7.2 | Facebook groups | ongoing, Wellington | Where the content actually gets read |
+
+**Done and removed from this table 2026-08-29** (item 0 GSC/CF Analytics, P
+`.agents/product-marketing.md`, 3 per-URL `lastmod` + redirect chains, 5.2 job
+pages -> guides, 6.7 guide token-substitution, 6.1-6.3 programmatic category
+slices, 4 FAQPage/Organization/BreadcrumbList, 5.1 + 5.3-5.5 internal linking,
+7.1 WhatsApp share). The traps each one produced are in CLAUDE.md's HARD-WON
+DETAILS — two page builders for one URL shape, `style.css` living in the SITE
+repo, and `page()` escaping its own title.
 
 ### The 2026-08-26/27 batch (hermes, then a review pass)
 
-On branches `hermes/batch-2026-08-26` (pipeline) and
-`hermes/css-batch-2026-08-26` (site). **Not merged** - see the note at the
-end of this section.
+Was on branches `hermes/batch-2026-08-26` (pipeline) and
+`hermes/css-batch-2026-08-26` (site). **MERGED and live as of 2026-08-28** —
+`git branch --no-merged main` is empty. The "not merged, see the note at the
+end of this section" warning that stood here is obsolete; kept below only as
+the record of what the batch contained.
 
 **Pipeline hygiene.** CI `timeout-minutes` 330 -> 120, its precondition
 finally evidenced (two consecutive warm-cache runs, 35m08s and 37m45s).
@@ -957,11 +648,13 @@ one stage later) was left alone — it still carries lowercase/spacing variants
 that can now never be hit for real, which is dead-code clutter, not a bug;
 simplifying it is optional cleanup, not correctness work.
 
-Pushed to `claude/resume-from-repo-r4kduo` on both repos, not merged to
-main/master — this session ran without laptop access and could not do the
-usual "let the bot build and push" verification against a live-scraped DB,
-so it stopped at reviewable commits rather than deploying. See the commit
-messages for exactly what was verified locally (restored `jobs.db` from
+Was pushed to `claude/resume-from-repo-r4kduo` on both repos and left unmerged,
+because that session ran without laptop access and could not do the usual "let
+the bot build and push" verification against a live-scraped DB. **That branch
+no longer exists on either remote and `main` is the only head — treat this work
+as landed** (checked 2026-08-29: `git ls-remote --heads origin` returns `main`
+alone). See the commit messages for exactly what was verified locally
+(restored `jobs.db` from
 `curated.sql`, built with `--skip-links`, screenshotted with Playwright) and
 what still needs the next full pipeline run to confirm end-to-end.
 
@@ -1032,48 +725,51 @@ real rendered page before claiming anything is done.
   was assessed against Google's documented required-property set, not their
   validator. Phase 0.1 makes it authoritative.
 - **Whether the site is indexed at all today**, and at what volume.
-- **Whether CF Web Analytics reports 821 distinct `/go/` paths** or truncates.
+- **Whether CF Web Analytics reports every distinct `/go/` path** or truncates.
 - **Actual search volume** for any Phase 6 template. Inventory counts are from
   the DB; the intent judgements are reasoning, not keyword data.
-- **Every number here is the local 821-job snapshot**, against the bot's 836.
-  Directionally identical, but **any figure that ships into page copy must be
-  computed at build time, never transcribed from this document.**
+- **Every number in this section is a stale 2026-08-25 snapshot** (821 local /
+  836 bot; it is 889 as at 2026-08-29). Directionally identical, but **any
+  figure that ships into page copy must be computed at build time, never
+  transcribed from this document.**
 
 ---
 
 ## Small open items
 
+Reconciled 2026-08-29 — closed entries removed, the live ones are also in
+CLAUDE.md open item 8.
+
 - **The rasterised icons have opaque white corners.** `favicon.ico`,
   `apple-touch-icon.png`, `assets/icon-192.png` and `icon-512.png` all carry
-  `(255,255,255,255)` at their corners, because `make_brand_assets.py` screenshots
-  without `omit_background=True` and Playwright's default page background is white.
-  `icon.svg` is fine (written from source, never rasterised) and is currently
-  masking the problem in browser tabs - but **the ICO is what Google results,
-  bookmarks, history and Windows shortcuts use.** Fix needs care: apple-touch-icon
-  must stay OPAQUE (iOS masks it; transparent renders black on some versions) and
-  should be full-bleed brand purple, and the OG card must keep its background
-  because JPEG has no alpha. Offered to Wellington 2026-08-27, not yet done.
+  `(255,255,255,255)` at their corners, because `make_brand_assets.py`
+  screenshots without `omit_background=True` and Playwright's default page
+  background is white. `icon.svg` is fine (written from source, never
+  rasterised) and is masking the problem in browser tabs — but **the ICO is
+  what Google results, bookmarks, history and Windows shortcuts use.** Fix
+  needs care: apple-touch-icon must stay OPAQUE (iOS masks it; transparent
+  renders black on some versions) and should be full-bleed brand purple, and
+  the OG card must keep its background because JPEG has no alpha. Offered to
+  Wellington 2026-08-27, not yet done.
 - **`/contact/` is now linked from the footer** (item 5.5), which removes the
   stated reason it was dropped from the sitemap on 08-25 (zero in-links).
-  Re-adding it is a live judgement call - deliberately not taken.
-- ~~Move the daily run out of DeepSeek's peak window (06:00-10:00 UTC)~~
-  **CLOSED 2026-08-26 as obsolete.** DeepSeek is `"paid": True` and unreachable
-  without `allow_paid` (`scripts/llm_provider.py`); all inference is free-tier
-  Gemini, and the cron has been `0 11 * * *` (outside the window) throughout.
-  There was never anything to move.
+  Re-adding it is a live judgement call — deliberately not taken.
 - 26 published jobs have `category` NULL (target was under 10). Unchanged.
-- ~~Task Scheduler reliability~~ **CLOSED 2026-08-26 — the `SAJobsUpdate` backup
-  task was disabled** (see CLAUDE.md open item 7 for why). No second writer exists now.
 - `update_pipeline.py` pushes `site-output/` nightly but never commits the code
   repo, so `data/curated.sql` regenerates each run (step 4b) and sits
-  uncommitted. This session's commits were all manual. Wellington has not
-  decided whether an unattended job should push to his repo.
-- ~~88 titles carry an `SU - ` prefix.~~ **CLOSED 2026-08-26 - all 90 retired.** See CLAUDE.md open item 10 for the method and the trap (never re-scrape Somewhere with a changed adapter to persist the flag).
-- Remote Raven: three of its apply links died in a past gate, and its page
-  still cites a 410 posting as eligibility evidence. Unchanged since 08-21 —
-  a pattern now, not a one-off.
-- Assist World's ~96 jobs have no pay figures at all; none of their postings state one.
-- 92 orphan jobs (company_id pointing at deleted companies). Pre-existing, none published, unchanged.
+  uncommitted. All commits so far have been manual. Wellington has not decided
+  whether an unattended job should push to his repo.
+- Assist World's ~96 jobs have no pay figures at all; none of their postings
+  state one.
+- 92 orphan jobs (company_id pointing at deleted companies). Pre-existing, none
+  published, unchanged.
+
+**Closed since this list was last reconciled** — do not re-open: the DeepSeek
+peak-window move (obsolete, all inference is free-tier Gemini); Task Scheduler
+reliability (the `SAJobsUpdate` backup was deliberately disabled 08-26); the 90
+`SU - ` Sourcing Unit listings (retired 08-26); Remote Raven's dead apply links
+(the gate that could never retire them was fixed 08-29 — verify on the next
+run rather than acting by hand).
 
 ---
 
