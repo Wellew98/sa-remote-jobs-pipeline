@@ -323,6 +323,22 @@ def main():
         if not run(f"{sys.executable} fetch_logos.py"):
             print("WARNING: logo refresh failed - existing logos still render.")
 
+    # 3b. One-off identity repair for the scrape_teamtailor_company.py
+    # source_uid bug (fixed 2026-08-27, see identifier_value() there): the
+    # already-published rows built under the corrupted identity were never
+    # corrected, so every rescrape since the fix created a fresh, correctly-
+    # identified duplicate of the same posting instead of recognising it -
+    # left alone, the same job eventually goes live twice under two
+    # different URLs. Idempotent (a clean run just prints "Nothing to fix"),
+    # touches only source_uid/slug/raw_job_id, no LLM calls. Left as a
+    # permanent step rather than run-once-and-remove: it costs nothing when
+    # there is nothing to do, and it would also catch this same bug shape on
+    # any future company that ends up on the Teamtailor adapter.
+    if os.path.exists(os.path.join(SCRIPTS, "fix_ray_ai_source_uid.py")):
+        if not run(f"{sys.executable} fix_ray_ai_source_uid.py"):
+            print("WARNING: source_uid repair failed - some RAY AI rows may "
+                  "still carry the corrupted identity or a duplicate")
+
     # 4a. Platform content floor backfill. A closed, hand-researched list
     # (scripts/backfill_platforms.py's PLATFORMS) that INSERTs a bare company
     # row when a platform was found by research rather than by a scraper, then
