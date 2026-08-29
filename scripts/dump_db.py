@@ -40,8 +40,13 @@ DB = Path(__file__).resolve().parent.parent / "data" / "jobs.db"
 OUT = DB.parent
 CURATED = ["companies", "specialties", "jobs", "job_countries", "job_skills"]
 # raw_jobs, minus the payload. Order matters only for readability.
+# discovered_by added 2026-08-29: which search query first surfaced the row.
+# It MUST be listed here or GitHub Actions' cold start (restore from
+# data/curated.sql) silently drops the attribution and the query-yield history
+# resets to nothing every time the cache misses. A column this file does not
+# know about does not exist as far as a rebuilt database is concerned.
 RAW_HASH_COLS = ["id", "source", "source_uid", "content_hash",
-                 "normalised_hash", "url", "scraped_at"]
+                 "normalised_hash", "url", "scraped_at", "discovered_by"]
 
 
 def restore():

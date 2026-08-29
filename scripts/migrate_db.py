@@ -100,6 +100,19 @@ def main():
         do("index jobs(source, source_uid)",
            "CREATE INDEX idx_jobs_source_uid ON jobs(source, source_uid)")
 
+    # --- Which search query first surfaced a row (2026-08-29) --------------
+    # The five phrases in scrape_workable_search.py are the site's discovery
+    # engine - 61 of the 74 companies with listings came from them and have no
+    # board scraper of their own - yet nothing recorded which phrase found what,
+    # so the list could never be tuned on evidence. Deliberately a COLUMN, not a
+    # payload field: content_hash is taken over the payload alone, so this marks
+    # no existing row as changed and cannot trigger a mass re-normalise.
+    # NULL on every pre-existing row; there is nothing to backfill it from.
+    # Also listed in dump_db.py's RAW_HASH_COLS, or a cold start would drop it.
+    if "raw_jobs" in tables(db) and "discovered_by" not in cols(db, "raw_jobs"):
+        do("add raw_jobs.discovered_by",
+           "ALTER TABLE raw_jobs ADD COLUMN discovered_by TEXT")
+
     # --- H2: the platform pulse -------------------------------------------
     # Platforms get a page, not a job feed, so the page needs a live signal
     # that the platform is actually running. platform_pulse.py writes these.

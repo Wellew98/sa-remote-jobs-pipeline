@@ -60,15 +60,37 @@ SOURCE = "workable_search"
 # Queries chosen to surface roles a South African can actually take.
 # "south africa" catches explicit mentions; the others catch worldwide-open
 # roles that never name a country but accept SA applicants.
+#
+# THIS IS THE DISCOVERY ENGINE. Most of the site's companies were found here
+# rather than by picking a board and scraping it - 61 of the 74 companies with
+# listings on 2026-08-29 arrived this way and have no board scraper of their
+# own. That makes the reach of these queries a first-class concern, not an
+# implementation detail.
+#
+# PER-QUERY PAGE BUDGETS, added 2026-08-29. Every query used to share one flat
+# MAX_PAGES = 25 (20 results a page -> a hard 500 ceiling), while this file's
+# own measurement recorded totalSize 1095 for "south africa" - so the single
+# best query has been truncated to under half its results since the day it was
+# written, silently. Narrow, high-precision queries now get room to run to
+# genuine exhaustion; the open-ended global ones keep a ceiling or the run would
+# never converge.
+#
+# The numbers below are evidence-led where evidence exists and conservative
+# where it does not: "south africa" is sized to clear its recorded 1095, the
+# rest are unchanged pending real figures. Do NOT raise the broad queries by
+# guesswork - every extra result is a raw row and a possible LLM call against
+# NORMALISE_LIMIT. Each run now reports whether a query was TRUNCATED by its
+# budget or exhausted naturally (see the per-query yield report at the end),
+# which is how the next adjustment should be decided.
 QUERIES = [
-    "south africa",
-    "remote south africa",
-    "work from anywhere",
-    "remote worldwide",
-    "remote emea",
+    {"q": "south africa",        "max_pages": 60},   # recorded totalSize 1095
+    {"q": "remote south africa", "max_pages": 40},
+    {"q": "work from anywhere",  "max_pages": 25},   # open-ended: keep bounded
+    {"q": "remote worldwide",    "max_pages": 25},   # open-ended: keep bounded
+    {"q": "remote emea",         "max_pages": 25},
 ]
 
-MAX_PAGES = 25          # 20 results/cursor page -> 500 per query ceiling
+MAX_PAGES = 25          # default/fallback budget; --max-pages overrides all
 PAUSE = 0.6             # Workable 429s on rapid fire (see scrape_virtuhire.py)
 
 
@@ -109,6 +131,14 @@ def ensure_columns(db):
         if col not in ccols:
             db.execute("ALTER TABLE companies ADD COLUMN %s TEXT" % col)
             print("Added companies.%s" % col)
+    # Which query first surfaced a row. Nullable, and NULL on every row that
+    # predates it - there is no way to backfill it, since nothing ever recorded
+    # the attribution. migrate_db.py adds this too, for the pipeline's cold
+    # start; this keeps the scraper runnable on its own.
+    rcols = {r[1] for r in db.execute("PRAGMA table_info(raw_jobs)")}
+    if "discovered_by" not in rcols:
+        db.execute("ALTER TABLE raw_jobs ADD COLUMN discovered_by TEXT")
+        print("Added raw_jobs.discovered_by")
     db.commit()
 
 
@@ -143,18 +173,24 @@ def upsert_company(db, comp, now_iso):
 
 
 def main():
-    max_pages = MAX_PAGES
+    # None means "use each query's own budget"; --max-pages overrides them all,
+    # which is what makes a quick manual probe cheap.
+    max_pages_override = None
     dry = "--dry-run" in sys.argv
     for i, a in enumerate(sys.argv):
         if a == "--max-pages" and i + 1 < len(sys.argv):
-            max_pages = int(sys.argv[i + 1])
+            max_pages_override = int(sys.argv[i + 1])
 
     db = sqlite3.connect(DB_PATH)
     ensure_columns(db)
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     print("=== WORKABLE PUBLIC SEARCH SCRAPE ===")
-    print("Queries: %d | max pages each: %d | dry-run: %s" % (len(QUERIES), max_pages, dry))
+    print("Queries: %d | page budgets: %s | dry-run: %s"
+          % (len(QUERIES),
+             ("all overridden to %d" % max_pages_override) if max_pages_override
+             else ", ".join("%s=%d" % (s["q"], s["max_pages"]) for s in QUERIES),
+             dry))
     print("")
 
     seen_ids = set()
@@ -164,9 +200,16 @@ def main():
     desc_lengths = []
     countries = {}
     companies_touched = set()
+    # Per-query yield, so the phrase list can be tuned on evidence instead of
+    # intuition. Nothing recorded which query found what before this.
+    yield_by_query = {}
 
-    for q in QUERIES:
-        print("--- query: %r" % q)
+    for spec in QUERIES:
+        q = spec["q"]
+        max_pages = max_pages_override or spec["max_pages"]
+        y = yield_by_query[q] = {"total": None, "unique": 0, "new": 0,
+                                 "truncated": False, "failed": False, "pages": 0}
+        print("--- query: %r (budget %d pages)" % (q, max_pages))
         total = None
         token = None
         for page in range(1, max_pages + 1):
@@ -176,11 +219,20 @@ def main():
             data = fetch(url)
             time.sleep(PAUSE)
             if not data:
+                # Distinguished from a natural exhaustion on purpose: a
+                # rate-limited or broken query that reports "exhausted" looks
+                # exactly like a query with nothing left to give, and this
+                # scraper is the site's discovery engine - a silent zero here
+                # means new companies simply stop being found, with nothing in
+                # the log to say so.
+                y["failed"] = True
                 print("  page %d: fetch failed, stopping this query" % page)
                 break
             if total is None:
                 total = data.get("totalSize", 0)
+                y["total"] = total
                 print("  totalSize: %s" % total)
+            y["pages"] = page
             jobs = data.get("jobs") or []
             token = data.get("nextPageToken")
             if not jobs:
@@ -193,6 +245,7 @@ def main():
                     continue
                 seen_ids.add(jid)
                 new_this_page += 1
+                y["unique"] += 1
 
                 # RULE 3 - drop on-site and hybrid at scrape time.
                 wp = (j.get("workplace") or "").lower()
@@ -234,16 +287,32 @@ def main():
                                "WHERE id=?", (payload, chash, now_iso, existing[0]))
                     updated += 1
                 else:
+                    # discovered_by records WHICH query first surfaced this row.
+                    # It is a separate column on purpose: content_hash is taken
+                    # over the payload alone, so this cannot mark existing rows
+                    # changed. Putting it in the payload would re-hash all ~1,400
+                    # of them and trigger the mass re-normalise that deadlocked
+                    # 08-22 -> 08-24. Set on INSERT only - first discovery is the
+                    # fact worth keeping.
                     db.execute("INSERT INTO raw_jobs (source, source_uid, url, content_hash, "
-                               "payload, scraped_at) VALUES (?,?,?,?,?,?)",
-                               (SOURCE, jid, url, chash, payload, now_iso))
+                               "payload, scraped_at, discovered_by) VALUES (?,?,?,?,?,?,?)",
+                               (SOURCE, jid, url, chash, payload, now_iso, q))
                     stored += 1
+                    y["new"] += 1
 
             if not dry:
                 db.commit()
             if new_this_page == 0 or not token:
                 print("  page %d: cursor exhausted (%d unique so far)" % (page, len(seen_ids)))
                 break
+        else:
+            # Loop ran to its budget without break: there was still a cursor to
+            # follow. This query is TRUNCATED - we are not seeing all of it.
+            # This is the signal for raising its budget, and it is the thing
+            # that went unnoticed for the whole life of the flat 500 ceiling.
+            if token:
+                y["truncated"] = True
+                print("  TRUNCATED at the %d-page budget - more results remain" % max_pages)
         print("")
 
     # Freshness only - deliberately NO unpublish-by-absence here. This is a
@@ -253,10 +322,21 @@ def main():
     # gate instead. Marking them seen is what makes that age-out honest.
     if not dry:
         G.mark_seen(db, SOURCE, seen_ids)
+        # A run where some queries could not be fetched is DEGRADED even if the
+        # others returned plenty. expire_jobs.py skips degraded sources, and
+        # that is the behaviour we want: a rate-limited discovery pass must
+        # never be mistaken for "these jobs have closed".
+        failed_q = [s["q"] for s in QUERIES
+                    if yield_by_query.get(s["q"], {}).get("failed")]
+        if not seen_ids:
+            status, note = "degraded", "search returned nothing"
+        elif failed_q:
+            status = "degraded"
+            note = "queries failed to fetch: %s" % ", ".join(failed_q)
+        else:
+            status, note = "ok", None
         G.record_run(db, SOURCE, fetched=len(seen_ids), stored=stored,
-                     unchanged=skipped, unpublished=0,
-                     status="ok" if seen_ids else "degraded",
-                     note=None if seen_ids else "search returned nothing")
+                     unchanged=skipped, unpublished=0, status=status, note=note)
 
     desc_lengths.sort()
     n = len(desc_lengths)
@@ -275,6 +355,32 @@ def main():
     print("Flagged SA-domestic:    %d  (.co.za - REVIEW, decision 3)" % sa_domestic_flagged)
     print("Mean description:       %d chars" % mean_desc)
     print("Median description:     %d chars" % median_desc)
+    print("")
+    # Per-query yield. The whole point of the discovery engine is that most of
+    # the site's companies came from it, and until now nothing recorded which
+    # phrase earned its keep. TRUNCATED here means the budget ran out while a
+    # cursor remained: that query is being cut off and should be raised before
+    # any new phrase is added.
+    print("Per-query yield (tune the phrase list on THIS, not on intuition):")
+    print("  %-22s %8s %8s %7s %6s  %s"
+          % ("query", "total", "unique", "new", "pages", "status"))
+    for spec in QUERIES:
+        y = yield_by_query.get(spec["q"])
+        if not y:
+            continue
+        print("  %-22s %8s %8d %7d %6d  %s"
+              % (spec["q"][:22],
+                 "?" if y["total"] is None else y["total"],
+                 y["unique"], y["new"], y["pages"],
+                 "FETCH FAILED - not a real zero" if y["failed"]
+                 else "TRUNCATED - raise budget" if y["truncated"]
+                 else "exhausted"))
+    failed_q = [s["q"] for s in QUERIES if yield_by_query.get(s["q"], {}).get("failed")]
+    if failed_q:
+        print("  WARNING: %d of %d queries could not be fetched (rate limit or "
+              "outage): %s" % (len(failed_q), len(QUERIES), ", ".join(failed_q)))
+        print("  Discovery is DEGRADED this run - absence of new companies here "
+              "is not evidence there are none.")
     print("")
     print("Top countries among kept remote jobs:")
     for c, k in sorted(countries.items(), key=lambda x: -x[1])[:12]:

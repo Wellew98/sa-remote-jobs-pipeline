@@ -386,6 +386,31 @@ scraper-less legacy `source` strings)
   to **15 real dead verdicts**. A skipped job always has an ALIVE last verdict,
   because anything whose last verdict was dead carries a streak and is always
   re-checked.
+- **The five search phrases are the DISCOVERY ENGINE, and they were silently
+  truncated.** 61 of the 74 companies with listings were found by
+  `scrape_workable_search.py`, not by picking a board — Wellington's point, and
+  it is right: the method was good, only the refresh was broken. But every
+  query shared one flat `MAX_PAGES = 25` (a hard 500 ceiling) while the file's
+  own recorded measurement had `"south africa"` at **totalSize 1095**. The best
+  query has been cut to under half its results since the day it was written,
+  with nothing in any log to say so. Budgets are now **per query**, and each run
+  reports whether a query **exhausted naturally or was TRUNCATED by its
+  budget** — that report is how the next adjustment gets decided.
+- **Nothing recorded which query found what, so the phrase list was never
+  tunable.** `raw_jobs.discovered_by` now does, set on INSERT only. It is a
+  COLUMN and must stay one: `content_hash` is taken over the payload alone, so
+  a column marks no existing row changed, while putting it in the payload would
+  re-hash all ~1,400 rows and re-create the 08-22->08-24 re-normalise deadlock.
+  It is also listed in `dump_db.py`'s `RAW_HASH_COLS` — **a column that file
+  does not know about does not survive a cold start.**
+- **A rate-limited discovery run used to look exactly like a quiet one.** A
+  failed fetch returned zero rows and the summary said nothing, so "no new
+  companies today" and "the search never answered" were indistinguishable. The
+  per-query report now prints `FETCH FAILED - not a real zero`, and any failed
+  query marks the whole run `degraded`, which makes `expire_jobs.py` skip the
+  source — a throttled discovery pass must never be read as "these jobs closed".
+  Production is healthy as of 2026-08-29 (`fetched` ~1,680 a run, status `ok`);
+  the 429s seen while building this were a local IP in Workable's penalty box.
 - **One angry host can hold the whole build hostage.** Workable is paced at ONE
   request at a time, and `THROTTLE_RETRIES` waits up to ~20s per attempt, so a
   host that has decided to punish this IP costs ~80s for a SINGLE link. A
