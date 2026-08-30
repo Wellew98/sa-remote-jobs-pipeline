@@ -73,7 +73,20 @@ def main():
         WHERE j.is_published = 1 AND (j.category IS NULL OR j.category = '')
     """).fetchall()
 
-    print(f"Classifying {len(jobs)} jobs...")
+    # llm_provider's default budget is a flat 400 calls per process - a blast
+    # radius, not a rate limit. This stage never set one, so on 2026-08-29 it
+    # was handed 152 jobs, spent 400 calls reaching about 100 of them and
+    # abandoned the other 50 with "call budget reached". Published jobs with no
+    # category went 26 -> 62 against this script's own target of <10, and an
+    # uncategorised job is missing from the category page AND its entry-level /
+    # part-time / with-pay slices - which are the pages that rank.
+    # A call is not one request: llm_provider falls back across five models and
+    # each 429 rollover spends another. The measured cost was ~4 calls per job,
+    # so budget by the actual workload rather than a constant, and never below
+    # the old floor.
+    budget = max(400, len(jobs) * 6 + 50)
+    llm_provider.set_call_budget(budget)
+    print(f"Classifying {len(jobs)} jobs... (call budget {budget})")
 
     from concurrent.futures import ThreadPoolExecutor, as_completed
     results = {}
@@ -105,6 +118,17 @@ def main():
     print(f"\n--- CLASSIFICATION DONE ---")
     print(f"Classified: {len(results)}")
     print(f"Errors: {len(errors)}")
+    # Distinguish "the model could not classify these" from "we stopped asking".
+    # Both used to print as a bare error count, so a truncated pass was
+    # indistinguishable from a genuinely hard batch.
+    spent = llm_provider.calls_made()
+    if spent >= budget:
+        print(f"WARNING: the {budget}-call budget was EXHAUSTED ({spent} spent). "
+              f"{len(errors)} job(s) were never asked about and stay uncategorised - "
+              f"they are missing from their category page and its slices. This is a "
+              f"budget/quota problem, not a classification problem.")
+    else:
+        print(f"Calls spent: {spent} of {budget}")
     print(f"NULL (no fit): {null_count}")
     print(f"Distribution:")
     for slug in CATEGORIES:

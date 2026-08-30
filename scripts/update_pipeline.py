@@ -78,6 +78,18 @@ COMPANY_SCRAPERS = [
     # backing at all, so migrate_legacy_sources.py re-points them onto these
     # sources first - otherwise each scraper would insert a parallel row and the
     # live URLs would move. See that script.
+    # MEASURED 2026-08-30, after their first real CI run. INFUSE's board is
+    # country-by-country: `location.name` is a country (Ukraine 19, Poland 17,
+    # Georgia 15, ...) and exactly 6 of 387 say "South Africa". The old
+    # comma-based remote test kept all 373 comma-free country names, so INFUSE
+    # alone spent the whole 250-job NORMALISE_LIMIT and 27 of that run's 96
+    # minutes to publish NOTHING (238 came back 'unknown'). It was also the
+    # largest single contributor to a normalisation backlog that had grown
+    # 1,206 -> 1,811 rows over four runs.
+    # The location gate in scrape_greenhouse_company.py now cuts this to 6 rows
+    # a night while keeping every posting that names South Africa. Do NOT
+    # remove that gate to "get more jobs from INFUSE" - the other 381 are
+    # Ukraine, Poland and Georgia, and we measured that they publish zero.
     {"name": "INFUSE", "script": "scrape_greenhouse_company.py",
      "args": '--account infuse --source greenhouse_infuse --company-slug infuse '
              '--company-name "INFUSE" --company-domain infusemedia.com',

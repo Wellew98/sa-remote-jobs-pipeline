@@ -20,12 +20,18 @@ account (`location` is a single free-text display string, e.g. "Remote",
 narrower heuristic than Ashby/Lever's: only `location.name` == "Remote"
 (exact, case-insensitive) survives as workplace='remote' and gets stored;
 anything naming a specific city is dropped at scrape time as onsite, same
-as Ashby/Lever drop on-site postings before they touch raw_jobs. There is
-no SA-specific location prefilter here (none exists in this API) — every
-surviving "Remote" posting is passed to normalise_jobs.py, which lets
-DeepSeek make the real RULE 1 eligibility call from the actual posting text
-(defaults to "unknown", which never publishes, if the text doesn't support
-SA eligibility). Greenhouse's `content` field is HTML-encoded (entities for tags and
+as Ashby/Lever drop on-site postings before they touch raw_jobs.
+
+SUPERSEDED 2026-08-30 - this file used to say there was "no SA-specific
+location prefilter here (none exists in this API)". There is one now: see
+location_verdict() below. The API does expose enough, because for these
+boards `location.name` IS the country ("Ukraine", "South Africa",
+"Remote - Japan"). It gates DISCOVERY only - which postings are worth an LLM
+call - and never eligibility, which normalise_jobs.py still decides from the
+posting text with a verbatim quote, defaulting to "unknown" (never published)
+when the text does not support SA eligibility. RULE 1 is unchanged.
+
+Greenhouse's `content` field is HTML-encoded (entities for tags and
 punctuation, e.g. "&lt;p&gt;", "Africa&#39;s"). Unescaped ONCE here via
 html.unescape() before storing, so raw_jobs holds real HTML tags and real
 punctuation — otherwise DeepSeek's verbatim-quote check fails validate()
@@ -45,7 +51,7 @@ rows are easy to identify and retire rather than silently overwritten.
 
 ASCII-only prints - Windows console is cp1252 (see CLAUDE.md).
 """
-import json, sqlite3, hashlib, sys, os, argparse, html
+import json, sqlite3, hashlib, sys, os, argparse, html, re
 from datetime import datetime, timezone
 from urllib.request import Request
 
@@ -68,6 +74,61 @@ DB_PATH = os.path.join(ROOT, "data", "jobs.db")
 
 API_URL = "https://boards-api.greenhouse.io/v1/boards/{token}/jobs?content=true"
 
+# ── The location gate (2026-08-30) ───────────────────────────────────────────
+# Measured on the live boards: INFUSE publishes 387 postings and its
+# `location.name` is a COUNTRY per posting (Ukraine 19, Poland 17, Georgia 15,
+# Moldova 15, ...). Exactly 6 say "South Africa". The old gate here kept
+# anything without a comma, so all 373 comma-free country names read as
+# "remote/global" and every one was handed to the normaliser: 250 LLM calls and
+# 27 minutes of a 96-minute run, for ZERO published jobs (238 came back
+# 'unknown', which Rule 2 never publishes). That single source was the largest
+# contributor to the 1,811-row normalisation backlog measured on 2026-08-29.
+#
+# This gates DISCOVERY, not eligibility - the same job worth_storing() does for
+# workable_search. Nothing here decides whether a South African may apply; the
+# LLM still makes that call, from the posting text, with a verbatim quote, on
+# everything that survives. RULE 1 is untouched. What changes is only which
+# postings are worth spending a call on.
+#
+# It reads the STRUCTURED location field and never the body text. Body text was
+# measured and rejected: 14 of 5CA's 15 postings say "fully remote" while their
+# location field restricts them to named countries that are not South Africa.
+# Trust the structured field - the same lesson as Cherry Assistant and RAY AI.
+GENERIC_LOCATION_WORDS = {
+    "remote", "global", "globally", "worldwide", "anywhere", "flexible",
+    "hybrid", "work from home", "wfh", "distributed", "any", "location",
+    "optional", "first", "emea", "apac", "latam", "americas", "europe",
+    "eu", "us", "uk", "na", "onsite", "",
+}
+_LOC_SPLIT = re.compile("[;,/()\u2013\u2014-]| or | and ")
+
+
+def location_verdict(loc_name):
+    """keep-sa | keep-generic | drop-othercountry | drop-empty.
+
+    Deliberately biased toward KEEPING. A wrong drop silently loses a job we
+    could have published and nothing in any log would show it; a wrong keep
+    costs one LLM call and the normaliser correctly returns 'unknown'. So the
+    generic word list is permissive and anything ambiguous survives to the LLM.
+    """
+    s = (loc_name or "").strip()
+    if not s:
+        return "drop-empty"
+    if "south africa" in s.lower():
+        return "keep-sa"
+    residue = [p.strip().lower() for p in _LOC_SPLIT.split(s)]
+    residue = [p for p in residue if p and p not in GENERIC_LOCATION_WORDS]
+    return "keep-generic" if not residue else "drop-othercountry"
+
+
+def in_scope(job, gate_on=True):
+    """Does this posting earn a raw_jobs row (and an eventual LLM call)?"""
+    loc = (job.get("location") or {}).get("name") or ""
+    if not gate_on:
+        # The pre-2026-08-30 behaviour: a comma means a named office (RULE 3).
+        return "," not in loc and loc.strip() != ""
+    return location_verdict(loc).startswith("keep")
+
 
 def fetch(url):
     req = Request(url, headers={"Accept": "application/json"})
@@ -83,6 +144,10 @@ def main():
     ap.add_argument("--company-name", required=True)
     ap.add_argument("--company-domain", default=None)
     ap.add_argument("--company-kind", default="employer")
+    ap.add_argument("--no-location-gate", action="store_true",
+                    help="Store every remote-looking posting, as before "
+                         "2026-08-30. For a board whose location field is not a "
+                         "country - check the printed breakdown before using it.")
     args = ap.parse_args()
 
     if company_slugify(args.company_name) != args.company_slug:
@@ -106,20 +171,35 @@ def main():
 
     stored = skipped = dropped_onsite = 0
     desc_lengths = []
+    gate_on = not args.no_location_gate
 
+    # One scope decision, computed once and reused for BOTH the store loop and
+    # live_ids below. They MUST agree: RAY AI's five jobs unpublished themselves
+    # every night because a scraper matched a posting as unchanged and then, on a
+    # differently-derived identity set, declared it gone. Never derive the two
+    # from separate expressions.
+    # A job we ALREADY publish is always in scope, whatever the gate now says.
+    # The gate is a discovery filter - it chooses what is worth an LLM call, and
+    # it must never retroactively retire a listing that already cleared RULE 1
+    # and is live on the site. Retiring belongs to the link gate and
+    # expire_jobs.py, which check whether a posting is actually gone.
+    # Found by testing: without this, 5CA's one published job was dropped by the
+    # gate, vanished from live_ids and was unpublished on the spot - the same
+    # shape as the RAY AI bug. Same lesson as worth_storing() in
+    # scrape_workable_search.py: gate DISCOVERY, never the refresh.
+    published_uids = {r[0] for r in db.execute(
+        "SELECT source_uid FROM jobs WHERE source=? AND is_published=1", (args.source,))}
+    keep = [j for j in jobs
+            if in_scope(j, gate_on) or str(j.get("id")) in published_uids]
+    keep_ids = {str(j.get("id")) for j in keep}
+    readopted = len([j for j in keep if not in_scope(j, gate_on)])
+    verdicts = {}
     for j in jobs:
-        loc_name = (j.get("location") or {}).get("name") or ""
-        # Greenhouse's structured location for a real office is always
-        # "City, Country" (comma-separated) - a genuine RULE 3 onsite/hybrid
-        # signal. Anything without a comma ("Remote", "Global", "Flexible
-        # (EU-friendly time zones preferred)", etc.) has no fixed office
-        # named, so it's a workplace_type=remote candidate; the comma, not a
-        # hardcoded "remote"/"global" string list, is what generalises this
-        # to companies whose Greenhouse config phrases it differently.
-        is_remote = "," not in loc_name and loc_name.strip() != ""
-        if not is_remote:
-            dropped_onsite += 1
-            continue
+        v = location_verdict((j.get("location") or {}).get("name") or "")
+        verdicts[v] = verdicts.get(v, 0) + 1
+    dropped_onsite = len(jobs) - len(keep)
+
+    for j in keep:
 
         emp_type = ""
         for m in j.get("metadata") or []:
@@ -162,9 +242,29 @@ def main():
 
     db.commit()
 
-    live_ids = {str(j.get("id")) for j in jobs
-                if "," not in ((j.get("location") or {}).get("name") or "")
-                and ((j.get("location") or {}).get("name") or "").strip() != ""}
+    # Out-of-scope rows already in raw_jobs would otherwise sit pending forever
+    # and be retried against NORMALISE_LIMIT every single night - the saving
+    # above would never actually materialise. Delete only rows this gate now
+    # excludes AND that back no published job, so a live URL can never be
+    # pulled out from under a reader. Idempotent: the in-scope set is stable, so
+    # a kept posting is never deleted and a dropped one is never re-added.
+    pruned = 0
+    if gate_on:
+        stale = [r[0] for r in db.execute(
+            "SELECT source_uid FROM raw_jobs WHERE source=?", (args.source,))
+            if r[0] not in keep_ids]
+        for uid in stale:
+            live_job = db.execute(
+                "SELECT 1 FROM jobs WHERE source=? AND source_uid=? AND is_published=1",
+                (args.source, uid)).fetchone()
+            if live_job:
+                continue
+            db.execute("DELETE FROM raw_jobs WHERE source=? AND source_uid=?",
+                       (args.source, uid))
+            pruned += 1
+        db.commit()
+
+    live_ids = keep_ids
     # GUARDED 2026-08-22. This used to unpublish every stored job whose id
     # was absent from the fetch, with no floor - so a 200 carrying an empty
     # list emptied the source. See pipeline_guard.py.
@@ -181,6 +281,24 @@ def main():
 
     print(f"\n--- {args.company_name} (Greenhouse) SCRAPE COMPLETE ---")
     print(f"Stored: {stored} | Skipped (unchanged): {skipped}")
+    # Always print the full breakdown. A discovery gate that quietly keeps 0 of
+    # 400 looks exactly like a healthy run in every other line of this output,
+    # and a source that fails silently is invisible until someone reads
+    # data/runs.md - which is how ALX Africa stopped being ingested for 3 days.
+    print("Location gate: %s | in scope %d of %d"
+          % ("ON" if gate_on else "OFF (--no-location-gate)", len(keep), len(jobs)))
+    for v in ("keep-sa", "keep-generic", "drop-othercountry", "drop-empty"):
+        if verdicts.get(v):
+            print("    %-18s %d" % (v, verdicts[v]))
+    if readopted:
+        print("    %-18s %d  (out of scope now, but already published - kept)"
+              % ("published-keep", readopted))
+    if gate_on and jobs and not keep:
+        print("WARNING: the gate kept NOTHING from a non-empty board. Either this "
+              "company lists no South-African or location-neutral role today, or "
+              "its location field changed shape. Check before assuming the former.")
+    if pruned:
+        print(f"Pruned {pruned} out-of-scope raw_jobs row(s) (none backed a published job)")
     print(f"Dropped non-remote (named city location): {dropped_onsite} (RULE 3)")
     print(f"Median description length: {median_desc}")
     if unpublished:
