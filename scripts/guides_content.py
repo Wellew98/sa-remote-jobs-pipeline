@@ -159,6 +159,54 @@ POSTS = [
 </ol>
 """,
     },
+    {
+        "slug": "how-to-spot-a-remote-work-scam-south-africa",
+        # "general" reaches every job page (see build_job_page). A scam
+        # checklist is relevant to every listing on the board, not one
+        # platform kind, so it belongs here rather than under a category.
+        "topic": "general",
+        "title": "How to Tell a Remote-Work Scam From a Real Listing",
+        "date": "2026-08-30",
+        "excerpt": "A five-minute checklist for any remote listing aimed at South Africans: the red flags that almost always mean scam, the green flags that almost always mean real, and the difference between a joining fee and a normal cut of what you earn.",
+        "body": """
+<p>Most &ldquo;work from home&rdquo; listings aimed at South Africans are not jobs. They are recruitment fees, deposit schemes, or funnels into someone else&rsquo;s downline. The cruel part is that real remote work also exists &mdash; paid in dollars or pounds into a South African account every day &mdash; so the advice &ldquo;just avoid everything&rdquo; costs honest people honest income.</p>
+<p>This guide gives you a checklist you can apply to any listing in about five minutes: the red flags that almost always mean scam, the green flags that almost always mean real, and what to do when you cannot tell.</p>
+
+<h2>The five red flags</h2>
+<p><strong>1. You pay to get the job.</strong> Any &ldquo;registration fee&rdquo;, &ldquo;training kit&rdquo;, &ldquo;laptop deposit&rdquo; or &ldquo;clearance certificate&rdquo; you must buy before starting is the scam. Real employers deduct lawful costs from pay you have already earned; they do not invoice you before day one.</p>
+<p>Be careful with the distinction, though, because it is where honest platforms get mistaken for scams and scams get mistaken for platforms. A fee to <em>start</em> is the red flag. A cut of money you have already earned is ordinary. Upwork, listed in this directory, is free to join but sells &ldquo;Connects&rdquo; credits that you spend bidding for work &mdash; that is a real cost with no guaranteed return, and worth understanding before you spend. No platform in this directory charges a joining fee, and this site never charges you anything.</p>
+<p><strong>2. The pay is absurd for the work.</strong> &ldquo;R8,500 per week for data entry, no experience&rdquo; is bait. Compare it against what real listings state: across the {{total_published}} roles on this board right now, {{with_pay_count}} state an actual figure and {{without_pay_count}} do not &mdash; and the ones that do cluster in ranges you can sanity-check. A number wildly above every comparable role is not an offer; it is a hook.</p>
+<p><strong>3. They contacted you, and urgency does the selling.</strong> A WhatsApp forward with &ldquo;only 3 spots left, interview tomorrow&rdquo; is marketing, not hiring. Real remote hiring has a paper trail: a company domain that is not a day old, a named interviewer, a process that survives you asking questions.</p>
+<p><strong>4. The company cannot be found outside the ad.</strong> Search the company name plus &ldquo;reviews&rdquo;. Look for a real website with named people. Check the domain age. Scam operations reuse the same script with new names; someone has usually posted the identical message before you.</p>
+<p><strong>5. Payment goes through a person.</strong> Salary arriving from someone&rsquo;s personal bank account, or &ldquo;we pay via gift cards or crypto only&rdquo;, ends the conversation. Employers pay from business accounts through traceable rails.</p>
+
+<h2>The four green flags</h2>
+<p><strong>1. The posting names where you may live, specifically.</strong> Real remote employers say who can apply: &ldquo;remote &mdash; South Africa&rdquo;, &ldquo;open to applicants in EMEA&rdquo;, or an eligible-countries field naming your country. Vague global ads attract thousands of unqualified applications; specific ones signal a real hiring process. Every listing on this site carries its eligibility evidence for exactly this reason.</p>
+<p><strong>2. The process has steps and takes time.</strong> Application, screening, interview, offer. Nobody legitimate hires you inside one WhatsApp conversation, and nobody legitimate needs you to start before you have read a contract.</p>
+<p><strong>3. The money maths is boring.</strong> Real postings state pay in normal ranges and periods &mdash; &ldquo;$1,200&ndash;$1,800 per month&rdquo;, &ldquo;R180 per hour&rdquo; &mdash; or honestly say &ldquo;competitive salary&rdquo;. Boring is good. Exciting is bait.</p>
+<p><strong>4. There is a real product behind the role.</strong> You can name what the company sells and who buys it. Your work will have a manager, a team, outputs somebody pays for. If you cannot explain what the business does, pause.</p>
+
+<h2>The two-minute verification routine</h2>
+<ul>
+<li>Search the company name with &ldquo;reviews&rdquo;, then again with &ldquo;scam&rdquo;.</li>
+<li>Open their site. Named humans? Real address? A jobs page consistent with the ad?</li>
+<li>Check the email domain matches the company &mdash; hr@companyname.com, not companyname.careers.hiring2026@gmail.com.</li>
+<li>Search the exact ad text in quotation marks. Copy-paste farms repeat themselves.</li>
+<li>Ask one direct question, such as which time zone you would work. A real recruiter answers; a scammer deflects or flatters.</li>
+</ul>
+
+<h2>Where South African jobseekers actually get caught</h2>
+<p>Not usually by fake ads &mdash; by fake <em>platforms</em>. The shape is a site that looks like a job board, &ldquo;verifies&rdquo; you for a fee, then vanishes. The defence is to use platforms with a public track record, and never to pay at the door.</p>
+<p>Every platform reviewed on this site was checked against its own published material before being listed, including the negative findings. Prolific, for example, is listed here explicitly as <strong>not</strong> open to South African residents, in their own words. A directory that only ever says yes is selling you something.</p>
+
+<h2>If you were scammed</h2>
+<p>Report it to SAPS, which opens a case number. Tell your bank immediately if money moved &mdash; reversals are sometimes possible within hours, not days. Report the ad to the platform where it ran. Then warn people in the groups where you found it: the same operation often relists under a new name within weeks.</p>
+
+<h2>What this site does differently</h2>
+<p>Every listing here carries a verbatim eligibility quote or structured location evidence, an honest &ldquo;not published&rdquo; where no figure exists, and an age flag when a posting is old. Apply links are re-checked on a rolling basis and dead ones are retired, though on any given day the newest listings may not have been re-checked yet.</p>
+<p>{{total_published}} roles are live as of {{build_date_long}}. We are a directory, not a recruiter, and we never charge you anything.</p>
+""",
+    },
 ]
 
 
