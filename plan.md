@@ -1,6 +1,6 @@
 # PLAN — platform-category directory
 
-Updated 2026-08-29. Read `CLAUDE.md` first for rules, state and the traps —
+Updated 2026-08-30. Read `CLAUDE.md` first for rules, state and the traps —
 **its OPEN, IN PRIORITY ORDER list is the single current todo.** This file
 holds the detail and the history behind it. Completed work was ticked off and
 removed from both on 2026-08-29.
@@ -14,6 +14,176 @@ signing up for Search Console and blocks judging any of it.**
 table in that section is ordered on that basis, and the `marketing-skills`
 plugin is installed to serve it. Drafting `.agents/product-marketing.md`
 unblocks every content skill and is the first item after measurement.
+
+---
+
+## HANDOFF — 2026-08-30 (the first real run, and what it exposed)
+
+Wellington asked for an audit of the live site against the plans, then to work
+the list in priority order with **traffic ahead of housekeeping**.
+
+**Open item 1 is CLOSED.** `09ad6e1` and `cea576e` ran in CI on 2026-08-29
+(run `33260369201`, success, 1h36m). All five checks pass: the four new sources
+report `ok`, the link gate produced its first real verdicts (20 jobs reached
+`link_dead_streak=2` and **all 20 unpublished**), `workable_search` fetched
+2,538 against 1,688, and `discovered_by` is in `schema.sql` so it survives a
+cold start.
+
+**The run also broke four things, and the audit found two more.** Five commits
+were pushed in response and **NONE has executed in CI yet** — that is open
+item 1 for the next session, the same shape as last time.
+
+Counts as at the 08-29 snapshot: **998 published jobs, 82 companies with
+listings, 432 company records, 36 with the platform floor.**
+
+### What was wrong, and what was done
+
+**1. RAY AI unpublished its own live jobs every night.** Its page read "Open
+roles: None today" while its board carried five live SA-remote roles the
+scraper fetched in the same run. The log contradicted itself: `Skipped
+(unchanged): 5` then `Unpublished 5 jobs no longer live`. **The recorded
+diagnosis (poisoned `raw_jobs` rows) was NOT the cause.** Proved by probing the
+live set the guard actually receives:
+
+    live set   "{'@type': 'PropertyValue', 'name': 'RAY AI', 'value': '5686295'}"
+    jobs table "5686295"
+    OVERLAP    NONE
+
+The 08-27 pass fixed `identifier_value()` but not the OTHER place the same id
+was derived — `scrape_teamtailor_company.py` built its live set with its own
+`str(ld.get("identifier"))`. So `mark_seen()` also matched nothing and
+`last_seen_at` froze at 08-20, which would have aged the jobs out at 21 days
+regardless. One-line fix: derive the identity ONCE, at both call sites.
+`fix_ray_ai_source_uid.py` additionally repairs `raw_jobs` (it only ever
+touched `jobs`) and clears `normalised_hash` so the pipeline re-derives
+publication itself rather than a repair script asserting `is_published=1`.
+**Checked the whole snapshot and all 9 recorded runs: RAY AI is the ONLY
+company affected.**
+
+**2. INFUSE burned the whole LLM budget for zero jobs.** Its board is
+country-by-country (`location.name` = Ukraine 19, Poland 17, Georgia 15, ...)
+and exactly 6 of 387 say South Africa. The old comma test kept all 373
+comma-free country names, so INFUSE alone spent 250 LLM calls and 27 of the
+run's 96 minutes to publish NOTHING (238 came back `unknown`). A structured
+location gate cuts it to 6 while keeping all 6 SA postings. ALX Africa
+unchanged at 10, so no regression.
+
+**3. `classify_categories.py` never set a call budget**, so it inherited
+`llm_provider`'s flat 400 regardless of workload, spent it at ~job 100 of 152
+and abandoned 50. Published jobs with no category went 26 -> **62** against the
+script's own target of <10. Budget is now proportional to the work.
+
+**4. The keyword sweep had no discovery gate.** `worth_storing()` already
+existed and was already proven on the per-company path — it had simply never
+been applied to `scrape_workable_search.py`, which is where the waste is. See
+THE BACKLOG below.
+
+**5. A stylesheet commit had never been pushed** — `.rolelist__head` was still
+UNCOMMITTED on `hermes/css-batch-2026-08-26` (c2abeed8 never contained it),
+rendering "RoleLevelPay" as run-together text on ~940 of 989 job pages, and
+`.cat-chips` clipped 5 of Assist World's 7 categories mid-word. Pushed as
+`5f3b0c05`, built from `origin/master` via plumbing so none of the 1,201 stale
+local build files rode along. **Third recurrence of this failure.**
+
+**6. Guide 3 was reviewed against the DB and TWO of its claims were false.**
+See EDITORIAL below.
+
+### THE BACKLOG — cause and fix
+
+**The recorded reading was wrong, and so was mine at first.** `dump_db.py`
+dumps only settled rows, so measuring the backlog from `curated.sql` can never
+find one — it always reads zero. The real figure is printed in the run log and
+it is **growing**: 1,206 -> 1,312 -> 1,355 -> **1,811** over four runs.
+
+**The cause is arithmetic.** Two scrapers write into `source='workable_search'`
+— the keyword sweep (323 stored) and the per-company refresh (216) = 539 a run,
+against a `NORMALISE_LIMIT` of 250 that is per SOURCE, not per scraper. Adding
+the second scraper doubled intake against an unchanged ceiling: **+289 a run,
+forever.** INFUSE added another +123. Together +412 against the +456 observed.
+
+**Raising the cap is not the lever.** Normalisation is paced at one request per
+4.5s to stay inside Gemini's 15 RPM, so 250 rows already costs ~27 minutes of a
+120-minute budget, and a cancelled run saves no cache — the 08-22->08-24
+deadlock. The fix has to be less intake.
+
+**Why the cap is hit at all:** `workable_search` yields **17.8%**. Of 1,680
+normalised rows, 659 came back `excluded` and 170 `unknown` — 49% of every LLM
+call produced a row that can never publish — and **493 of those 659 exclusions
+(75%) rested on nothing but a bare location string** like `LOCATION: , Spain
+(remote)`. We were spending the scarce resource to re-derive a fact the payload
+already carried.
+
+Measured against the live endpoint, one page per query:
+
+    "south africa"        20 results -> keep 20, drop  0
+    "work from anywhere"  20 results -> keep  0, drop 20   (UK, Germany, Spain)
+
+`worth_storing()` now gates the sweep too, on NEW rows only. It also moved to
+`scrape_workable_search.py` as THE one definition, imported by
+`scrape_workable_companies.py` which used to hold the only copy.
+
+### Tokens are NOT the constraint — do not chase more of them
+
+Wellington asked which LLM does normalisation and noted we are not spending
+tokens. **Free-tier Google Gemini**, four models on one key, tried as a
+FAILOVER chain: `gemini-3.5-flash-lite` and `gemini-3.1-flash-lite` (15 RPM,
+500 RPD each), `gemma-4-31b-it` (30 RPM, **14,400 RPD**), `gemini-3.6-flash`
+(20 RPD, near useless). Cerebras and DeepSeek stay gated behind `--allow-paid`.
+
+Numbers, weighed against the FreeLLMAPI note in the repo root:
+
+- tokens to clear the whole backlog: **~2.8M**, against 4 billion — 0.07%
+- requests/day available: **15,420**; needed: 1,811
+- requests/day actually used: **~500**, because the chain is failover, not
+  load-balancing — **~14,900 requests/day of free quota sits idle every night**
+
+The binding constraint is wall-clock: ~9.4 jobs/minute measured, so 1,811 rows
+would take **193 minutes** inside a 120-minute run. More tokens buys nothing.
+**The real lever, still open: dispatch across the models concurrently instead
+of only on failure.** Each has its own pacer and its own per-model daily quota,
+so that is a legitimate ~3x — 250 rows in ~9 minutes instead of 27 — with no
+new provider and no spend.
+
+### EDITORIAL — guide 3 is wired, and the footer was lying
+
+Guide 3 (scam-spotting) was drafted 08-26 and left unwired pending review. Every
+claim was checked against the DB first. **Two were false:**
+
+1. *"No legitimate platform on this site charges applicants anything."*
+   Contradicted by our own Upwork record: *"You build a profile, buy 'Connects'
+   credits, and bid on client-posted jobs."* That sentence sat directly under
+   red flag #1, "You pay to get the job", so a reader who bought Connects and
+   got nothing would have been misled by us specifically. Replaced with the
+   distinction that actually helps: a fee to START is the red flag, a cut of
+   what you have already earned is ordinary — and Connects named as a real cost
+   with no guaranteed return.
+2. *"a link-health check before publishing"* — false for **191 of 998 (19%)**
+   which have `link_status IS NULL` and have never been verified once.
+
+**The same false claim was in the site FOOTER on every page** (176 of 176
+sampled, so all ~1,145): *"Every apply link checked before publishing."* That
+mattered more than the guide — a promise the site made site-wide and could not
+keep. Both fixed.
+
+Verified true and left alone: all four tokens resolve and the build hard-fails
+on an unresolved one; the Prolific claim (`sa_accepted=0`, real `sa_quote`);
+"every listing carries eligibility evidence" (0 of 998 with empty
+`sa_evidence`); the age flag genuinely renders ("over 2 years old" on a 2024
+posting).
+
+Guide 3 is `topic="general"`, so it links from every job page —
+`build_job_page()` builds a LIST of related guides, so it adds a second link
+rather than replacing the existing one.
+
+### plan.md was stale about the SEO phases — corrected in place below
+
+Phases 3, 4 and 5 were marked "not started". Checked against the DEPLOYED pages
+rather than the doc, most of that work is live: per-URL `lastmod`, `FAQPage`
+36/36, `Organization`+`WebSite`, `BreadcrumbList` 114/114 company and 60/60 job
+pages, `ItemList`, homepage->categories, job->guides 60/60, footer policy links.
+The phase headings below now say so. Also `validThrough` ships on 59 of 60
+sampled job pages, while this file still said the column does not exist and it
+was an open Rule 6 decision.
 
 ---
 
@@ -228,26 +398,75 @@ its live board that day had zero.
 ## NEXT SESSION — do these in order
 
 **The single current todo list is CLAUDE.md's OPEN, IN PRIORITY ORDER.** It was
-reconciled against this file on 2026-08-29 and completed items were removed from
-both. What follows is only the detail that does not fit there.
+reconciled against this file on 2026-08-30. What follows is only the detail that
+does not fit there.
 
-### 1. Verify the 2026-08-29 commits (CLAUDE.md open item 1)
-`09ad6e1` and `cea576e` are pushed and have never run in CI. Full checklist in
-CLAUDE.md. The one that needs judgement rather than a query: the per-query yield
-report will name which phrases were **TRUNCATED** by their new budgets. A
-phrase still truncated at its raised budget is finding more than we let it —
-raise it again. A phrase that exhausts far below its budget is cheap to keep.
+**Wellington's steer, 2026-08-30: traffic acquisition ahead of housekeeping.**
+Rank work by what brings readers, not by defect severity. Four of the items
+below are blocked on him, and they are the ones that matter most.
 
-### 2. Tune the phrase list on that report (CLAUDE.md open item 2)
-No new phrases were added on purpose; there were no numbers to choose them
-with. Two things to weigh: every extra result is a raw row and a possible LLM
-call against `NORMALISE_LIMIT=250` a night, and `raw_jobs.discovered_by` only
-starts accumulating from the first run after `cea576e`, so give it a few nights
-before drawing conclusions. Also worth one probe: whether the search endpoint
-accepts a location/country filter (its response carries `autoAppliedFilters`),
-which would beat phrase-matching outright.
+### 1. Verify the 2026-08-30 commits (CLAUDE.md open item 1)
+Five commits are pushed and have never run in CI: `77ecaba` (INFUSE gate),
+`83f3441` (RAY AI), `2a58fc5` (Workable sweep gate), `3032487` (guide 3 +
+footer), plus site-repo `5f3b0c05` (CSS, already deployed and verified live).
+Check, in order:
 
-### 3. Platform content floor — what is left (CLAUDE.md open item 3)
+- `data/runs.md` still shows every source `ok` (a failed source does NOT fail
+  the run, so the exit code proves nothing)
+- **`raw_jobs pending` in the `dump_db` log line falls below 1,811.** This is
+  the number that matters and it is ONLY in the run log — `curated.sql` can
+  never show it (see the trap in CLAUDE.md)
+- `greenhouse_infuse` stores ~6, not ~373, and the location-gate breakdown
+  prints `keep-sa 6 / drop-othercountry 381`
+- the search sweep prints a non-zero `dropped off-topic`
+- **RAY AI is back above zero published** and its page no longer says "None
+  today"; `last_seen_at` on its jobs moves to the run date
+- `classify_categories` prints `Calls spent: N of <budget>` rather than
+  exhausting it, and `NULL in DB` falls from 62 toward its <10 target
+- guide 3 is live at `/guides/how-to-spot-a-remote-work-scam-south-africa/`
+  with the tokens rendering **998 / 275 / 723**, not the local build's 724
+
+### 2. Load-balance the LLM chain instead of failing over (NEW, and the big one)
+`llm_provider.call()` walks `PROVIDERS` in order and only moves on after a
+failure, so ~14,900 of 15,420 free requests/day sit idle every night while the
+run is wall-clock bound at ~9.4 jobs/minute. Each provider already has its OWN
+`HostPacer` (keyed on provider name, not host) and Google meters free quota per
+model, so dispatching across `gemini-3.5-flash-lite` + `gemini-3.1-flash-lite`
++ `gemma-4-31b-it` concurrently is a legitimate ~3x — 250 rows in ~9 minutes
+instead of 27 — with no new provider and no spend. **Do this only after seeing
+what the discovery gates did to intake:** if intake now sits under 250/run the
+backlog drains on its own and this becomes optional rather than urgent.
+
+**Do NOT reach for FreeLLMAPI or any token-aggregator.** Measured: clearing the
+entire backlog needs ~2.8M tokens against a 4-billion offer. Tokens have never
+been the constraint. Routing postings through a third party would also put the
+verbatim-quote check (the thing Rule 1 rests on) behind an unmeasured model.
+
+### 3. Tune the phrase list (CLAUDE.md open item 3)
+The yield report now exists and is decisive:
+
+| query | unique | new rows | pages | status |
+|---|---:|---:|---:|---|
+| south africa | 1,070 | **319** | 54 | exhausted |
+| remote south africa | 742 | 4 | 40 | truncated |
+| work from anywhere | 487 | 0 | 25 | truncated |
+| remote worldwide | 75 | 0 | 5 | exhausted |
+| remote emea | 164 | 0 | 10 | exhausted |
+
+`south africa` found 319 of the run's 323 new rows and **exhausts naturally
+under its budget** — it is already finding everything it can. The other four
+produced FOUR new rows between them. **The report's own "TRUNCATED — raise
+budget" advice is wrong here:** truncation only matters if the extra pages hold
+anything new, and these do not. Raising them buys runtime, which is the scarce
+resource.
+
+The discovery gate added on 08-30 blunts the cost of the marginal phrases, so
+this is now a runtime question rather than a backlog one — re-read the yield
+report after the gate has run before cutting anything. Still worth one probe:
+the response carries `autoAppliedFilters`, so a location/country filter may
+exist and would beat phrase-matching on precision outright.
+
+### 4. Platform content floor — what is left (CLAUDE.md open item 4)
 Support Platforms is still 0 and every named candidate (ModSquad, SupportNinja,
 Working Solutions, TTEC, Concentrix, Foundever) was a confirmed exclusion or
 pure inference. The 7 that did not clear on 08-27 — Clickworker, Rev,
@@ -267,10 +486,18 @@ floor fields. `validate()` in `backfill_platforms.py` refuses a thin entry, but
 nothing stops someone editing the DB by hand and producing the exact "Evidence
 pending verification, no sign-up button" page Prolific hit on 08-22.
 
-### 4. Tier-C long tail (CLAUDE.md open item 6)
-~130 unresearched employers. Demote off the main browse, `noindex` pages with
-fewer than ~3 jobs, drop them from the sitemap. Pages stay live so apply links
-keep working. Nothing gets unpublished. Unchanged since 08-21.
+### 5. Tier-C long tail (CLAUDE.md open item 7)
+130 tier-C companies, 43 with published jobs, 27 with fewer than three.
+`noindex` appears on **0 of 115** live company pages — not started. Demote off
+the main browse, `noindex` the thin ones, drop them from the sitemap. Pages stay
+live so apply links keep working. Nothing gets unpublished. Unchanged since
+08-21.
+
+### 6. Guide 4, once guide 3 has run
+The token system makes a new guide cheap and safe. Safe topics in intent order
+are in 6.7 below. **Check any new prose against the DB before wiring** — two of
+guide 3's claims were false on review, and one of them was also in the site
+footer.
 
 ---
 
@@ -353,7 +580,11 @@ stop this file sprawling. Nothing below needs redoing.
   `esc()`d string double-escapes it, and an HTML entity inside a title comes
   out as literal text. Use a real em dash; files are written UTF-8.
 
-### Phase 3 — Sitemap. About an hour, not started.
+### Phase 3 — Sitemap. **DONE — verified live 2026-08-30.**
+
+Per-URL `lastmod` from real data (`last_seen_at`, not the build clock), 1,145
+URLs, `/contact/` dropped. `/faq/` is still listed and still a stub — 6.6.
+The text below is the original brief, kept for the reasoning.
 
 `build_sitemap()` stamps all 939 URLs with the same `datetime.now()` every
 night. A sitemap claiming every page changed last night, every night, is one
@@ -374,7 +605,12 @@ eight doorway rules point at `/jobs/`, which itself redirects to `/categories/`
 
 ---
 
-### Phase 4 — Schema beyond JobPosting. Not started, except 4.5.
+### Phase 4 — Schema beyond JobPosting. **4.1-4.5 DONE — verified live 2026-08-30.**
+
+Counted against the deployed pages, not merely present: `FAQPage` 36/36 floored
+platform pages, `Organization`+`WebSite` on the homepage, `BreadcrumbList`
+114/114 company and 60/60 job pages, `ItemList` on category pages.
+`validThrough` also ships on 59/60 sampled job pages.
 
 - **4.1 `FAQPage` on the 14 platform pages — highest value here, and it needs
   no new prose.** `build_platform_page()` already renders four literal
@@ -404,7 +640,13 @@ eight doorway rules point at `/jobs/`, which itself redirects to `/categories/`
 
 ---
 
-### Phase 5 — Internal linking. Free PageRank currently thrown away. Not started.
+### Phase 5 — Internal linking. **5.1, 5.2, 5.5 DONE; 5.3 partial; 5.6, 5.7 open.**
+
+Verified live 2026-08-30: homepage links all 7 `/categories/{slug}/` pages;
+job->guides on 60/60 sampled pages (now TWO guides each, since guide 3 is
+`topic="general"`); footer carries all four policy links. 5.3 chips render on
+28 company pages. 5.6 visible breadcrumbs and 5.7 "similar roles" (16/60) are
+still open.
 
 - **5.1 Homepage -> the 7 individual `/categories/{slug}/` pages.** It links to
   `/categories/` and the platform-category pages, but to zero job-category

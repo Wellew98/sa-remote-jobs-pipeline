@@ -83,21 +83,36 @@ World's first pass). **Identical evidence repeated across rows is the tell.**
 
 ---
 
-## STATE (verified 2026-08-29 against the bot's own snapshot)
+## STATE (verified 2026-08-30 against the bot's own snapshot)
 
-- **The nightly pipeline is stable.** Runs complete in ~31 minutes with a warm
-  cache, well inside `timeout-minutes: 120`. It scrapes, builds and pushes
-  `site-output/` on its own. **Read state from the bot's snapshot
-  (`git show origin/main:data/curated.sql`), never from the local `jobs.db`,
-  which is always behind. Never build from the local DB and push.**
-- **889 published jobs across 74 companies with listings** (plus 343 company
-  records with no jobs — the platform pages). Freshness tiers are in PIPELINE
-  below: 13 companies have a dedicated daily scraper, 61 are refreshed daily
-  through the search index, and none are unscraped as of 2026-08-29.
-- **Two commits are pushed but have NEVER run in CI** — `09ad6e1` (per-company
-  refresh, budgeted link gate, INFUSE/5CA/Lionbridge adopted) and `cea576e`
-  (per-query page budgets, `discovered_by`, yield reporting). Verifying them on
-  the next run is open item 1. Five jobs were confirmed dead-but-published when
+- **The nightly pipeline runs, but its margin is thin.** The 2026-08-29 run
+  took **1h36m against `timeout-minutes: 120`** — up from ~31 minutes — leaving
+  24 minutes of headroom. 77 of those 96 minutes were three stages: normalise
+  `workable_search` (27m), normalise `greenhouse_infuse` (27m, for ZERO
+  published jobs) and `classify_categories` (23m). The 08-30 gates should
+  return ~27m of that. **A cancelled run saves no cache, which is the
+  08-22->08-24 deadlock, so runtime is a correctness issue and not just speed.**
+  It scrapes, builds and pushes `site-output/` on its own. **Read state from the
+  bot's snapshot (`git show origin/main:data/curated.sql`), never from the local
+  `jobs.db`, which is always behind. Never build from the local DB and push.**
+- **998 published jobs across 82 companies with listings** (plus 350 company
+  records with no jobs — the platform pages), 432 company records in total.
+  Freshness tiers are in PIPELINE below.
+- **THE NORMALISATION BACKLOG IS 1,811 ROWS AND WAS GROWING** — 1,206 -> 1,312
+  -> 1,355 -> 1,811 over four runs. Cause is arithmetic: two scrapers write into
+  `source='workable_search'` (the keyword sweep, 323 stored, and the per-company
+  refresh, 216) = 539 a run against a `NORMALISE_LIMIT` of 250 that is **per
+  SOURCE, not per scraper**. Gates added 08-30 attack the intake; the number to
+  watch is in the run log, NOT in `curated.sql` (see the trap below).
+- **191 published jobs have never once been link-checked** (`link_status IS
+  NULL`), up from 51, because intake now outruns the per-host budget. 62
+  published jobs have no category, up from 26.
+- **FIVE commits are pushed and have NEVER run in CI** — `77ecaba` (INFUSE
+  location gate), `83f3441` (RAY AI live-set identity), `2a58fc5` (discovery
+  gate on the keyword sweep), `3032487` (guide 3 + the footer's false claim),
+  and site-repo `5f3b0c05` (the CSS, already deployed and verified live).
+  Verifying them on the next run is open item 1. The 08-29 pair (`09ad6e1`,
+  `cea576e`) DID run and all five of their checks passed. Five jobs were confirmed dead-but-published when
   the link gate was fixed (Chemin, Cloudlinux x2, ReWorks, TydeCo); they should
   retire themselves over two runs via the two-strike rule rather than by hand.
 - **36 companies hold the platform content floor** (`platform_category` set),
@@ -204,16 +219,22 @@ migrate_db -> migrate_legacy_sources (0b)
   -> git push -> Cloudflare
 ```
 
-**Company freshness is three tiers, not one** (measured 2026-08-29 against the
-bot's own snapshot). **12 companies have a dedicated daily scraper** in
-`COMPANY_SCRAPERS` — Somewhere (430 jobs), Assist World (93), VirtuHire (90),
-Hire Hangar (71), Cherry Assistant (21), Hire Overseas (12), Scalesource (5),
-RAY AI (5), Welo Data (3), ALX Africa (1), plus **INFUSE, 5CA and Lionbridge,
-adopted 2026-08-29**. **61 companies (152 jobs) arrive via the Workable search**
-and had no scraper of their own until `scrape_workable_companies.py`; before it,
-25 of the 61 had not been re-confirmed on the day checked, three not since
-08-13. **343 company records have no jobs at all** — the hand-researched
-platform pages, refreshed by nobody.
+**Company freshness is three tiers, not one** (recounted 2026-08-30 against the
+bot's own snapshot). **13 companies have a dedicated daily scraper** in
+`COMPANY_SCRAPERS` — Somewhere (430 jobs), Assist World (93), VirtuHire (93),
+Hire Hangar (71), Cherry Assistant (21), Hire Overseas (12), Scalesource (4),
+Welo Data (3), ALX Africa (1), Lionbridge (2), 5CA (1), plus INFUSE (0 — see
+below) and **RAY AI, which is at 0 published because it was unpublishing its own
+jobs nightly; fixed in `83f3441`, unverified in CI**. **61 companies arrive via
+the Workable search** and are re-confirmed daily by
+`scrape_workable_companies.py`. **350 company records have no jobs at all** —
+the hand-researched platform pages, refreshed by nobody.
+
+**INFUSE is deliberately near-zero, not broken.** Its board is country-by-
+country and only 6 of 387 postings name South Africa; the location gate in
+`scrape_greenhouse_company.py` keeps those 6 and drops 381. Do not "fix" it by
+removing the gate — the other 381 are Ukraine, Poland and Georgia, and they
+were measured publishing nothing while consuming the entire nightly LLM budget.
 
 `python scripts/update_pipeline.py [--skip-push]` runs the lot.
 **`COMPANY_SCRAPERS` in that file is the single registry — add every new
@@ -283,6 +304,15 @@ list, refuses to write unless every floor field is present**) ·
 · `scrape_workable_companies.py` (**per-company refresh for the search-only
 companies** — asks the same index about each company BY NAME so it is
 re-confirmed daily instead of only when it happens to match a keyword query)
+
+**Discovery gates — where the LLM budget is actually decided.**
+`worth_storing()` in `scrape_workable_search.py` is THE one definition
+(imported by `scrape_workable_companies.py`) and gates BOTH Workable paths;
+`location_verdict()` / `in_scope()` in `scrape_greenhouse_company.py` gates the
+Greenhouse boards on the structured location field. Both gate NEW rows only,
+always keep anything already published, print their full breakdown every run,
+and warn when they keep nothing from a non-empty board. Neither decides
+eligibility — that is still the normaliser's job, with a verbatim quote.
 
 **Migrations (idempotent, live in the pipeline):** `fix_ray_ai_source_uid.py`
 · `migrate_legacy_sources.py` (re-points INFUSE/5CA/Lionbridge off their
@@ -492,49 +522,159 @@ scraper-less legacy `source` strings)
   parity from matching CSS.
 
 ---
+- **The backlog is INVISIBLE in the snapshot, and reading it there gives a
+  confident zero.** `dump_db.py` dumps only settled rows (`normalised_hash =
+  content_hash`) and prints the rest as a one-line count. So
+  `SELECT count(*) FROM raw_jobs WHERE normalised_hash != content_hash` against
+  a restored `curated.sql` **always returns 0**, whatever the real backlog is.
+  That reading was reported as "backlog zero, no deadlock" on 2026-08-30 while
+  the true figure was **1,811 and growing**. The only place the number exists is
+  the `raw_jobs pending N rows omitted` line in the run log. **A measurement
+  that CANNOT return a non-zero answer is not evidence of zero.**
+- **`ingest_runs` is not dumped, so a cold start silently disables a guard.**
+  `dump_db.py`'s `CURATED` list is companies/specialties/jobs/job_countries/
+  job_skills plus raw_jobs — `ingest_runs` is absent. `pipeline_guard`'s
+  `recent_median_fetch()` reads that table for check 2 of `guard_unpublish()`
+  ("fetch far below this source's recent median -> refuse to unpublish"), and
+  the check is written `if med and ...`, so an empty table skips it entirely.
+  After any cache miss the run history is gone and the guard that should catch a
+  100%-unpublish event is off. CLAUDE.md says "check `data/runs.md` or
+  `ingest_runs`" — only the markdown survives.
+- **Derive an identity ONCE. Two expressions for the same id is a whole class of
+  bug.** `scrape_teamtailor_company.py` stored `source_uid` with
+  `identifier_value(ld, url)` but built its live set with its own
+  `str(ld.get("identifier"))`, which stringifies the schema.org PropertyValue
+  DICT. The 2026-08-27 fix corrected the first and not the second, so the
+  overlap between `live` and `jobs.source_uid` was **exactly zero**: every night
+  `mark_seen()` stamped nothing (freezing `last_seen_at`, which would age the
+  jobs out at 21 days anyway) and `guard_unpublish()` retired every published
+  job, while the same run printed "Skipped (unchanged): 5". **The tell in
+  `runs.md` is `unchanged > 0` AND `unpublished >= unchanged` — a source that
+  saw its postings and then called them gone.** Checked across all recorded runs
+  and the whole snapshot: RAY AI was the only one.
+- **A discovery gate is not an eligibility decision, and it is the main lever on
+  cost.** Rule 1 binds who may set `sa_eligibility`; it does not require an LLM
+  call on every posting in existence. `worth_storing()` (Workable) and
+  `location_verdict()` (Greenhouse) decide only what is worth spending a call
+  on, and the normaliser still needs a verbatim quote before anything publishes.
+  Measured: INFUSE 373 -> 6 stored a night, and `"work from anywhere"` keeps 0
+  of 20 while `"south africa"` keeps 20 of 20.
+- **Gate DISCOVERY only — a row we already publish must always refresh.** First
+  cut of the Greenhouse gate dropped 5CA's one published job out of `live_ids`,
+  and `guard_unpublish()` retired it on the spot: the RAY AI shape, recreated by
+  hand within an hour of diagnosing it. A published `source_uid` is now always
+  in scope whatever the gate says. Skipping a refresh also stops `mark_seen()`
+  stamping the row, and `expire_jobs.py` then ages out a listing we just proved
+  is live. **Test a gate with the affected jobs PUBLISHED, or the regression
+  cannot appear.**
+- **Pushing `style.css` alone can never be visible, however correct it is.**
+  Every page requests `/assets/style.css?v={BUILD_TS}` and `_headers` caches
+  that `max-age=31536000, immutable` — safe precisely because a rebuild always
+  mints a new URL. A CSS-only push between builds leaves every page pointing at
+  the old immutable URL: the file is right at the origin and the site still
+  renders unstyled. Confirmed 08-30 — the `pages.dev` preview served 42,118
+  bytes with the fix while the apex served 40,812 from cache, same HTML, same
+  CSS URL. Either purge the zone (Cloudflare dashboard -> the DOMAIN, not the
+  Pages project -> Caching -> Configuration -> Purge Everything) or wait for the
+  next build. **A `curl` of the bare asset path proves nothing; fetch the exact
+  `?v=` URL the page requests.**
+- **`llm_provider` fails over, it does not load-balance — ~14,900 free requests
+  a day go unused.** `call()` walks `PROVIDERS` in order and only advances after
+  a failure, so the run lives on `gemini-3.5-flash-lite`'s 500 RPD while
+  `gemma-4-31b-it`'s 14,400 sits idle. Each provider already has its own
+  `HostPacer` (keyed on provider NAME, not host) and Google meters free quota
+  per model, so concurrent dispatch is a legitimate ~3x. **Tokens have never
+  been the constraint** — clearing the entire 1,811-row backlog needs ~2.8M
+  tokens. The constraint is wall-clock: ~9.4 jobs/minute, so 1,811 rows is 193
+  minutes inside a 120-minute run. Do not solve this by adding a token
+  aggregator.
+- **The site's own footer made a promise the pipeline could not keep.** "Every
+  apply link checked before publishing" shipped on all ~1,145 pages while 191 of
+  998 published jobs had `link_status IS NULL` and had never been checked once.
+  Editorial copy in `build_site.py` is subject to the same evidence standard as
+  `guides_content.py` — **grep the templates, not just the guides**, when
+  auditing what the site claims.
+- **Check a guide's claims against the DB before wiring it, including the ones
+  that sound like boilerplate.** Guide 3 asserted "no legitimate platform on
+  this site charges applicants anything" — contradicted by our own Upwork
+  record, "you build a profile, buy 'Connects' credits, and bid". It sat
+  directly under the red flag "You pay to get the job". The honest version (a
+  fee to START is the flag; a cut of what you already earned is ordinary) is a
+  better paragraph than the false one.
+
+---
 
 ## OPEN, IN PRIORITY ORDER
 
-Last reconciled 2026-08-29. See `plan.md` for detail. **Completed items are not
+Last reconciled 2026-08-30. See `plan.md` for detail. **Completed items are not
 listed here** — the lesson from each lives in HARD-WON DETAILS or RULES above.
 
-1. **VERIFY THE 2026-08-29 WORK ON THE NEXT RUN.** Two commits (`09ad6e1`,
-   `cea576e`) are pushed but have never executed in CI. Check, in order:
-   `data/runs.md` shows `workable_search_bycompany`, `greenhouse_infuse`,
-   `greenhouse_5ca`, `lever_lionbridge` as `ok` (a failed source does NOT fail
-   the run, so the exit code proves nothing); published jobs with
-   `link_status IS NULL` falls from 51; the five known-dead jobs (Chemin,
-   Cloudlinux x2, ReWorks, TydeCo) reach `link_dead_streak >= 2` and unpublish;
-   INFUSE/5CA/Lionbridge live URLs have NOT moved; and the new per-query yield
-   report shows which phrases were TRUNCATED.
-2. **Tune the search phrases on that yield report.** Deliberately no new
-   phrases were added — picking them before there were numbers would be
-   guesswork. Worth checking at the same time whether the endpoint supports a
-   location/country filter (the response carries `autoAppliedFilters`), which
-   would beat phrase-matching on precision outright.
-3. **Companies still lacking the platform content floor.** Left: Support
-   Platforms (still 0 — genuinely nothing clears Rule 1), the 7 checked
-   2026-08-27 that did not clear (Clickworker, Rev, GoTranscript, Scribie,
-   Fiverr, Proxify, Gun.io), Lemon.io (leaning excluded, unconfirmed), and the
-   Tier-C long tail. **Refused on evidence, do not re-research without new
-   evidence:** Ethos, Vetto, SupportYourApp, Staff Scout, Scalesource.
-   **`platform_category` grants the floor template AND guarantees a page —
-   never set it speculatively.**
-4. **Referral codes go on all outbound links** (Wellington, 2026-08-22).
-   AfterQuery's is live, the rest pending. He supplies every code; never sign
-   him up for anything.
-5. **Older card styles** still on `/companies/`, `/agencies/`
-   (`.platform-card`, via `build_platform_category_page()`), the guides, and
-   `build_company_page()`'s pre-floor fallback. `/platforms/` and
-   `/categories/` were done on 08-24 — check those off before assuming this is
-   all open.
-6. **Tier-C long tail** (~130 employers) still needs demoting and `noindex`.
-7. **`update_pipeline.py` never commits the code repo**, so `data/curated.sql`
-   regenerates each run (step 4b) and sits uncommitted. Wellington has not
-   decided whether an unattended job should push to his repo.
-8. **Small, unchanged:** 26 published jobs have `category` NULL; 92 orphan jobs
-   (company_id pointing at deleted companies, none published); the rasterised
-   icons have opaque white corners (`favicon.ico` is what Google and bookmarks
-   use — but `apple-touch-icon.png` must STAY opaque or iOS renders it black);
-   Assist World's ~96 jobs carry no pay figures because none of their postings
-   state one.
+**Wellington's steer, 2026-08-30: traffic acquisition ahead of housekeeping.**
+Items 6-9 are blocked on him and are the ones that move readers.
+
+1. **VERIFY THE 2026-08-30 WORK ON THE NEXT RUN.** Five commits are pushed and
+   have never executed in CI: `77ecaba` (INFUSE location gate), `83f3441` (RAY
+   AI live-set identity), `2a58fc5` (discovery gate on the keyword sweep),
+   `3032487` (guide 3 + the footer claim), and site-repo `5f3b0c05` (CSS,
+   already deployed and verified live). Check, in order: every source still `ok`
+   in `data/runs.md`; **`raw_jobs pending` falls below 1,811** — that number is
+   ONLY in the run log, `curated.sql` can never show it; `greenhouse_infuse`
+   stores ~6 not ~373; the sweep prints a non-zero `dropped off-topic`; **RAY AI
+   is back above zero published**; `classify_categories` reports
+   `Calls spent: N of <budget>` instead of exhausting it and `NULL in DB` falls
+   from 62; guide 3 renders at
+   `/guides/how-to-spot-a-remote-work-scam-south-africa/` showing **998 / 275 /
+   723**.
+2. **Drain the normalisation backlog.** 1,811 rows and was growing ~+400/run.
+   The 08-30 gates cut intake; if that is not enough, the next lever is
+   **load-balancing `llm_provider` instead of failing over** — ~14,900 free
+   requests/day currently sit idle and concurrent dispatch across the three
+   usable models is a legitimate ~3x. **Do NOT add a token aggregator:** tokens
+   were never the constraint (~2.8M clears the whole backlog against a
+   4-billion offer); wall-clock is.
+3. **Tune the search phrases.** The yield report is decisive — `south africa`
+   found 319 of 323 new rows and exhausts naturally; the other four phrases
+   produced FOUR new rows between them. The report's own "raise budget" advice
+   is wrong for those. Re-read it once the discovery gate has run. Worth one
+   probe: `autoAppliedFilters` in the response suggests a country filter exists,
+   which would beat phrase-matching outright.
+4. **Companies still lacking the platform content floor.** 36 have it, across 8
+   of 9 categories. Left: Support Platforms (still 0 — genuinely nothing clears
+   Rule 1), the 7 checked 2026-08-27 that did not clear (Clickworker, Rev,
+   GoTranscript, Scribie, Fiverr, Proxify, Gun.io), Lemon.io (leaning excluded,
+   unconfirmed), and the Tier-C long tail. **Refused on evidence, do not
+   re-research without new evidence:** Ethos, Vetto, SupportYourApp, Staff
+   Scout, Scalesource. **`platform_category` grants the floor template AND
+   guarantees a page — never set it speculatively.**
+5. **Referral codes go on all outbound links** (Wellington, 2026-08-22). **2 of
+   36** floored platforms carry one — AfterQuery and Mercor. He supplies every
+   code; never sign him up for anything.
+6. **WELLINGTON: read Google Search Console.** Live since ~08-25, so there is
+   real data. Everything below it is currently ranked by reasoning rather than
+   by what is actually getting impressions — this reorders the list.
+7. **WELLINGTON: Bing Webmaster Tools**, ~15 min. Last open Phase 0 item. Also
+   feeds ChatGPT search, and `robots.txt` already allows the citation crawlers.
+8. **WELLINGTON: Facebook groups.** plan.md is blunt that on a young domain with
+   no backlinks this is the fastest realistic traffic, ahead of organic search.
+9. **Guide 4.** The token system makes a new guide cheap and safe; safe topics
+   are ranked in plan.md 6.7. **Check any new prose against the DB before
+   wiring** — two of guide 3's claims were false on review.
+10. **Tier-C long tail.** 130 companies, 43 with published jobs, 27 with fewer
+    than three. `noindex` on **0 of 115** live company pages — not started.
+11. **Older card styles** still on `/companies/`, `/agencies/`
+    (`.platform-card`, via `build_platform_category_page()`), the guides, and
+    `build_company_page()`'s pre-floor fallback.
+12. **`update_pipeline.py` never commits the code repo**, so `data/curated.sql`
+    regenerates each run (step 4b) and sits uncommitted. Wellington has not
+    decided whether an unattended job should push to his repo.
+13. **Phase 5.6 visible breadcrumbs and 5.7 "similar roles"** (16 of 60 sampled
+    job pages). JSON-LD breadcrumbs are already at 114/114 and 60/60.
+14. **Small, unchanged:** 92 orphan jobs (company_id pointing at deleted
+    companies, none published); 8 of 998 published jobs get no `JobPosting`
+    markup because their description is under 300 chars, which is correct
+    behaviour; the rasterised icons have opaque white corners (`favicon.ico` is
+    what Google and bookmarks use — but `apple-touch-icon.png` must STAY opaque
+    or iOS renders it black); Assist World's jobs carry no pay figures because
+    none of their postings state one; one Lionbridge posting was published at
+    two URLs from a missed legacy `source` row and should have aged out around
+    01 September — confirm it did.
