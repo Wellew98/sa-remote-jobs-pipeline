@@ -66,7 +66,12 @@ def main():
     """).fetchall()
 
     if not broken:
-        print("Nothing to fix - no rows with a corrupted PropertyValue source_uid.")
+        # NOT a reason to stop. `jobs` was repaired on 2026-08-27 while
+        # raw_jobs was left poisoned, so "jobs is clean" is exactly the state
+        # in which the raw_jobs repair below is the only thing left to do.
+        # This early return used to skip it entirely.
+        print("jobs: nothing to fix - no corrupted PropertyValue source_uid.")
+        repair_raw_jobs(db, dry)
         db.close()
         return
 
@@ -115,7 +120,78 @@ def main():
         db.commit()
     print(f"\n{'DRY RUN - ' if dry else ''}Merged {merged}, fixed {fixed}, skipped {skipped} "
           f"of {len(broken)} broken row(s)")
+
+    repair_raw_jobs(db, dry)
     db.close()
+
+
+def repair_raw_jobs(db, dry):
+    """The same bug, in raw_jobs - which the original pass never touched.
+
+    Fixing only `jobs` left raw_jobs holding BOTH identities for each posting:
+    the clean numeric uid written by the fixed scraper AND the old stringified
+    dict. Measured 2026-08-30: 11 rows for RAY AI's 6 postings. Those extras
+    are not harmless - a row nothing scrapes again never settles, so it counts
+    against the normalisation backlog forever.
+
+    Lossless by construction: a broken row is DELETED only when the clean row
+    it duplicates already exists; otherwise it is re-pointed onto the recovered
+    numeric id so the posting is kept.
+    """
+    rows = db.execute(
+        "SELECT id, source, source_uid FROM raw_jobs WHERE source_uid LIKE '{%'").fetchall()
+    if not rows:
+        print("raw_jobs: nothing to repair.")
+        return
+
+    deleted = repointed = skipped = 0
+    for raw_id, source, source_uid in rows:
+        m = BROKEN_RE.match(source_uid)
+        if not m:
+            print(f"  SKIP raw_jobs {raw_id}: unexpected shape")
+            skipped += 1
+            continue
+        correct_uid = m.group(1)
+        clean = db.execute(
+            "SELECT id FROM raw_jobs WHERE source=? AND source_uid=? AND id<>?",
+            (source, correct_uid, raw_id)).fetchone()
+        if clean:
+            print(f"  DELETE raw_jobs {raw_id}: duplicate of clean row {clean[0]} ({correct_uid})")
+            if not dry:
+                db.execute("DELETE FROM raw_jobs WHERE id=?", (raw_id,))
+            deleted += 1
+        else:
+            print(f"  REPOINT raw_jobs {raw_id}: -> {correct_uid} (no clean row exists; kept)")
+            if not dry:
+                db.execute("UPDATE raw_jobs SET source_uid=? WHERE id=?", (correct_uid, raw_id))
+            repointed += 1
+
+    # The bug retired live jobs, and repairing the identity does not bring them
+    # back: the raw rows are unchanged, so normalise_jobs.py skips them and
+    # is_published stays 0 - RAY AI's page would keep saying "None today".
+    # Clear normalised_hash on the affected sources so the next normalise pass
+    # re-reads the posting and re-derives eligibility ITSELF. Deliberately not
+    # a hand-written UPDATE ... SET is_published=1: publication is a RULE 2
+    # decision for the LLM to make from the posting text, not for a repair
+    # script to assert. Costs one call per row (6 for RAY AI) and settles by
+    # construction, so it cannot loop.
+    sources = sorted({s for _, s, _ in rows})
+    requeued = 0
+    for source in sources:
+        cur = db.execute(
+            "UPDATE raw_jobs SET normalised_hash=NULL WHERE source=?", (source,)) \
+            if not dry else None
+        n = cur.rowcount if cur else db.execute(
+            "SELECT count(*) FROM raw_jobs WHERE source=?", (source,)).fetchone()[0]
+        print(f"  REQUEUE {n} raw row(s) for source '{source}' -> normalise_jobs.py "
+              f"will re-decide is_published")
+        requeued += n
+
+    if not dry:
+        db.commit()
+    print(f"{'DRY RUN - ' if dry else ''}raw_jobs: deleted {deleted} duplicate(s), "
+          f"repointed {repointed}, skipped {skipped} of {len(rows)}; "
+          f"requeued {requeued} row(s) for re-normalisation")
 
 
 if __name__ == "__main__":

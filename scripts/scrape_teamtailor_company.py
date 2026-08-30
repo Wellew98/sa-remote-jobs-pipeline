@@ -232,7 +232,21 @@ def main():
     unpublished = 0
     if not args.dry_run:
         db.commit()
-        live = {str((ld.get("identifier") or u.rsplit("/", 1)[-1])) for u, ld in kept}
+        # MUST use identifier_value() - the SAME function the store loop above
+        # uses for source_uid. This line used to re-derive the id itself with
+        # str(ld.get("identifier")), which stringifies the whole schema.org
+        # PropertyValue DICT: "{'@type': 'PropertyValue', 'name': 'RAY AI',
+        # 'value': '5686295'}". identifier_value() was fixed on 2026-08-27 and
+        # this expression was not, so the two drifted apart and the overlap
+        # between `live` and jobs.source_uid was EXACTLY ZERO. Consequences,
+        # every single night: mark_seen() stamped nothing (so last_seen_at
+        # froze and expire_jobs.py would age the jobs out regardless), and
+        # guard_unpublish() saw every published job as absent from the board
+        # and retired all of them - while the very same run reported
+        # "Skipped (unchanged): 5". RAY AI's page read "Open roles: None today"
+        # with five live South-African roles on its board.
+        # Never derive an identity twice. One function, both call sites.
+        live = {identifier_value(ld, u) for u, ld in kept}
         # GUARDED 2026-08-22. This used to unpublish every stored job whose id
         # was absent from the fetch, with no floor - so a 200 carrying an empty
         # list emptied the source. See pipeline_guard.py.
