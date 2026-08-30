@@ -73,10 +73,8 @@ from urllib.parse import quote
 # company upsert, same identity constants.
 from scrape_workable_search import (
     fetch, slugify, upsert_company, ensure_columns, SEARCH_URL, SOURCE,
+    worth_storing,
 )
-# The same term lists the per-company board adapter uses to decide what is
-# worth a fetch. Imported rather than re-typed so the two cannot drift.
-from scrape_workable_company import SA_TERMS, GLOBAL_TERMS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.path.join(ROOT, "data", "jobs.db")
@@ -95,40 +93,10 @@ MAX_PAGES = 5        # 20 results/cursor page -> 100 per company ceiling
 PAUSE = 1.0          # Workable 429s on rapid fire; slower than the search's 0.6
 
 
-def worth_storing(j):
-    """Is this NEW posting worth storing (and so worth an LLM call later)?
-
-    Same job as worth_showing() in scrape_workable_company.py, but the payload
-    shape differs: the board widget gives locations as dicts with a "country"
-    key, while this search endpoint gives location.countryName plus a
-    locations LIST OF STRINGS ("TELECOMMUTE", "Cape Town, South Africa").
-    Sharing the function would silently match nothing; sharing the term lists
-    is the part that must not drift, so those are imported.
-
-    Decides what is worth scraping, NOT eligibility (RULE 1) - normalise_jobs.py
-    still requires a verbatim quote before anything is published.
-
-    WHY THIS FILTER EXISTS AT ALL - measured 2026-08-29 over 12 companies. A
-    per-company query returns a company's ENTIRE remote listing, not just its
-    SA-relevant roles: unfiltered that is ~2,255 new rows and ~1,280 needing
-    normalisation across ~60 companies, against a NORMALISE_LIMIT of 250 a night
-    in CI. That backlog would starve genuinely-new SA jobs for a week and burn
-    the Gemini free tier - the 08-22->08-24 deadlock, re-created. With this
-    filter the same sample drops to ~665, a ONE-OFF catch-up that drains in a
-    few nights and then settles to the handful a day these boards really post.
-    """
-    loc = j.get("location") or {}
-    if (loc.get("countryName") or "").strip().lower() == "south africa":
-        return True
-    for s in (j.get("locations") or []):
-        if "south africa" in str(s).lower():
-            return True
-    text = " ".join([j.get("title") or "", j.get("department") or ""]).lower()
-    if any(t in text for t in SA_TERMS):
-        return True
-    if any(t in text for t in GLOBAL_TERMS):
-        return True
-    return False
+# worth_storing() now lives in scrape_workable_search.py - THE one definition,
+# applied to the keyword sweep as well as to this per-company pass since
+# 2026-08-30. It used to be defined here and nowhere else, which is why the
+# sweep never had it.
 
 
 def targets(db, only=None, limit=None):

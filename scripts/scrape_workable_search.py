@@ -94,6 +94,39 @@ MAX_PAGES = 25          # default/fallback budget; --max-pages overrides all
 PAUSE = 0.6             # Workable 429s on rapid fire (see scrape_virtuhire.py)
 
 
+def worth_storing(j):
+    """Is this NEW posting worth storing (and so worth an LLM call later)?
+
+    THE ONE DEFINITION. scrape_workable_companies.py imports this rather than
+    keeping the second copy it used to have - two copies of a signal test is
+    exactly the drift this codebase has been bitten by before.
+
+    Decides what is worth scraping, NOT eligibility (RULE 1). normalise_jobs.py
+    still requires a verbatim quote from the posting before anything publishes.
+
+    The term lists are imported INSIDE the function on purpose: scrape_workable_
+    company.py already does `from scrape_workable_search import slugify` at
+    module level, so importing it back at module level here would be a genuine
+    import cycle whose success depended on the order the two files happen to
+    define their names in. A function-level import runs after both modules are
+    loaded and cannot break that way.
+    """
+    from scrape_workable_company import SA_TERMS, GLOBAL_TERMS
+
+    loc = j.get("location") or {}
+    if (loc.get("countryName") or "").strip().lower() == "south africa":
+        return True
+    for s in (j.get("locations") or []):
+        if "south africa" in str(s).lower():
+            return True
+    text = " ".join([j.get("title") or "", j.get("department") or ""]).lower()
+    if any(t in text for t in SA_TERMS):
+        return True
+    if any(t in text for t in GLOBAL_TERMS):
+        return True
+    return False
+
+
 def fetch(url, retries=3):
     req = Request(url, headers={"Accept": "application/json"})
     for attempt in range(retries + 1):
@@ -194,7 +227,7 @@ def main():
     print("")
 
     seen_ids = set()
-    stored = updated = skipped = 0
+    stored = updated = skipped = dropped_offtopic = 0
     dropped_onsite = dropped_hybrid = 0
     sa_domestic_flagged = 0
     desc_lengths = []
@@ -286,6 +319,36 @@ def main():
                     db.execute("UPDATE raw_jobs SET payload=?, content_hash=?, scraped_at=? "
                                "WHERE id=?", (payload, chash, now_iso, existing[0]))
                     updated += 1
+                elif not worth_storing(j):
+                    # DISCOVERY GATE, added 2026-08-30. Applied to NEW rows only
+                    # - the branches above always refresh a row we already
+                    # carry, because skipping one would stop mark_seen()
+                    # stamping it and expire_jobs.py would age out a listing we
+                    # just proved is live.
+                    #
+                    # This gate already existed and was already proven on the
+                    # per-company path (scrape_workable_companies.py); it was
+                    # simply never applied to the keyword sweep, which is where
+                    # the waste actually is. Measured against the live endpoint
+                    # on 2026-08-30, one page per query:
+                    #     "south africa"       20 results -> keep 20, drop 0
+                    #     "work from anywhere" 20 results -> keep  0, drop 20
+                    #        (United Kingdom, Germany, Spain ...)
+                    # which is why "work from anywhere" returned 487 unique rows
+                    # and 0 new published jobs in the 08-29 yield report.
+                    #
+                    # The cost of not having it: of 1,680 normalised
+                    # workable_search rows, 659 came back 'excluded' and 170
+                    # 'unknown' - 49% of the LLM calls on this source produced a
+                    # row that can never publish, and 493 of those 659
+                    # exclusions (75%) rested on nothing but a bare location
+                    # string like "LOCATION: , Spain (remote)". We were spending
+                    # the one genuinely scarce resource to re-derive a fact the
+                    # payload already carried.
+                    #
+                    # RULE 1 is untouched: this decides what is worth an LLM
+                    # call, never whether a South African may apply.
+                    dropped_offtopic += 1
                 else:
                     # discovered_by records WHICH query first surfaced this row.
                     # It is a separate column on purpose: content_hash is taken
@@ -351,6 +414,15 @@ def main():
     print("  new in raw_jobs:      %d" % stored)
     print("  updated:              %d" % updated)
     print("  unchanged:            %d" % skipped)
+    # Report the gate every run. A discovery filter that quietly starts
+    # dropping everything looks identical to a quiet day on the boards, and a
+    # source that fails silently is invisible until someone reads runs.md.
+    print("  dropped off-topic:    %d  (new rows with no SA/worldwide signal;"
+          " see worth_storing)" % dropped_offtopic)
+    if stored == 0 and dropped_offtopic > 0:
+        print("  WARNING: the gate kept NOTHING new while dropping %d. Either"
+              " nothing SA-relevant was posted, or the payload shape changed."
+              % dropped_offtopic)
     print("Companies touched:      %d" % len(companies_touched))
     print("Flagged SA-domestic:    %d  (.co.za - REVIEW, decision 3)" % sa_domestic_flagged)
     print("Mean description:       %d chars" % mean_desc)
