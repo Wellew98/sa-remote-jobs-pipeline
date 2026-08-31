@@ -1,6 +1,6 @@
 # PLAN — platform-category directory
 
-Updated 2026-08-30. Read `CLAUDE.md` first for rules, state and the traps —
+Updated 2026-08-31. Read `CLAUDE.md` first for rules, state and the traps —
 **its OPEN, IN PRIORITY ORDER list is the single current todo.** This file
 holds the detail and the history behind it. Completed work was ticked off and
 removed from both on 2026-08-29.
@@ -14,6 +14,102 @@ signing up for Search Console and blocks judging any of it.**
 table in that section is ordered on that basis, and the `marketing-skills`
 plugin is installed to serve it. Drafting `.agents/product-marketing.md`
 unblocks every content skill and is the first item after measurement.
+
+---
+
+## HANDOFF — 2026-08-31 (the backlog was never the number we were reading)
+
+Wellington asked three questions in sequence: did the backlog clear, why do we
+have it at all, and then fix it. Answering the first properly reopened the
+second.
+
+**Did it clear: no, but it fell for the first time.** The 08-30 run (`33318859241`,
+success, 59m56s, down from 1h36m) reported `raw_jobs pending` **1,811 -> 1,483**.
+The 08-30 gates worked exactly as intended: the two Workable paths put **22 new
+rows** into `workable_search` (4 sweep + 18 per-company refresh) against 250
+normalised. INFUSE stored **6 of 387**. `classify_categories` spent **154 of 974**
+calls. No source failed.
+
+### The number itself was wrong, and that changed the plan
+
+1,166 of those 1,483 rows can never settle. The §0a prefilter drops a row
+WITHOUT stamping `normalised_hash`, so it matches the pending query for ever.
+Both runs printed exactly `Prefiltered out: 1166`. So the drainable figure was:
+
+    08-29:  1,811 - 1,166 = 645
+    08-30:  1,483 - 1,166 = 317
+
+At 250 a run against ~22 arriving, **317 clears in about two runs on its own.**
+That is why **load-balancing `llm_provider` was demoted from 'the big one' to
+headroom** (item 2 below): it was queued because 1,811 rows would not fit in a
+120-minute run, and 317 fits comfortably. It would also have re-failed the
+stuck rows 3x faster.
+
+### The cause nobody had recorded: rejects are immortal AND they queue-jump
+
+`normalised_hash` is stamped only in the success branch. The reject path wrote
+nothing at all — no counter, no error, no bookkeeping anywhere in the file —
+so a row that always fails is indistinguishable tomorrow from one never tried.
+
+Worse, it was tried FIRST. The pending SELECT had no `ORDER BY`, so SQLite
+answered `WHERE source=?` from the `UNIQUE(source, source_uid)` index and
+`raw_rows[:250]` took the front of that stable order. Failures near the front
+of the UUID space kept their slot every night.
+
+**Proven in the logs, not inferred:** `12efd992`, `36a0a1fd`, `3773dfaf`,
+`8083188` and `8083207` were each rejected on 08-29 AND again on 08-30, and the
+count went 15 -> 20 (roughly fourteen carried plus six new). The repeat
+offenders fail the verbatim check on a sentence the model composed ("This is
+not an active vacancy. It is an ongoing talent pool..."). The check is right to
+refuse it, and would refuse it again every night for ever.
+
+Trajectory, stated honestly: once the real backlog drains, ~22 rows arrive a
+night and ~8% fail permanently, so the pile grows ~2/night and takes **months**
+to reach the 250 ceiling. It is a quiet tax, not an emergency — but nothing in
+the log distinguishes twenty fresh rejects from the same twenty for the
+hundredth time.
+
+### What shipped — `66fed3d`, pushed to origin/main 2026-08-31
+
+`raw_jobs` gains `normalise_attempts` / `normalise_attempt_hash` /
+`normalise_last_error`. Three deterministic failures against ONE content_hash
+parks a row: still pending, no longer dispatched. Counting against the hash is
+what makes it safe — an edited posting starts clean with no scraper needing to
+know parking exists.
+
+- **Quota and network errors never count** (`is_transient_error`). Free Gemini
+  is metered per model per day, so counting them would park hundreds of good
+  rows after one bad night — a worse bug than the one being fixed.
+- The **prefilter records its own decision** the same way (`attempts = -1`, no
+  call ever spent), so those 1,166 stop being re-derived nightly and stop
+  poisoning the count.
+- The queue is ordered **never-tried first**, FIFO by id inside a tier.
+- `--retry-parked` and `--raw-ids` both bypass parking; `fix_ray_ai_source_uid.py`
+  clears the columns when it requeues, or that repair would run, report success
+  and silently change nothing.
+- `dump_db.py` reports **three numbers** and carries parked rows through a cold
+  start, or every cache miss resurrects rows already proven to fail.
+
+**A bug I introduced and the harness caught.** The first cut wrote each failure
+inside the `as_completed` loop. That holds a write transaction open on the main
+connection while worker threads write their own companies, and SQLite answers
+`database is locked` — the source's whole pass dies. Failures are batched after
+the pool drains instead. Invisible by reading the code; it surfaced only because
+a stubbed harness removed the network latency that normally spaces the writes.
+
+**Verified with no network against a copy of `jobs.db`:** attempts climb 1/2/3
+then freeze; a transient error still sits at 0 after four runs and is still
+retried; a success clears the record; a rewritten payload unparks itself at
+attempts 1; `--retry-parked` and `--raw-ids` both reach parked rows; 450 rows
+parked by the prefilter are skipped before dispatch next run; the dump
+round-trips with zero duplicate ids and the restore keeps the parks.
+
+### Adjacent, named and NOT fixed
+
+The success path still writes to the DB from the main thread while workers write
+from theirs, with only a commit every 20 rows between them — the same
+contention, surviving today on network latency spacing the writes out. Worth
+closing properly; it did not belong in this commit.
 
 ---
 
@@ -405,17 +501,33 @@ does not fit there.
 Rank work by what brings readers, not by defect severity. Four of the items
 below are blocked on him, and they are the ones that matter most.
 
-### 1. Verify the 2026-08-30 commits (CLAUDE.md open item 1)
-Five commits are pushed and have never run in CI: `77ecaba` (INFUSE gate),
+### 1. Verify the 08-30 and 08-31 commits (CLAUDE.md open item 1)
+Six commits are pushed and have never run in CI: `77ecaba` (INFUSE gate),
 `83f3441` (RAY AI), `2a58fc5` (Workable sweep gate), `3032487` (guide 3 +
-footer), plus site-repo `5f3b0c05` (CSS, already deployed and verified live).
+footer), **`66fed3d` (normalise parking, 08-31)**, plus site-repo `5f3b0c05`
+(CSS, already deployed and verified live).
+
+**The 08-31 commit RENAMES the log lines this list used to tell you to grep.**
+`migrate_db` prints three `DID: add raw_jobs.normalise_*` lines once, on the
+first run only. Then `dump_db` prints TWO lines where it printed one:
+
+    raw_jobs to normalise  N rows omitted (never tried; ...)
+    raw_jobs parked        P prefiltered + F failed (dumped, not re-sent)
+
+`raw_jobs to normalise` is the number that matters now, and unlike the old one
+it can actually reach zero. Expect the first run to also print `Prefiltered
+out: ~1166 (newly parked; no call spent)` — that is the one-time recording
+pass. On the run AFTER that it should collapse to near zero and reappear as
+`Already parked, skipped before dispatch`. **That is the fix working, not a
+regression.** Also confirm no source reports `database is locked`.
+
 Check, in order:
 
 - `data/runs.md` still shows every source `ok` (a failed source does NOT fail
   the run, so the exit code proves nothing)
-- **`raw_jobs pending` in the `dump_db` log line falls below 1,811.** This is
-  the number that matters and it is ONLY in the run log — `curated.sql` can
-  never show it (see the trap in CLAUDE.md)
+- **`raw_jobs to normalise` is a few hundred and falling.** It is ONLY in the
+  run log — `curated.sql` can never show it (see the trap in CLAUDE.md). The
+  old single `raw_jobs pending` figure is gone; 1,166 of it was never drainable
 - `greenhouse_infuse` stores ~6, not ~373, and the location-gate breakdown
   prints `keep-sa 6 / drop-othercountry 381`
 - the search sweep prints a non-zero `dropped off-topic`
@@ -426,16 +538,20 @@ Check, in order:
 - guide 3 is live at `/guides/how-to-spot-a-remote-work-scam-south-africa/`
   with the tokens rendering **998 / 275 / 723**, not the local build's 724
 
-### 2. Load-balance the LLM chain instead of failing over (NEW, and the big one)
+### 2. Load-balance the LLM chain instead of failing over (DEMOTED 08-31)
 `llm_provider.call()` walks `PROVIDERS` in order and only moves on after a
 failure, so ~14,900 of 15,420 free requests/day sit idle every night while the
 run is wall-clock bound at ~9.4 jobs/minute. Each provider already has its OWN
 `HostPacer` (keyed on provider name, not host) and Google meters free quota per
 model, so dispatching across `gemini-3.5-flash-lite` + `gemini-3.1-flash-lite`
 + `gemma-4-31b-it` concurrently is a legitimate ~3x — 250 rows in ~9 minutes
-instead of 27 — with no new provider and no spend. **Do this only after seeing
-what the discovery gates did to intake:** if intake now sits under 250/run the
-backlog drains on its own and this becomes optional rather than urgent.
+instead of 27 — with no new provider and no spend.
+
+**That condition was tested on 08-31 and it is met: this is now OPTIONAL.**
+Intake is ~22 rows/run against 250 normalised, and the real backlog was ~317,
+not 1,811 — it clears in about two runs unaided. Keep this as headroom for a
+future intake increase, not as the answer to the backlog. It would only have
+re-failed the parked rows three times faster.
 
 **Do NOT reach for FreeLLMAPI or any token-aggregator.** Measured: clearing the
 entire backlog needs ~2.8M tokens against a 4-billion offer. Tokens have never
