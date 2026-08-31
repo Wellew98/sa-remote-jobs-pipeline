@@ -175,11 +175,17 @@ def repair_raw_jobs(db, dry):
     # decision for the LLM to make from the posting text, not for a repair
     # script to assert. Costs one call per row (6 for RAY AI) and settles by
     # construction, so it cannot loop.
+    # The attempt record is cleared with it. Clearing normalised_hash alone
+    # would return the row to the queue and a park (added 2026-08-31) could
+    # then hold it back out - a deliberate requeue has to mean a clean slate,
+    # or this repair would run, report success and silently change nothing.
     sources = sorted({s for _, s, _ in rows})
     requeued = 0
     for source in sources:
         cur = db.execute(
-            "UPDATE raw_jobs SET normalised_hash=NULL WHERE source=?", (source,)) \
+            "UPDATE raw_jobs SET normalised_hash=NULL, normalise_attempts=0, "
+            "normalise_attempt_hash=NULL, normalise_last_error=NULL "
+            "WHERE source=?", (source,)) \
             if not dry else None
         n = cur.rowcount if cur else db.execute(
             "SELECT count(*) FROM raw_jobs WHERE source=?", (source,)).fetchone()[0]

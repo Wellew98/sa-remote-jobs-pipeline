@@ -165,6 +165,27 @@ def legacy_slugify(text):
     return text[:100].strip('-')
 
 
+# How many DETERMINISTIC failures a row may collect against one version of its
+# content before it is parked - still pending, but no longer handed to the
+# model. See migrate_db.py for the measurement that made this necessary.
+MAX_NORMALISE_ATTEMPTS = 3
+
+# normalise_attempts = -1 marks the prefilter's own park: the row was never
+# worth a call, so it has no failure count and must not be reported as one.
+PREFILTER_PARK = -1
+
+# A failure that says nothing about the ROW. Free-tier Gemini is metered per
+# model per day, so a night that exhausts every bucket would otherwise park
+# hundreds of perfectly good rows for ever - a self-inflicted version of the
+# 08-22->08-24 deadlock. These never count towards parking.
+TRANSIENT_ERROR_PREFIXES = ("LLMUnavailable:", "Request error:")
+
+
+def is_transient_error(err):
+    """True when the call never produced usable output (quota, network)."""
+    return (err or "").startswith(TRANSIENT_ERROR_PREFIXES)
+
+
 def passes_prefilter(payload):
     """§0a: skip rows with no SA reference and no worldwide wording."""
     text = (payload or "").lower()
@@ -560,6 +581,13 @@ def main():
                          "that a fix has no business spending quota on.")
     ap.add_argument("--no-prefilter-for", default="",
                     help="comma-separated company slugs whose rows bypass the §0a prefilter")
+    ap.add_argument("--max-attempts", type=int, default=MAX_NORMALISE_ATTEMPTS,
+                    help="park a row after this many DETERMINISTIC failures against "
+                         "the same content. Quota and network errors never count.")
+    ap.add_argument("--retry-parked", action="store_true",
+                    help="ignore parking for this run. Use after changing the prompt, "
+                         "the validator or the prefilter - a parked row is not "
+                         "reconsidered on its own unless the posting itself changes.")
     ap.add_argument("--allow-paid", action="store_true",
                     help="permit a PAID provider (DeepSeek). Off by default: the free "
                          "tiers are the budget, and a nightly run must never spend money.")
@@ -586,9 +614,38 @@ def main():
     except sqlite3.OperationalError:
         pass
 
+    # Same insurance for the attempt columns migrate_db.py adds. The pipeline
+    # always migrates first, but this file is also run by hand against older
+    # databases, and the SELECT below names all three unconditionally.
+    for ddl in ("ALTER TABLE raw_jobs ADD COLUMN normalise_attempts INTEGER NOT NULL DEFAULT 0",
+                "ALTER TABLE raw_jobs ADD COLUMN normalise_attempt_hash TEXT",
+                "ALTER TABLE raw_jobs ADD COLUMN normalise_last_error TEXT"):
+        try:
+            db.execute(ddl)
+            db.commit()
+        except sqlite3.OperationalError:
+            pass
+
+    # The two trailing columns are for the park filter below and are stripped
+    # again before dispatch - _normalise_one() unpacks exactly five.
+    #
+    # ORDER BY is the half of the fix that costs nothing: without it SQLite
+    # answered "WHERE source=?" from the UNIQUE(source, source_uid) index, so
+    # rows arrived in source_uid order and `raw_rows[:limit]` took the same
+    # front slice every night. Rows that always fail sat in that slice for
+    # ever. Fewest attempts first means new work is never starved by them, and
+    # id ASC inside a tier makes the queue FIFO instead of UUID-arbitrary.
     raw_rows = db.execute(
-        "SELECT id, source_uid, payload, content_hash, url FROM raw_jobs "
-        "WHERE source=? AND (normalised_hash IS NULL OR normalised_hash != content_hash)",
+        "SELECT id, source_uid, payload, content_hash, url, "
+        "       COALESCE(normalise_attempts, 0), normalise_attempt_hash "
+        "FROM raw_jobs "
+        "WHERE source=? AND (normalised_hash IS NULL OR normalised_hash != content_hash) "
+        # PREFILTER_PARK is -1 and would otherwise sort to the FRONT. The park
+        # filter below drops those rows either way, but the ORDER BY has to say
+        # what it means: the day someone moves --limit into this query, a
+        # literal "attempts ASC" would hand the model 450 rows it must not send.
+        "ORDER BY CASE WHEN normalise_attempts < 0 THEN 999 "
+        "              ELSE COALESCE(normalise_attempts, 0) END ASC, id ASC",
         (args.source,)).fetchall()
 
     # --raw-ids narrows to an explicit set BEFORE the prefilter, so a targeted
@@ -604,12 +661,45 @@ def main():
             print("  NOT pending (unchanged since last normalise, or wrong source): %s"
                   % ", ".join(str(i) for i in sorted(missing)))
 
+    # Parked rows: already decided against THIS exact content, so sending them
+    # again buys nothing and costs a call. They stay pending because nothing
+    # about them is settled - they are simply no longer in the queue. Both
+    # --raw-ids and --retry-parked bypass this, so a deliberate repair or a
+    # reconsidered prefilter is never blocked by a park.
+    parked_failed = parked_prefiltered = 0
+    if args.retry_parked:
+        print("--retry-parked: parking ignored; every pending row is in scope")
+    elif not args.raw_ids:
+        kept = []
+        for r in raw_rows:
+            attempts, attempt_hash = r[5], r[6]
+            same_content = attempt_hash is not None and attempt_hash == r[3]
+            if not same_content:
+                kept.append(r)              # never tried, or the posting changed
+            elif attempts == PREFILTER_PARK:
+                parked_prefiltered += 1
+            elif attempts >= args.max_attempts:
+                parked_failed += 1
+            else:
+                kept.append(r)              # tried, failed, still has attempts left
+        raw_rows = kept
+
     # §0a pre-filter for workable_search (see spec). Rows whose payload's
     # company slug is in --no-prefilter-for bypass the filter entirely.
+    #
+    # The decision is now RECORDED rather than re-derived every night: a
+    # prefiltered row is parked with attempts = PREFILTER_PARK against its
+    # current content_hash. It never cost a call and never will, but until
+    # 08-31 it also never settled, so all 1,166 of them counted towards
+    # "raw_jobs pending" for ever and made that number unreadable. Parking
+    # them means the pending count can actually reach zero. A posting later
+    # edited to mention South Africa changes its content_hash, which retires
+    # the park automatically.
     prefiltered = 0
     if args.source == "workable_search":
         bypass_slugs = {s.strip() for s in args.no_prefilter_for.split(",") if s.strip()}
         kept = []
+        prefilter_parks = []
         for r in raw_rows:
             try:
                 comp_title = (json.loads(r[2]).get("company") or {}).get("title", "")
@@ -620,9 +710,28 @@ def main():
                 kept.append(r)
             else:
                 prefiltered += 1
+                prefilter_parks.append((PREFILTER_PARK, r[3],
+                                     "prefiltered: no SA/worldwide wording", r[0]))
         raw_rows = kept
+        if prefilter_parks and not args.dry_run and not args.retry_parked:
+            db.executemany(
+                "UPDATE raw_jobs SET normalise_attempts=?, normalise_attempt_hash=?, "
+                "normalise_last_error=? WHERE id=?", prefilter_parks)
+            db.commit()
         print(f"Prefilter: skipped {prefiltered} rows with no SA/worldwide wording"
               + (f" (bypass: {args.no_prefilter_for})" if bypass_slugs else ""))
+
+    if parked_failed or parked_prefiltered:
+        print("Parked (not sent to the model): %d prefiltered, %d failed %d+ times"
+              % (parked_prefiltered, parked_failed, args.max_attempts))
+        print("  --retry-parked reconsiders them; an edited posting unparks itself")
+
+    # Keyed by raw id, for recording a failure on the right row after the
+    # pool drains: the content it failed on, and what it had already collected.
+    hash_by_id = {r[0]: r[3] for r in raw_rows}
+    attempts_by_id = {r[0]: (r[5], r[6]) for r in raw_rows}
+    # Back to the five-column rows _normalise_one() expects.
+    raw_rows = [r[:5] for r in raw_rows]
 
     if args.limit:
         raw_rows = raw_rows[:args.limit]
@@ -632,6 +741,9 @@ def main():
 
     rejected = []
     succeeded = []
+    transient_failures = 0      # quota/network - never counted towards parking
+    newly_parked = 0            # rows that hit --max-attempts on this run
+    failure_updates = []        # (raw_id, error), written in one batch at the end
     created_companies = 0
     looked_up = 0
     collisions = 0
@@ -650,6 +762,26 @@ def main():
                 rejected.append(result)
                 if len(rejected) <= 5:
                     print(f"  REJECT: [{result['source_uid']}] {result['error'][:100]}")
+                # Queue the failure to be recorded ON THE ROW once the pool
+                # has drained. Without a record a reject is invisible
+                # tomorrow: normalised_hash is stamped only on success, so a
+                # row that always fails looks exactly like one nobody has
+                # tried, and gets re-sent for ever.
+                #
+                # Deliberately NOT written here. An UPDATE on this connection
+                # inside the as_completed loop opens a write transaction that
+                # is held while worker threads are still writing companies on
+                # their own connections, and SQLite answers "database is
+                # locked" - which takes down the whole source's pass. Caught
+                # by the harness on the first run of this change.
+                #
+                # A transient error is not the row's fault and must never
+                # accumulate - see is_transient_error.
+                rid = result.get("raw_id")
+                if is_transient_error(result["error"]):
+                    transient_failures += 1
+                elif rid is not None:
+                    failure_updates.append((rid, result["error"][:300]))
             else:
                 succeeded.append(result)
                 m = result["job"].pop("meta", None) or {}
@@ -674,7 +806,14 @@ def main():
                 if args.dry_run:
                     continue
 
-                db.execute("UPDATE raw_jobs SET normalised_hash=? WHERE id=?", (content_hash, raw_id))
+                # Clearing the attempt record on success matters for the
+                # requeue paths (fix_ray_ai_source_uid.py clears
+                # normalised_hash to make the model re-decide): a row that
+                # once failed twice must not carry those two attempts into a
+                # future life as a fresh row.
+                db.execute("UPDATE raw_jobs SET normalised_hash=?, normalise_attempts=0, "
+                           "normalise_attempt_hash=NULL, normalise_last_error=NULL "
+                           "WHERE id=?", (content_hash, raw_id))
 
                 # (source, source_uid) is the real identity of a posting.
                 # raw_job_id is a local autoincrement that changes whenever the
@@ -768,6 +907,23 @@ def main():
                     db.commit()
                 print(f"  [{i+1}/{len(raw_rows)}] done, {len(succeeded)} ok, {len(rejected)} rejected")
 
+    # One batch, after every worker is done, so this never contends with
+    # a worker's own write. Attempts are counted against the content that
+    # failed, so an edited posting starts clean and no scraper needs to
+    # know parking exists.
+    if failure_updates and not args.dry_run:
+        batch = []
+        for rid, err in failure_updates:
+            chash = hash_by_id.get(rid) or ""
+            prev_n, prev_hash = attempts_by_id.get(rid, (0, None))
+            n = prev_n + 1 if (prev_hash == chash and prev_n > 0) else 1
+            if n >= args.max_attempts:
+                newly_parked += 1
+            batch.append((n, chash, err, rid))
+        db.executemany(
+            "UPDATE raw_jobs SET normalise_attempts=?, normalise_attempt_hash=?, "
+            "normalise_last_error=? WHERE id=?", batch)
+
     if not args.dry_run:
         db.commit()
 
@@ -776,8 +932,15 @@ def main():
     print(f"  Attempted: {len(raw_rows)}")
     print(f"  Succeeded: {len(succeeded)}")
     print(f"  Rejected:  {len(rejected)}")
+    if transient_failures:
+        print(f"    of which transient (quota/network, not counted): {transient_failures}")
+    if newly_parked:
+        print(f"  Newly parked (failed {args.max_attempts}x on this content): {newly_parked}")
     if prefiltered:
-        print(f"  Prefiltered out: {prefiltered}")
+        print(f"  Prefiltered out: {prefiltered}  (newly parked; no call spent)")
+    if parked_prefiltered or parked_failed:
+        print(f"  Already parked, skipped before dispatch: "
+              f"{parked_prefiltered} prefiltered + {parked_failed} failed")
 
     if rejected:
         reasons = {}

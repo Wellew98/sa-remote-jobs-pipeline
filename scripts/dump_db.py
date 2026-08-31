@@ -45,8 +45,14 @@ CURATED = ["companies", "specialties", "jobs", "job_countries", "job_skills"]
 # data/curated.sql) silently drops the attribution and the query-yield history
 # resets to nothing every time the cache misses. A column this file does not
 # know about does not exist as far as a rebuilt database is concerned.
+# normalise_attempts / normalise_attempt_hash / normalise_last_error added
+# 2026-08-31: how many times the model has failed on this exact content, and
+# why. Without them here a cold start forgets every park, re-sends rows already
+# proven to fail, and rebuilds the pile the parking exists to prevent.
 RAW_HASH_COLS = ["id", "source", "source_uid", "content_hash",
-                 "normalised_hash", "url", "scraped_at", "discovered_by"]
+                 "normalised_hash", "url", "scraped_at", "discovered_by",
+                 "normalise_attempts", "normalise_attempt_hash",
+                 "normalise_last_error"]
 
 
 def restore():
@@ -117,20 +123,63 @@ def main():
         # that way on the first green Actions run. A pending row is better left
         # out entirely - absent from the dump, the scraper sees it as new and
         # stores the real payload.
+        settled = ("normalised_hash IS NOT NULL "
+                   "AND normalised_hash = content_hash")
+        still_pending = ("(normalised_hash IS NULL "
+                         "OR normalised_hash != content_hash)")
+        # A PARKED row is a decision worth carrying across a cold start. It is
+        # pending - nothing about it is settled - but normalise_jobs.py has
+        # already spent its attempts on this exact content, or the prefilter
+        # ruled it out without spending any. Omitting it (what this file did
+        # until 08-31) means every cache miss resurrects rows proven to fail
+        # and rebuilds the pile from scratch.
+        #
+        # Safe to dump with payload='' for the same reason a settled row is:
+        # nothing reads it. A parked row is dropped from the queue BEFORE the
+        # prefilter parses any payload, and _normalise_one() has rejected an
+        # empty payload gracefully since the 08-24 ALX Africa crash. The
+        # explicit still_pending clause keeps the two SELECTs disjoint - a row
+        # written twice would fail the restore on raw_jobs' UNIQUE constraint.
+        parked = None
+        if "normalise_attempt_hash" in have_raw:
+            parked = ("normalise_attempt_hash IS NOT NULL "
+                      "AND normalise_attempt_hash = content_hash "
+                      "AND normalise_attempts != 0 "
+                      "AND " + still_pending)
+        where = settled if parked is None else "(%s) OR (%s)" % (settled, parked)
         for row in conn.execute(
-                "SELECT %s FROM raw_jobs WHERE normalised_hash IS NOT NULL "
-                "AND normalised_hash = content_hash"
-                % ",".join(f'"{c}"' for c in cols)):
+                "SELECT %s FROM raw_jobs WHERE %s"
+                % (",".join(f'"{c}"' for c in cols), where)):
             vals = ",".join(_lit(v) for v in row) + ",''"
             lines.append(f'INSERT INTO "raw_jobs" ({collist}) VALUES ({vals});')
             rows += 1
-        counts["raw_jobs (normalised)"] = rows
-        pending = conn.execute(
-            "SELECT count(*) FROM raw_jobs WHERE normalised_hash IS NULL "
-            "OR normalised_hash != content_hash").fetchone()[0]
+        counts["raw_jobs (dumped)"] = rows
+
+        def n(sql):
+            return conn.execute(
+                "SELECT count(*) FROM raw_jobs WHERE " + sql).fetchone()[0]
+
+        pending = n(still_pending)
         if pending:
-            print("  %-16s %d rows omitted (still pending; the scrapers refill "
-                  "them with real payloads)" % ("raw_jobs pending", pending))
+            # Three numbers, not one. The single "pending" figure was
+            # unreadable: on 2026-08-30 it said 1,811 while 1,166 of that was
+            # rows the prefilter will never send and can never settle. Only
+            # "never tried" can actually reach zero, so that is the number to
+            # watch - and it is the only one this file omits from the dump.
+            if parked is None:
+                print("  %-22s %d rows omitted (still pending; the scrapers "
+                      "refill them with real payloads)"
+                      % ("raw_jobs pending", pending))
+            else:
+                pf = n(still_pending + " AND normalise_attempt_hash = content_hash "
+                       "AND normalise_attempts < 0")
+                fa = n(still_pending + " AND normalise_attempt_hash = content_hash "
+                       "AND normalise_attempts > 0")
+                print("  %-22s %d rows omitted (never tried; the scrapers refill "
+                      "them with real payloads)"
+                      % ("raw_jobs to normalise", pending - pf - fa))
+                print("  %-22s %d prefiltered + %d failed (dumped, not re-sent)"
+                      % ("raw_jobs parked", pf, fa))
     else:
         print("  WARNING: raw_jobs not found - a cold start will re-normalise everything")
 

@@ -531,6 +531,34 @@ scraper-less legacy `source` strings)
   the true figure was **1,811 and growing**. The only place the number exists is
   the `raw_jobs pending N rows omitted` line in the run log. **A measurement
   that CANNOT return a non-zero answer is not evidence of zero.**
+- **A rejected row was retried for ever, and it jumped the queue.** Fixed
+  2026-08-31. `normalised_hash` is stamped only on success, the reject path
+  wrote nothing at all, and the pending SELECT had no `ORDER BY` — so SQLite
+  answered it from the `UNIQUE(source, source_uid)` index and `raw_rows[:250]`
+  handed the model the SAME failing rows first, every night. Proven in the run
+  logs, not inferred: `12efd992`, `36a0a1fd`, `3773dfaf`, `8083188` and
+  `8083207` were each rejected on 08-29 AND again on 08-30, and the reject
+  count went 15 -> 20 as the pile grew. `raw_jobs.normalise_attempts` /
+  `normalise_attempt_hash` / `normalise_last_error` now record it: three
+  deterministic failures against one content_hash parks a row. **Quota and
+  network errors never count** (`is_transient_error`) — free Gemini is metered
+  per model per day, so counting them would park hundreds of good rows after
+  one bad night. An edited posting changes its hash and unparks itself;
+  `--retry-parked` and `--raw-ids` bypass parking, and any deliberate requeue
+  must clear the columns the way `fix_ray_ai_source_uid.py` now does.
+- **The 1,166 'backlog' rows were never drainable.** The §0a prefilter dropped
+  rows without stamping anything, so they matched the pending query for ever:
+  the 1,811 reported on 08-30 was ~645 real rows plus 1,166 that could never
+  settle. The prefilter now parks its own decision (`normalise_attempts = -1`,
+  no call ever spent), and `dump_db.py` reports **three** numbers — never
+  tried, prefiltered, failed — and carries parked rows through a cold start.
+  **Only `raw_jobs to normalise` can reach zero; that is the one to watch.**
+- **Never write to the main connection inside the `as_completed` loop.** The
+  first cut of the attempt bookkeeping did, which holds a write transaction
+  open while worker threads write their own companies — SQLite answers
+  `database is locked` and the whole source's pass dies. Failures are batched
+  after the pool drains instead. A stubbed local harness caught it on the
+  first run; nothing about it is visible by reading the code.
 - **`ingest_runs` is not dumped, so a cold start silently disables a guard.**
   `dump_db.py`'s `CURATED` list is companies/specialties/jobs/job_countries/
   job_skills plus raw_jobs — `ingest_runs` is absent. `pipeline_guard`'s
@@ -625,13 +653,15 @@ Items 6-9 are blocked on him and are the ones that move readers.
    from 62; guide 3 renders at
    `/guides/how-to-spot-a-remote-work-scam-south-africa/` showing **998 / 275 /
    723**.
-2. **Drain the normalisation backlog.** 1,811 rows and was growing ~+400/run.
-   The 08-30 gates cut intake; if that is not enough, the next lever is
-   **load-balancing `llm_provider` instead of failing over** — ~14,900 free
-   requests/day currently sit idle and concurrent dispatch across the three
-   usable models is a legitimate ~3x. **Do NOT add a token aggregator:** tokens
-   were never the constraint (~2.8M clears the whole backlog against a
-   4-billion offer); wall-clock is.
+2. **Drain the normalisation backlog.** The 08-30 run reported 1,483, but
+   1,166 of that was prefiltered rows that could never settle — **the real
+   figure was ~317**, and at 250 a run against ~22 arriving it clears in about
+   two runs on its own. The 08-31 work (parking + the three-number report)
+   means the number in the log is now the drainable one. **Load-balancing
+   `llm_provider` is no longer needed for this** — it is headroom, worth
+   doing eventually, and it would only have re-failed the stuck rows 3x
+   faster. **Do NOT add a token aggregator:** tokens were never the
+   constraint; wall-clock is.
 3. **Tune the search phrases.** The yield report is decisive — `south africa`
    found 319 of 323 new rows and exhausts naturally; the other four phrases
    produced FOUR new rows between them. The report's own "raise budget" advice

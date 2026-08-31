@@ -113,6 +113,39 @@ def main():
         do("add raw_jobs.discovered_by",
            "ALTER TABLE raw_jobs ADD COLUMN discovered_by TEXT")
 
+    # --- Normalisation attempt bookkeeping (2026-08-31) -------------------
+    # A rejected row was indistinguishable from one never tried.
+    # normalise_jobs.py stamps normalised_hash only on success; the reject path
+    # wrote nothing at all, and the pending SELECT had no ORDER BY - so SQLite
+    # returned rows in UNIQUE(source, source_uid) index order and
+    # `raw_rows[:limit]` handed the SAME failing rows to the model first, every
+    # night, for ever. Proven in CI, not inferred: 12efd992, 36a0a1fd,
+    # 3773dfaf, 8083188 and 8083207 were each rejected on 08-29 AND again on
+    # 08-30, and the run's reject count went 15 -> 20 as the pile grew. Left
+    # alone the pile reaches NORMALISE_LIMIT and the run spends its entire
+    # budget re-failing the same rows while the log still says "Attempted: 250".
+    #
+    # normalise_attempt_hash is what makes parking safe: attempts are counted
+    # AGAINST one specific content_hash, so an edited posting is new material
+    # and gets a clean slate automatically - no scraper needs to know this
+    # exists. normalise_attempts = -1 is the prefilter's own park, kept
+    # distinct from a failure count because no LLM call was ever spent on it.
+    #
+    # Columns, never payload fields: content_hash is taken over the payload
+    # alone, so a new payload key marks all ~2,900 rows changed and recreates
+    # the 08-22->08-24 re-normalise deadlock (the discovered_by reasoning).
+    # All three are in dump_db.py's RAW_HASH_COLS or a cold start loses them.
+    rjc = cols(db, "raw_jobs") if "raw_jobs" in tables(db) else set()
+    if rjc and "normalise_attempts" not in rjc:
+        do("add raw_jobs.normalise_attempts",
+           "ALTER TABLE raw_jobs ADD COLUMN normalise_attempts INTEGER NOT NULL DEFAULT 0")
+    if rjc and "normalise_attempt_hash" not in rjc:
+        do("add raw_jobs.normalise_attempt_hash",
+           "ALTER TABLE raw_jobs ADD COLUMN normalise_attempt_hash TEXT")
+    if rjc and "normalise_last_error" not in rjc:
+        do("add raw_jobs.normalise_last_error",
+           "ALTER TABLE raw_jobs ADD COLUMN normalise_last_error TEXT")
+
     # --- H2: the platform pulse -------------------------------------------
     # Platforms get a page, not a job feed, so the page needs a live signal
     # that the platform is actually running. platform_pulse.py writes these.
