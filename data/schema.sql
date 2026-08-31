@@ -64,7 +64,7 @@ CREATE TABLE raw_jobs (
   source_uid TEXT NOT NULL,
   content_hash TEXT NOT NULL,
   payload TEXT NOT NULL,
-  scraped_at TEXT NOT NULL, url TEXT, normalised_hash TEXT, discovered_by TEXT,
+  scraped_at TEXT NOT NULL, url TEXT, normalised_hash TEXT, discovered_by TEXT, normalise_attempts INTEGER NOT NULL DEFAULT 0, normalise_attempt_hash TEXT, normalise_last_error TEXT,
   UNIQUE(source, source_uid)
 );
 CREATE TABLE specialties (
