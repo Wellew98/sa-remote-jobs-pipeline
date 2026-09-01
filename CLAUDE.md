@@ -198,15 +198,24 @@ Reconciled 2026-09-01, end of session; verification pass the same afternoon
 folded the link-check retune and the students guide out to pipeline-traps §4
 and plan.md (both confirmed live). A second pass shipped the `worth_storing()`
 description check (`SA_TERMS` only, `GLOBAL_TERMS` unchanged — full finding
-in pipeline-traps §5) — **check `data/runs.md`'s next `workable_search`
-stored count against the ~140/night baseline before trusting it worked as
-measured.** A third pass folded the old items 2 and 14 out: schema.md's
+in pipeline-traps §5) — **confirmed working 09-01 on run `33530614139`**:
+`workable_search` stored rose 1 → 17 against the same-day pre-fix baseline
+(1995 fetched | 1 stored | 1090 unchanged), `unchanged` barely moved
+(1090→1092), normalise backlog still drained to 0, whole run finished in
+51m58s against the 120-min cap. No sign of the 08-22 deadlock shape.
+A third pass folded the old items 2 and 14 out: schema.md's
 `directApply`/`employmentType`/`baseSalary`/duplicate-description findings were
 all already resolved in code (confirmed live), and `BreadcrumbList` — the one
 real gap, on the 8 platform-category pages and 4 guide pages, 0/8 and 0/4, not
 the "category-slug pages" the old wording named — is now fixed and confirmed rendering one well-formed block per page in a local
-build (`1695c83`, pushed) — **not yet deployed**, check it live after the next
-build. **Detail for every item is in `plan.md`.** Wellington's steer,
+build (`1695c83`, pushed) — **not yet deployed**, a `--build-only` run
+(`33532963783`) is queued behind an already-running full run (`33530614139`)
+to confirm both this and the `worth_storing()` fix live; neither had
+finished as of this reconciliation. A fourth pass closed item 2 (HireSava
+checked, decided page-only, `f683075`) and is mid-way through item 4: H-2
+and an M-1 pilot (Somewhere) are coded and smoke-tested locally but **not
+yet committed** — a real screenshot is still needed before this counts as
+done. **Detail for every item is in `plan.md`.** Wellington's steer,
 2026-08-30: **traffic acquisition ahead of housekeeping.**
 
 **`paid online surveys south africa`** (1,900/mo, KD 0) stays open as a
