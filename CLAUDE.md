@@ -83,38 +83,58 @@ World's first pass). **Identical evidence repeated across rows is the tell.**
 
 ---
 
-## STATE (verified 2026-08-30 against the bot's own snapshot)
+## STATE (verified 2026-09-01 against the bot's snapshot and CI run `33421937977`)
 
-- **The nightly pipeline runs, but its margin is thin.** The 2026-08-29 run
-  took **1h36m against `timeout-minutes: 120`** — up from ~31 minutes — leaving
-  24 minutes of headroom. 77 of those 96 minutes were three stages: normalise
-  `workable_search` (27m), normalise `greenhouse_infuse` (27m, for ZERO
-  published jobs) and `classify_categories` (23m). The 08-30 gates should
-  return ~27m of that. **A cancelled run saves no cache, which is the
-  08-22->08-24 deadlock, so runtime is a correctness issue and not just speed.**
+- **The nightly pipeline runs, and its margin is no longer thin.** The
+  2026-08-31 run took **45m33s against `timeout-minutes: 120`** — 1h36m on
+  08-29, 59m56s on 08-30, 45m33s now — leaving **74 minutes of headroom**. The
+  08-30 discovery gates and the 08-31 parking work did exactly what they were
+  meant to. **A cancelled run saves no cache, which is the 08-22->08-24
+  deadlock, so runtime stays a correctness question and not just a speed one.**
   It scrapes, builds and pushes `site-output/` on its own. **Read state from the
   bot's snapshot (`git show origin/main:data/curated.sql`), never from the local
   `jobs.db`, which is always behind. Never build from the local DB and push.**
-- **998 published jobs across 82 companies with listings** (plus 350 company
-  records with no jobs — the platform pages), 432 company records in total.
+- **1,109 published jobs across 84 companies with listings** (plus 255 company
+  records with no jobs — the platform pages), **463 company records in total**.
+  The 08-31 build rendered 2,375 HTML pages: 1,106 job pages, 116 company pages,
+  26 category pages, 4 guides. Its smoke test saw 1,057 job URLs live.
   Freshness tiers are in PIPELINE below.
-- **THE NORMALISATION BACKLOG IS 1,811 ROWS AND WAS GROWING** — 1,206 -> 1,312
-  -> 1,355 -> 1,811 over four runs. Cause is arithmetic: two scrapers write into
-  `source='workable_search'` (the keyword sweep, 323 stored, and the per-company
-  refresh, 216) = 539 a run against a `NORMALISE_LIMIT` of 250 that is **per
-  SOURCE, not per scraper**. Gates added 08-30 attack the intake; the number to
-  watch is in the run log, NOT in `curated.sql` (see the trap below).
-- **191 published jobs have never once been link-checked** (`link_status IS
-  NULL`), up from 51, because intake now outruns the per-host budget. 62
-  published jobs have no category, up from 26.
-- **FIVE commits are pushed and have NEVER run in CI** — `77ecaba` (INFUSE
-  location gate), `83f3441` (RAY AI live-set identity), `2a58fc5` (discovery
-  gate on the keyword sweep), `3032487` (guide 3 + the footer's false claim),
-  and site-repo `5f3b0c05` (the CSS, already deployed and verified live).
-  Verifying them on the next run is open item 1. The 08-29 pair (`09ad6e1`,
-  `cea576e`) DID run and all five of their checks passed. Five jobs were confirmed dead-but-published when
-  the link gate was fixed (Chemin, Cloudlinux x2, ReWorks, TydeCo); they should
-  retire themselves over two runs via the two-strike rule rather than by hand.
+- **THE NORMALISATION BACKLOG IS DRAINED — 179 rows — and the number finally
+  means something.** It read 1,811 on 08-30, but 1,166 of that was prefiltered
+  rows that could never settle, so the true figure was never what was reported.
+  The 08-31 parking work split the report into three numbers, only one of which
+  is drainable: the run logged `raw_jobs to normalise 179` (never tried)
+  alongside `1166 prefiltered + 36 failed` parked. **179 is the number to watch,
+  it is in the run log and NOT in `curated.sql`** (see the trap below).
+- **258 published jobs still have no link verdict** (`link_status IS NULL`),
+  up from 191 — **the one figure moving the wrong way**, because intake still
+  outruns the per-host budget. The snapshot says 294 rather than 258 because
+  `dump_db` runs at step 4b, before the build's link gate writes verdicts back;
+  258 is the post-run figure from the build log. **Categories recovered:** 18
+  published jobs have no category, down from 62, against a target under 10, and
+  `classify_categories` spent 85 calls of a 560 budget instead of exhausting it.
+- **All five commits that had never run in CI have now run, and every check
+  passed.** `77ecaba` (INFUSE location gate) — `Location gate: ON | in scope 6
+  of 382`, 0 stored, 376 dropped as other-country. `83f3441` (RAY AI live-set
+  identity) — `ray_ai 5 | 0 | 5 | 0 | ok`, unpublished back to zero, and
+  `/companies/ray-ai/` shows 2 live roles rather than none. `2a58fc5` (discovery
+  gate on the keyword sweep) — `dropped off-topic: 347`. `3032487` (guide 3 +
+  the footer's false claim) — the guide renders 200. Site-repo `5f3b0c05` (the
+  CSS) was already deployed and is confirmed live. **Open item 1 is closed.**
+  The five jobs confirmed dead-but-published on 08-29 (Chemin, Cloudlinux x2,
+  ReWorks, TydeCo) are retiring on the two-strike rule as intended: the 08-31
+  run unpublished 2 more, and 1 published job now sits on a dead-link streak.
+- **ONE commit is pushed nowhere and has never run in CI: `8bf7be7`.** It
+  retitles `/companies/` and the 8 category pages to job-seeker intent and adds
+  `/outsourcing-to-south-africa/`. It sat **uncommitted on the work machine**
+  from 2026-08-31 until the 09-01 housekeeping pass found it, which is why the
+  live site still reads "Companies Hiring Remote Workers in South Africa" and
+  `/outsourcing-to-south-africa/` still 404s. **Verify on the first run after it
+  is pushed:** `/companies/` title reads "Companies That Hire South Africans for
+  Remote Work" and its H1 "Who hires South Africans for remote work"; **8** pages
+  carry "You Can Join From South Africa" and **0** still say "Hiring South
+  Africans"; `/outsourcing-to-south-africa/` returns 200, is in `sitemap.xml`,
+  is linked from `/companies/`, and `grep '\$[0-9,]*'` on it returns nothing.
 - **36 companies hold the platform content floor** (`platform_category` set),
   spanning 8 of 9 named categories. Agencies: Somewhere, Assist World,
   VirtuHire, Hire Hangar, Cherry Assistant, Hire Overseas, Remote Raven, RAY
@@ -198,11 +218,19 @@ World's first pass). **Identical evidence repeated across rows is the tell.**
   platform needs `--only <slug>` the first time or it renders initials forever.
 - 92 orphan jobs (company_id pointing at deleted companies). Pre-existing, none
   published.
-- **Repos.** `sa-remote-jobs` (public) is `site-output/` → Cloudflare, head
-  `e711a2a3` **(pushed by the bot, not by this machine)**.
-  `sa-remote-jobs-pipeline` (**private**) is the code + `data/curated.sql`,
-  head `cbf458b`. Private because that dump is the whole curated database —
-  the asset is the data, not the code.
+- **Repos** (re-read 2026-09-01). `sa-remote-jobs` (public) is `site-output/`
+  → Cloudflare, head **`b6f8a34b8`** "Auto-update 2026-08-31" **(pushed by the
+  bot, not by this machine)**. `sa-remote-jobs-pipeline` (**private**) is the
+  code + `data/curated.sql`, origin head **`537aa62`**, local `main` one commit
+  ahead at **`8bf7be7`, unpushed**. Private because that dump is the whole
+  curated database — the asset is the data, not the code.
+  **Both working copies are on their one real branch and clean.** The 09-01 pass
+  deleted two dead session branches: `hermes/batch-2026-08-26` (pipeline, fully
+  merged) and `hermes/css-batch-2026-08-26` (site, at `c2abeed8` — its CSS had
+  already reached production inside `5f3b0c05`, verified selector by selector
+  before deleting; `git reflog` still has it). The site checkout had been left
+  on that branch **10 commits behind production**, which is how the 08-31 session
+  came to report live CSS as missing.
 
 ---
 
@@ -219,16 +247,21 @@ migrate_db -> migrate_legacy_sources (0b)
   -> git push -> Cloudflare
 ```
 
-**Company freshness is three tiers, not one** (recounted 2026-08-30 against the
+**Company freshness is three tiers, not one** (recounted 2026-09-01 against the
 bot's own snapshot). **13 companies have a dedicated daily scraper** in
-`COMPANY_SCRAPERS` — Somewhere (430 jobs), Assist World (93), VirtuHire (93),
-Hire Hangar (71), Cherry Assistant (21), Hire Overseas (12), Scalesource (4),
-Welo Data (3), ALX Africa (1), Lionbridge (2), 5CA (1), plus INFUSE (0 — see
-below) and **RAY AI, which is at 0 published because it was unpublishing its own
-jobs nightly; fixed in `83f3441`, unverified in CI**. **61 companies arrive via
-the Workable search** and are re-confirmed daily by
-`scrape_workable_companies.py`. **350 company records have no jobs at all** —
+`COMPANY_SCRAPERS` — Somewhere (429 published), Assist World (96), Hire Hangar
+(71), VirtuHire (32, down from 93 — worth a look), Cherry Assistant (20), Hire
+Overseas (12), **RAY AI (5, recovered from 0 — `83f3441` verified in CI on
+08-31)**, Scalesource (4), Welo Data (3), Lionbridge (3), ALX Africa (1), 5CA
+(1), plus INFUSE (0 — see below). **71 companies arrive via the Workable
+search** (432 published jobs between them) and are re-confirmed daily by
+`scrape_workable_companies.py`. **255 company records have no jobs at all** —
 the hand-researched platform pages, refreshed by nobody.
+
+**One published row still sits on the legacy source `lever.co/lionbridge`.** It
+is the duplicate Lionbridge URL open item 14 expected to age out "around 01
+September". As of 2026-09-01 it has not. Check it, and if `last_seen_at` is
+being stamped by nothing, retire it rather than waiting another 21 days.
 
 **INFUSE is deliberately near-zero, not broken.** Its board is country-by-
 country and only 6 of 387 postings name South Africa; the location gate in
@@ -622,6 +655,27 @@ scraper-less legacy `source` strings)
   Editorial copy in `build_site.py` is subject to the same evidence standard as
   `guides_content.py` — **grep the templates, not just the guides**, when
   auditing what the site claims.
+- **A stale local checkout is not a neutral inconvenience — it manufactures
+  false diagnoses.** On 2026-09-01 the `site-output/` working copy was sitting
+  on `hermes/css-batch-2026-08-26`, **10 commits behind `origin/master`**, with
+  a `git status` showing ` M assets/style.css` that was **only CRLF vs LF**.
+  Reading state from that checkout is what produced the 08-31 session's report
+  that the site's CSS was not live, when the deployed stylesheet had served it
+  for days. The same shape in the pipeline repo left a fully-merged
+  `hermes/batch-2026-08-26` lying around. **Before reading anything from a
+  working copy, check what branch it is on and how far behind its remote it is**
+  — `git rev-list --count HEAD..origin/<branch>`. And prove content claims with
+  hashes, not with `git status`: `git show origin/master:path | tr -d '' |
+  sha1sum` against the same on the working file settles CRLF noise in one line.
+- **Work that is finished, screenshotted and documented can still be invisible,
+  because nobody ran `git commit`.** `8bf7be7` — the `/companies/` retitle and
+  the whole `/outsourcing-to-south-africa/` page, built on paid DataForSEO
+  measurement — sat uncommitted in the working tree from 08-31 to 09-01. CI
+  builds from `origin/main`, so uncommitted work is not "not deployed yet", it
+  is one `git checkout -- .` from gone. The site-repo commit `c2abeed8` says the
+  same thing about CSS in its own message. **End a session by reading
+  `git status` in BOTH repos and either committing or deliberately discarding
+  every line it prints.**
 - **Check a guide's claims against the DB before wiring it, including the ones
   that sound like boilerplate.** Guide 3 asserted "no legitimate platform on
   this site charges applicants anything" — contradicted by our own Upwork
@@ -634,34 +688,36 @@ scraper-less legacy `source` strings)
 
 ## OPEN, IN PRIORITY ORDER
 
-Last reconciled 2026-08-30. See `plan.md` for detail. **Completed items are not
+Last reconciled 2026-09-01. See `plan.md` for detail. **Completed items are not
 listed here** — the lesson from each lives in HARD-WON DETAILS or RULES above.
 
 **Wellington's steer, 2026-08-30: traffic acquisition ahead of housekeeping.**
 Items 6-9 are blocked on him and are the ones that move readers.
 
-1. **VERIFY THE 2026-08-30 WORK ON THE NEXT RUN.** Five commits are pushed and
-   have never executed in CI: `77ecaba` (INFUSE location gate), `83f3441` (RAY
-   AI live-set identity), `2a58fc5` (discovery gate on the keyword sweep),
-   `3032487` (guide 3 + the footer claim), and site-repo `5f3b0c05` (CSS,
-   already deployed and verified live). Check, in order: every source still `ok`
-   in `data/runs.md`; **`raw_jobs pending` falls below 1,811** — that number is
-   ONLY in the run log, `curated.sql` can never show it; `greenhouse_infuse`
-   stores ~6 not ~373; the sweep prints a non-zero `dropped off-topic`; **RAY AI
-   is back above zero published**; `classify_categories` reports
-   `Calls spent: N of <budget>` instead of exhausting it and `NULL in DB` falls
-   from 62; guide 3 renders at
-   `/guides/how-to-spot-a-remote-work-scam-south-africa/` showing **998 / 275 /
-   723**.
-2. **Drain the normalisation backlog.** The 08-30 run reported 1,483, but
-   1,166 of that was prefiltered rows that could never settle — **the real
-   figure was ~317**, and at 250 a run against ~22 arriving it clears in about
-   two runs on its own. The 08-31 work (parking + the three-number report)
-   means the number in the log is now the drainable one. **Load-balancing
-   `llm_provider` is no longer needed for this** — it is headroom, worth
-   doing eventually, and it would only have re-failed the stuck rows 3x
-   faster. **Do NOT add a token aggregator:** tokens were never the
-   constraint; wall-clock is.
+1. **PUSH `8bf7be7` — a whole session's SEO work is committed but unpushed.**
+   Found by the 2026-09-01 housekeeping pass sitting **uncommitted** on this
+   machine since 08-31. It retitles `/companies/` and the 8 category pages to
+   job-seeker intent and adds `/outsourcing-to-south-africa/`, all of it built
+   on measured Search Console + DataForSEO demand, and **none of it is live**:
+   the site still reads "Companies Hiring Remote Workers in South Africa" and
+   the new URL 404s. It ships on the first nightly run after the push. Verify
+   then: `/companies/` title reads "Companies That Hire South Africans for
+   Remote Work", H1 "Who hires South Africans for remote work"; **8** pages
+   carry "You Can Join From South Africa" and **0** still say "Hiring South
+   Africans"; `/outsourcing-to-south-africa/` is 200, in `sitemap.xml`, linked
+   from `/companies/`, and `grep '\$[0-9,]*'` on it returns nothing.
+   *(The 08-30 five-commit verification that used to sit here is DONE — all
+   five ran in CI on 08-31 and every check passed. See STATE.)*
+2. **The link-verdict backlog is the figure moving the wrong way: 258 published
+   jobs have never been link-checked**, up from 191 on 08-30 and 51 on 08-29.
+   Intake outruns the per-host budget. This is not cosmetic — `3032487` had to
+   remove the footer's "every apply link checked before publishing" precisely
+   because it was false, and it stays false while this climbs. The lever is
+   VOLUME, not spacing. Consider raising `LINK_CHECK_BUDGET_SECONDS` now that
+   the run has **74 minutes of headroom** rather than 24.
+   *(The normalisation backlog that used to sit here is DRAINED — 179 rows.
+   Do NOT add a token aggregator: tokens were never the constraint, wall-clock
+   was, and load-balancing `llm_provider` is now headroom rather than a need.)*
 3. **Tune the search phrases.** The yield report is decisive — `south africa`
    found 319 of 323 new rows and exhausts naturally; the other four phrases
    produced FOUR new rows between them. The report's own "raise budget" advice
@@ -679,9 +735,15 @@ Items 6-9 are blocked on him and are the ones that move readers.
 5. **Referral codes go on all outbound links** (Wellington, 2026-08-22). **2 of
    36** floored platforms carry one — AfterQuery and Mercor. He supplies every
    code; never sign him up for anything.
-6. **WELLINGTON: read Google Search Console.** Live since ~08-25, so there is
-   real data. Everything below it is currently ranked by reasoning rather than
-   by what is actually getting impressions — this reorders the list.
+6. **WELLINGTON: request indexing on the four brand pages**, ~15 min in the
+   Search Console UI, no code. `/companies/somewhere/`, `/companies/upwork/`,
+   `/companies/telus-digital/`, `/companies/virtuhire/` — about 6,900 searches
+   a month at difficulty 0–3 sit behind pages Google has not read. Use the UI,
+   **not** the Indexing API, which is restricted to JobPosting pages.
+   *(Reading Search Console itself is DONE, 08-31. It found that all 20
+   "employer" queries were a scraper, not buyers — 17 of 20 have no measurable
+   volume — and that finding is what `8bf7be7` in item 1 acts on. Full evidence
+   in `seo/findings/queries.md`.)*
 7. **WELLINGTON: Bing Webmaster Tools**, ~15 min. Last open Phase 0 item. Also
    feeds ChatGPT search, and `robots.txt` already allows the citation crawlers.
 8. **WELLINGTON: Facebook groups.** plan.md is blunt that on a young domain with
@@ -700,7 +762,7 @@ Items 6-9 are blocked on him and are the ones that move readers.
 13. **Phase 5.6 visible breadcrumbs and 5.7 "similar roles"** (16 of 60 sampled
     job pages). JSON-LD breadcrumbs are already at 114/114 and 60/60.
 14. **Small, unchanged:** 92 orphan jobs (company_id pointing at deleted
-    companies, none published); 8 of 998 published jobs get no `JobPosting`
+    companies, none published); 8 of 1,109 published jobs get no `JobPosting`
     markup because their description is under 300 chars, which is correct
     behaviour; the rasterised icons have opaque white corners (`favicon.ico` is
     what Google and bookmarks use — but `apple-touch-icon.png` must STAY opaque
