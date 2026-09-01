@@ -181,6 +181,18 @@ thing to check.
 - **The link gate filters at build time and writes nothing back.** A job with a
   dead apply link keeps `is_published=1` and just stops rendering, so **the DB
   count and the live page count legitimately differ.**
+- **A gate can max out its own cap and still be the thing that's broken.**
+  09-01: the 40-link `jobs.workable.com` cap was fully used, at the widened
+  3.0s spacing, and 14 of 41 requests to the two Workable hosts still came
+  back UNREACHABLE — while the whole sweep finished in 378 of its 480s budget.
+  Two auto-generated "raise the budget" signals (the time ceiling, the
+  per-host cap) both pointed at the wrong lever: neither was exhausted,
+  Workable was throttling *inside* both of them. **Read the actual
+  Alive/Dead/Unreachable ratio before trusting a truncation message** -
+  raising a cap that's already tripping the limit just buys more 429s, not
+  more verdicts. Tried: widened spacing 3.0s -> 5.0s, budget 480 -> 900s to
+  give it room. Unverified as of 09-01 - check the next run's ratio before
+  touching this again.
 
 ## 5. Discovery reporting
 
@@ -204,6 +216,32 @@ thing to check.
   `FETCH FAILED - not a real zero`, and any failed query marks the run
   `degraded`, which makes `expire_jobs.py` skip the source — **a throttled pass
   must never be read as "these jobs closed".**
+- **`autoAppliedFilters` in Workable's search response is always `{}` - checked
+  live 09-01 across several queries, including one returning 1,174 results.**
+  A working `location=` parameter DOES exist and does filter server-side, but
+  it filters on the job's own stored location, not on who may apply - feeding
+  it "South Africa" mostly returns on-site/hybrid SA-domestic roles (Rule 2
+  rejects nearly all of them) and misses the entire foreign-based-but-open
+  class of listing this scraper exists to find. **Neither is a shortcut past
+  the five-phrase discovery engine.**
+- **`worth_storing()` only ever reads a candidate's `title` and `department`,
+  never its `description` - even though the scraper already fetches the full
+  description for free.** That is very likely the whole reason `south africa`
+  performs (5,400+/mo worth of postings that mention the country tend to name
+  it in the title, since a recruiter hiring specifically for SA writes
+  "Customer Success Manager - South Africa") while `work from anywhere` /
+  `remote worldwide` / `remote emea` return almost nothing (a company writing
+  "open to candidates working from anywhere" says so in the description,
+  never the title). Measured live against Workable's public API, no LLM cost:
+  `work from anywhere`'s first page had 0 of 17 remote candidates pass today;
+  **12 of 17 (70%) would pass if description text were checked too.**
+  Extending the check is NOT free, though - `GLOBAL_TERMS` is broad
+  ("worldwide", "anywhere", "emea") and a much bigger text surface plausibly
+  means much higher false-positive volume, all of it costing a normalise call
+  before Rule 1's verbatim-quote check throws each one away. That is the
+  exact shape of the 2026-08-22->08-24 CI deadlock. **Needs a real volume
+  measurement against a page budget before this ships** - not shipped as of
+  09-01 on the strength of a 20-row sample.
 
 ## 6. Build and render — two builders, one URL shape
 
@@ -248,6 +286,43 @@ thing to check.
   "smaller" than `.ent-grid` at the same 3 columns, because the card had a
   heading and one line against a logo, badges, description and footer stat.
   **Measure rendered height; do not assume parity from matching CSS.**
+- **A hard `[:150]` slice with no word-boundary check ships as a broken meta
+  description, and it takes a live SERP-style read to notice.** Four call
+  sites did this - job card teaser, job-page meta description (double-sliced:
+  once at `meta_desc[:150]`, again after concatenating a title/company prefix
+  in front of it), company/platform page description - and it shipped
+  "...into full-time remote roles at US compan" and "...on their own jobs
+  page; cl" live on Cherry Assistant's and Somewhere's own pages. Fixed with
+  one `trunc_meta()` helper beside `esc()` (word-boundary cut, real "…") and
+  every `[:150]` site pointed at it instead of re-implementing the cut
+  locally. The job-page site was also doing two truncations where one was
+  needed - truncate the final assembled string once, not each ingredient
+  separately.
+- **`jobs.last_seen_at` looks like a content-change timestamp and is not
+  one.** The sitemap's per-URL `lastmod` reads it, and a code comment calls it
+  "the only honest 'last changed' date a job page has" - but `mark_seen()`
+  stamps it every night a source's scrape still finds the job listed, whether
+  or not anything about the row changed. Since the nightly run reconfirms
+  nearly every published job on nearly every successful run, `last_seen_at`
+  moves to today for nearly all of them nearly every night - the identical
+  practical failure a 2026-08-25 fix (switching lastmod off the build clock)
+  believed it had closed. `jobs` has no column that actually marks when a
+  row's content last differed from what was stored before. A real fix needs
+  one, set by the normaliser only when `content_hash` changes, plus the usual
+  `dump_db.py` column-list update - not attempted as of 09-01, on purpose:
+  lastmod is a signal Google already treats as a hint at best, a poor
+  effort-to-value trade next to the pipeline's write-path risk.
+- **A manual edit to `companies` must be verified against the LIVE snapshot,
+  never the local `jobs.db`.** Adding one company row (Lemon.io, 09-01) the
+  naive way - edit local `jobs.db`, run `dump_db.py` - would have dumped
+  whatever stale state the local db happened to be in over the top of
+  `curated.sql`, silently reverting every row the nightly bot has added since
+  that local db was last synced. The safe sequence: rebuild a fresh db from
+  `origin/main`'s current `curated.sql`/`schema.sql` (the same restore path
+  the bot's own cold start uses), apply the edit there, dump, and diff the
+  result against `origin/main` before committing - a one-row edit should
+  produce a one-line diff. If it doesn't, something regressed and the dump is
+  not safe to commit.
 
 - **`fetch_logos.py` silently skips any tier-B company with zero jobs**, so a
   newly added platform page renders initials for ever unless you run it once

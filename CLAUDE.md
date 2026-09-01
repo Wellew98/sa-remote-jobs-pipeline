@@ -83,7 +83,8 @@ near-identical across rows, the model is quoting a field *we* synthesised.
 
 ---
 
-## STATE — headline only (2026-09-01, CI run `33421937977`)
+## STATE — headline only (2026-09-01, CI run `33421937977`; newer run in
+flight, see below)
 
 **Read state from the bot's snapshot (`git show origin/main:data/curated.sql`),
 never from the local `jobs.db`, which is always behind. Never build from the
@@ -92,27 +93,27 @@ local DB and push.** Full detail and history in `plan.md`.
 | | |
 |---|---:|
 | Published jobs / companies with listings | **1,109 / 84** |
-| Company records (255 with no jobs — platform pages) | **463** |
+| Company records (255 with no jobs — platform pages) | **464** |
 | Nightly run time against a 120-min cap | **45m33s** |
 | Normalise backlog (drainable) | **179** |
 | Published jobs never link-checked | **294** ↑ |
 | Published jobs with no category | **18** |
-| Companies with the platform content floor | **36** |
+| Companies with the platform content floor | **37** |
 
 - **Repos.** `sa-remote-jobs` (public) = `site-output/` → Cloudflare on push to
   `master`. `sa-remote-jobs-pipeline` (**private**) = code + `data/curated.sql`;
   private because that dump is the whole curated database. The asset is the
   data, not the code.
-- **294 never-checked links is the one figure moving the wrong way** (258 on
-  08-31, 191 on 08-30, 51 on 08-29). The footer claim depends on it — top item
-  on OPEN, and the fix it names for 09-01 is unverified.
-- **`8bf7be7` is verified live**, checked directly 2026-09-01: `/companies/`,
-  `/ai-training/` and `/outsourcing-to-south-africa/` all match. The
-  09-01 workflow_dispatch run that built it (`33482914859`) reported FAILURE,
-  but only the data-snapshot push failed, on a race with a concurrent human
-  push to main — the site build and deploy steps both succeeded. Fixed in
-  `d37f43b` (rebase before push); trap recorded in pipeline-traps. **A red run
-  does not mean a bad deploy — read which step failed first.**
+- **A full run (`33517113733`) is in flight as of 2026-09-01 14:03 UTC**,
+  triggered from a deliberately cleared cache so it cold-starts from the
+  `curated.sql` just pushed rather than silently reusing a stale one. It
+  carries the link-check retune, the students guide, the entry-level relabel
+  and the Lemon.io record. **Every figure in this table predates it — re-read
+  this section once it completes**, and check `data/runs.md` for the actual
+  result rather than assuming the run succeeded.
+- `8bf7be7`'s live-verification and the push-race fix (`d37f43b`) are fully
+  resolved; detail lives in git history and pipeline-traps §8, not worth a
+  STATE line anymore.
 
 ---
 
@@ -189,121 +190,73 @@ All code in `scripts/`; `ls scripts/` names them. Root holds `CLAUDE.md`,
 
 ## OPEN, IN PRIORITY ORDER
 
-Reconciled 2026-09-01 (`8bf7be7`'s verification closed out same day — see STATE).
-**Detail for every item is in `plan.md`.** Wellington's steer, 2026-08-30:
-**traffic acquisition ahead of housekeeping.**
+Reconciled 2026-09-01, end of session. **Detail for every item is in
+`plan.md`.** Wellington's steer, 2026-08-30: **traffic acquisition ahead of
+housekeeping.**
 
-1. **The link-check backlog needed a different fix than first assumed.** ~294
-   jobs have never been checked (up from 258, 191, 51). The 08-31 run maxed its
-   40-link `jobs.workable.com` cap at 3.0s spacing and still got 14 of 41 back
-   UNREACHABLE, while finishing in 378 of its 480s budget — neither the time
-   ceiling nor the per-host cap was the real constraint; Workable was already
-   throttling inside them. **Tried 2026-09-01, unverified:** widened Workable
-   spacing to 5.0s and raised the budget to 900s to give the slower pace room
-   (`build_site.py:795,811-812`). Read the next run's Alive/Dead/Unreachable
-   line before touching this again — unchanged unreachable fraction means the
-   block isn't rate-based and this did nothing. Detail in plan.md.
-2. **Cherry Assistant and Somewhere: indexed, but not competitive, and the gap
-   is authority, not on-page work.** Both pages are `Submitted and indexed`
-   (checked directly 2026-09-01 via GSC URL Inspection) — the "get both
-   indexed" half of this item is done. But Search Console shows why they
-   aren't winning: 90 days of data, zero impressions for `somewhere jobs`,
-   and `cherry assistant` variants sitting at position 20-48 on 1-2
-   impressions total. `cherry assistant` ran 5,400/mo average to **27,100 last
-   month (+515%)**; `somewhere jobs` 2,400 to **8,100 (+1,355%)**, both
-   verified against a live SERP where bebee/myjobmag/careerjet hold most of
-   the remaining slots. **No on-page fix reaches this** — it needs backlinks
-   and off-site signal — Bing Webmaster Tools and Facebook groups below, and
-   roadmap 7.6 (digital PR) — not more content here. One real on-page bug
-   found and fixed in passing: the meta-description item below. Detail in
-   plan.md MEASURED DEMAND.
-3. **Five of the six keywords this item named are one authority-gated cluster,
-   not five content gaps — live-SERP-checked 2026-09-01, don't build five
-   pages.** `online jobs south africa`, `work from home jobs south africa`,
-   `remote work south africa`, `part time online jobs south africa` and `entry
-   level remote jobs south africa` all return the SAME competitor set: Indeed,
-   LinkedIn, Pnet, CareerJunction, Careers24, SimplyHired, plus
-   `remoterecruitment.co.za` and two niche players already outranking us
-   (remote4africa.com, remoteafrica.io). Building near-duplicate pages into
-   that cluster risks cannibalising each other for a fight we can't win without
-   backlinks — the same problem as item 2, not a content fix. **One real
-   exception: `online jobs for students south africa`** (390/mo, KD 3) — the
-   SERP rewards editorial curation (a stale 2023 FundiConnect listicle still
-   ranks), which is what this site can actually do: recommend our own
-   verified, entry-level and part-time-friendly platforms by name. **Built
-   09-01, awaiting your review before it ships** — a new guide in
-   `guides_content.py`, ten already-verified platforms, nothing new
-   researched. Test-built and screenshotted clean, not yet run through a real
-   pipeline build or deployed. **`paid online surveys south africa`
-   (1,900/mo, KD 0) is a supply gap, not a content one** — the site has zero
-   survey platforms researched at all; skipped for now, stays open. Detail in
-   plan.md.
-4. **Done 09-01, not yet deployed.** The 7 entry-level pages' visible label
-   changed "Entry-Level" → "No Experience Needed" at the single shared
-   definition (`CATEGORY_SLICE_DEFS` in `build_site.py`), so H1, title, meta
-   description and breadcrumb all moved together. URL slug (`/entry-level/`)
-   left untouched — these pages are already indexed and changing it would need
-   redirects for no reason. Test-built and screenshotted clean. Theme is
-   ~1,780/month, not the ~5,900 first claimed.
-5. **`lastmod` still carries no signal, and the 08-25 fix didn't fix it —
-   read before attempting this again.** It reads `jobs.last_seen_at`, dated
-   "the only honest date a job page has", but `last_seen_at` is stamped every
-   time the nightly scrape re-confirms a job is still live, not when anything
-   about it actually changed — so it still moves to today for nearly every
-   published job on nearly every run, the same practical effect the 08-25 fix
-   thought it had closed. A real fix needs a genuine content-change column
-   (`jobs` has no `updated_at` or equivalent today), set only when the
-   normaliser's `content_hash` actually differs from last time — a schema
-   migration plus a `dump_db.py` column-list update plus a normaliser write-path
-   change, not a copy edit. **Deliberately not attempted this session** — it's
-   a bigger pipeline change than the others fixed today, and lastmod is a weak
-   signal Google already discounts even when accurate. Detail in plan.md.
-6. **The search phrases aren't the bottleneck — the storage gate is, and
-   fixing it is an LLM-budget risk, not a phrase-wording task.**
-   `autoAppliedFilters` is confirmed a dead end (checked live 09-01, always
-   `{}`). `worth_storing()` only reads a job's title+department, never its
-   description — measured live: `work from anywhere`'s first page had 0 of 17
-   remote candidates pass today, 12 would pass if description were checked.
-   That's very likely why `south africa` performs (recruiters put the country
-   in the title) and the other four don't (eligibility lives in the
-   description). Fixing it could turn near-zero yield into real coverage, but
-   it also raises exactly the failure mode that caused the 08-22→08-24 CI
-   deadlock — more candidates in, more free-tier LLM calls, same
-   `NORMALISE_LIMIT`. **Needs a real volume measurement against a page budget
-   before it goes near the nightly run — not shipped this session.** Detail
-   in plan.md.
-7. **Companies still lacking the platform content floor. NOT a traffic play - 13 of the 34 floored platforms return no Google Ads data at all** (AfterQuery, AmazingTalker, Arc.dev, Braintrust, Contra, Mercor, Micro1, Mindrift, Testbirds, Toptal, Turing, Verbling, Welo Data - every AI-training platform the site leaned on). Floors still earn their keep for a reader already on the site; they do not bring one. Rank this work accordingly. Refused on evidence,
+**A full pipeline run (`33517113733`) is in flight**, carrying every fix
+below to production — the link-check retune, the students guide, the
+entry-level relabel, and the Lemon.io record (its logo already pushed to the
+site repo). **None of the four "unverified"/"shipped" items below were
+confirmed live before the run was triggered — check `data/runs.md` and the
+live site against it before trusting any of them.**
+
+1. **Link-check spacing/budget retuned** (`build_site.py`), pushed as part of
+   `33517113733`. **Unverified**: read that run's Alive/Dead/Unreachable line
+   for `jobs.workable.com`/`apply.workable.com` — if the unreachable fraction
+   is still ~34%, the retune did nothing. Full diagnosis in pipeline-traps §4.
+2. **The students guide shipped** (`/guides/online-jobs-for-students-south-africa/`),
+   approved by Wellington, pushed as part of `33517113733` — confirm it's live
+   once that run completes. **`paid online surveys south africa` (1,900/mo,
+   KD 0) stays open**: a supply gap, not a content one — zero survey
+   platforms researched, deferred by choice this session.
+3. **`lastmod` still carries no signal — the 08-25 fix didn't fix it.**
+   Root cause and why a real fix is a separate, bigger job: pipeline-traps §6.
+   Deliberately not attempted 2026-09-01.
+4. **The search-phrase yield problem is the storage gate, not the phrases —
+   and fixing it is an LLM-budget risk.** `worth_storing()` only reads
+   title+department, never description; measured live, this is very likely
+   why 4 of 5 phrases yield almost nothing. Full finding in pipeline-traps §5.
+   **Needs a real volume measurement before it ships** — not attempted
+   2026-09-01.
+5. **Companies still lacking the platform content floor. NOT a traffic play** — 13 of the pre-09-01 floored platforms return no Google Ads data at all (AfterQuery, AmazingTalker, Arc.dev, Braintrust, Contra, Mercor, Micro1, Mindrift, Testbirds, Toptal, Turing, Verbling, Welo Data - every AI-training platform the site leaned on). Floors still earn their keep for a reader already on the site; they do not bring one. Rank this work accordingly. **Lemon.io resolved 2026-09-01** (excluded, pushed as part of `33517113733`) — no longer on the research list. Refused on evidence,
    do not re-research without new evidence: Ethos, Vetto, SupportYourApp, Staff
    Scout, Scalesource. **Never set `platform_category` speculatively.**
-8. **Referral codes on all outbound links.** 2 of 36 floored platforms carry one.
-9. **Re-run the ranked-keyword baseline in early October.** DataForSEO Labs found **zero** keywords where the domain ranks in South Africa on 2026-08-31, with the site about a week old. Expected, not a verdict - but it is the number everything else is measured against.
-10. **Re-inspect the six pages indexing was requested on**, ~1 week after 09-01.
+6. **Referral codes on all outbound links.** 2 of 37 floored platforms carry one.
+7. **Re-run the ranked-keyword baseline in early October.** DataForSEO Labs found **zero** keywords where the domain ranks in South Africa on 2026-08-31, with the site about a week old. Expected, not a verdict - but it is the number everything else is measured against.
+8. **Re-inspect the six pages indexing was requested on**, ~1 week after 09-01.
    Four were submitted and confirmed; hire-hangar and hire-overseas went to
    Wellington and are **unconfirmed**.
-11. **WELLINGTON: Bing Webmaster Tools**, ~15 min. Last open Phase 0 item.
-12. **WELLINGTON: Facebook groups** — the fastest realistic traffic on a young
+9. **WELLINGTON: Bing Webmaster Tools**, ~15 min. Last open Phase 0 item. Also
+   the most direct lever on Cherry Assistant/Somewhere's ranking gap — both
+   pages are indexed and well-optimised already (a truncated meta description
+   was found and fixed 09-01) but sit at position 20-48 or worse purely for
+   lack of backlink authority. No content fix reaches that.
+10. **WELLINGTON: Facebook groups** — the fastest realistic traffic on a young
     domain with no backlinks.
-13. **Guide 4.** Topics ranked in plan.md 6.8. **Check new prose against the DB**
-    — two of guide 3's claims were false on review.
-14. **Tier-C long tail.** `noindex` on 0 of 115 live company pages; the audit measured **51** qualifying and the mechanism already exists at `build_site.py:749`. Detail in plan.md.
-15. **`backfill_platforms.py` merges rather than replaces `evidence_urls`**, so
+11. **Guide 4.** Topics ranked in plan.md 6.8. **Check new prose against the DB**
+    — two of guide 3's claims were false on review. (Distinct from the
+    students guide shipped 09-01 — that filled a different, keyword-driven gap.)
+12. **Tier-C long tail.** `noindex` on 0 of 115 live company pages; the audit measured **51** qualifying and the mechanism already exists at `build_site.py:749`. Detail in plan.md.
+13. **`backfill_platforms.py` merges rather than replaces `evidence_urls`**, so
     a source URL that dies after being cited is **never retired automatically**.
     Found when Remote Raven's row was still citing a 410'd posting; fixed for
     that row by hand, but the behaviour is unchanged and will zombie any other
     evidence URL that later dies. **This is a Rule 6 problem** — the site cites
     evidence that no longer exists.
-16. **Meta-description truncation fixed 09-01** (found live on Cherry Assistant's
-    and Somewhere's own pages while checking why they aren't ranking — see item
-    2). Not yet run through the pipeline or deployed. The other half of this
-    item is still open: category-slug + guide pages emit no `BreadcrumbList`.
-    Detail and the shared-helper warning in plan.md.
-17. **Older card styles** on `/companies/`, `/agencies/`, the guides.
-18. **`update_pipeline.py` never commits the code repo**, so `data/curated.sql`
+14. **`BreadcrumbList` never wired for category-slug or guide pages** —
+    verified 09-01, `/ai-training/` and
+    `/guides/how-to-spot-a-remote-work-scam-south-africa/` emit none while
+    `/companies/somewhere/` and `/categories/` do. (Meta-description
+    truncation, the other half of this item, is fixed — pipeline-traps §6.)
+    Shared-helper warning in plan.md.
+15. **Older card styles** on `/companies/`, `/agencies/`, the guides.
+16. **`update_pipeline.py` never commits the code repo**, so `data/curated.sql`
     regenerates each run and sits uncommitted. Wellington has not decided whether
     an unattended job should push to his repo.
-19. **Phase 5.6 visible breadcrumbs and 5.7 "similar roles"** (JSON-LD
+17. **Phase 5.6 visible breadcrumbs and 5.7 "similar roles"** (JSON-LD
     breadcrumbs already at 114/114).
-20. **Small:** 92 orphan jobs; 8 of 1,109 published jobs get no `JobPosting`
+18. **Small:** 92 orphan jobs; 8 of 1,109 published jobs get no `JobPosting`
     markup (description under 300 chars — correct); rasterised icons have opaque
     white corners (**`apple-touch-icon.png` must STAY opaque**); one published
     row still on the legacy source `lever.co/lionbridge` that should have aged

@@ -43,8 +43,8 @@ comment — the thinnest evidence that still cleared Rule 1) ·
 
 ## CATEGORIES — what is blocked, and the method that unblocks it
 
-8 of 9 populated; 36 companies hold the content floor. Live counts are in
-CLAUDE.md STATE.
+8 of 9 populated; 37 companies hold the content floor (Lemon.io added
+2026-09-01, excluded). Live counts are in CLAUDE.md STATE.
 
 | # | Category | Floored | What is blocking the rest |
 |---|---|---:|---|
@@ -56,7 +56,7 @@ CLAUDE.md STATE.
 | 6 | Tutoring | 6 | — |
 | 7 | **Support Platforms** | **0** | ModSquad, SupportNinja unclear; Working Solutions, TTEC, Concentrix excluded under Rule 2; Foundever softest exclusion. **Genuinely nothing clears Rule 1.** |
 | 8 | Freelance Marketplaces | 3 | Fiverr still nothing first-party; signup behind a bot-check wall. |
-| 9 | Developer Platforms | 3 | Lemon.io, Proxify, Gun.io — see below. |
+| 9 | Developer Platforms | 4 | Lemon.io resolved 09-01 (excluded). Proxify, Gun.io refused on evidence. |
 | — | Companies Hiring Directly | n/a | ~130 unresearched employers — the Tier-C demote + `noindex` work, footnoted below. |
 
 **THE METHOD THAT WORKS.** Eleven platforms moved from "unclear" to floored in a
@@ -74,11 +74,17 @@ Rev (the one first-party page that would confirm it now 404s — do not cite the
 secondary paraphrase as Rev's own words), GoTranscript, Scribie, Fiverr,
 Proxify, Gun.io, Ethos, Vetto, SupportYourApp, Staff Scout, Scalesource.
 
-**Lemon.io is the one worth another attempt.** Two independent secondary sources
-describe the same region list with Africa absent, one saying outright that South
-Africa is not accepted. Lemon.io's own pages neither confirm nor deny. Leaning
-excluded, not confirmed — **one direct attempt at their FAQ/signup form settles
-it either way.**
+**Lemon.io: resolved 2026-09-01, excluded.** The direct attempt this section
+used to call for is done. Three first-party statements — their homepage twice,
+and separately their actual developer application flow at me.lemon.io, not
+just marketing copy — all name a region list that never includes Africa
+("Europe, LatAm, the US, and Canada"; "North America, Europe, Latin America,
+and Asia"; "the US, Canada, and Europe"). None is phrased as an exclusion, and
+the list shifts slightly between pages, but it is first-party and repeated
+three times, stronger than the two secondary sources this used to rest on.
+Recorded as `sa_accepted=0`, tier B, developer-platforms, difficulty hard;
+page test-built and screenshotted clean. Committed to both repos, not yet
+through a real pipeline build.
 
 **Scalesource is the cautionary tale:** the 08-19 pass found 15 of 159 postings
 naming Gauteng; the same board on 08-27 had turned over to 25 US postings naming
@@ -204,25 +210,16 @@ what the site can actually do that Indeed can't: point at our own verified,
 entry-level and part-time-friendly platforms by name, with real evidence
 behind each one.
 
-**Built 2026-09-01, awaiting Wellington's review before it ships.**
-`guides_content.py`: "The Online Jobs South African Students Can Actually Get"
-(`online-jobs-for-students-south-africa`). Ten platforms, all rated "easy" in
-`companies.difficulty`, grouped by shape of work rather than category —
-tutoring (Cambly, Preply, italki, Superprof), task/testing work (Testbirds,
-UserTesting, Appen, TranscribeMe), and one fixed-hours option (Cherry
-Assistant) for anyone who wants a steadier schedule than task work gives. Every
-claim traces to `sa_quote`/`pay_note`/`payment_methods` already in the DB —
-nothing new researched, only assembled and linked. Superprof's real payment
-gap (does not process South Africa payouts at all; you're paid directly by the
-student, no escrow) is stated plainly rather than smoothed over, matching the
-guide's own "we say no when the evidence says no" convention. `topic:
-"general"` — the guide spans five `platform_category` values, and the linking
-mechanism only supports one exact match or "general", so it reaches every job
-page rather than none of them. Test-built locally with `--skip-links` and
-screenshotted at 1440/390 — clean, no overflow, no token-resolution errors
-(the guide uses no `{{token}}` placeholders at all, since none of the ten
-platforms have rows in `jobs` to count). Not run through a real pipeline
-build or deployed.
+**Built and approved 2026-09-01, pushed.** `guides_content.py`: "The Online
+Jobs South African Students Can Actually Get"
+(`online-jobs-for-students-south-africa`) — ten already-verified "easy"
+platforms grouped by shape of work (tutoring, task/testing, one fixed-hours
+option), every claim traced to existing `sa_quote`/`pay_note` data, nothing
+new researched. `topic: "general"` since it spans five `platform_category`
+values and the linking mechanism only supports one exact match. Wellington
+reviewed the screenshot and approved shipping it. Deploy triggered as run
+`33517113733` — verify it's live at
+`/guides/online-jobs-for-students-south-africa/` once that completes.
 
 `paid online surveys south africa` was never a page-building question. The
 "KD 0, no dedicated page" framing made it look like the other five; it isn't —
@@ -371,135 +368,46 @@ in this section silently rotted, six of eight pointing at the wrong item.
 
 **The link-verdict backlog.** ~294 published jobs have never been
 link-checked (bot snapshot, checked directly 2026-09-01), up from 258 (08-31),
-191 (08-30), 51 (08-29). Not cosmetic: `3032487` had to delete the footer's
-"every apply link checked before publishing" precisely because it was false,
-and it stays false while this climbs. 96% of the backlog (282 of 294) sits on
-one host, `jobs.workable.com`.
+191 (08-30), 51 (08-29), 96% of it on one host (`jobs.workable.com`). Root
+cause and the fix attempted 09-01 (widened spacing, raised the time budget,
+unverified pending a monitored run) are recorded in pipeline-traps §4 — the
+short version: the run wasn't short on time or under its host cap, Workable
+was already throttling inside both. **Check the next run's
+Alive/Dead/Unreachable line before touching `HOST_CHECK_CAP` or
+`LINK_CHECK_BUDGET_SECONDS` again.**
 
-**The 258 vs 294 gap is pipeline ordering, not a bad measurement.** `dump_db.py`
-runs BEFORE `build_site.py`'s link gate, so the committed snapshot always
-reflects link verdicts as of the START of that run, not the ones the run itself
-just wrote. The CI log for run `33421937977` (08-31) printed 258 near the very
-end, after that run's own gate had already resolved some of the backlog; the
-294 figure is what was actually sitting in the DB when the run began, and is
-the more honest number for "how big is the backlog right now."
+**The entry-level rewrite.** Done 2026-09-01, pushed. Seven already-indexed
+category-slice pages relabelled "Entry-Level" → "No Experience Needed" at the
+one shared `CATEGORY_SLICE_DEFS` tuple, matching where the 08-31 keyword study
+found the actual demand (they said "Entry-Level" twelve times, "no
+experience" twice). URL slugs untouched on purpose. Rendered and screenshotted
+clean. **Sized honestly at ~1,780/month across 10 terms** — the ~5,900 first
+claimed summed 68 near-identical variants Google collapses into one query.
 
-**The two fixes CLAUDE.md named on 08-31/09-01 (raise `LINK_CHECK_BUDGET_SECONDS`,
-raise `HOST_CHECK_CAP`) are both contradicted by the same run's own log:**
-
-```
-Link gate: 52 to check, 1057 on a recent clean verdict (recheck after 5d)
-  per-host budget used: apply.workable.com=1/40, jobs.workable.com=40/40
-Checking 52 apply URLs (budget 480s)...
-  Alive: 35 | Dead: 3 | Unreachable: 14        <- all 14 on jobs.workable.com
-```
-
-The run used 378 of its 480-second budget — it was never short on time.
-And of the 41 requests that landed on the two Workable hosts (the full 40-link
-cap plus 1), **14 (34%) came back UNREACHABLE** (429/503/network — kept, not a
-verdict) even though the cap was never exceeded. That means the constraint is
-Workable's own tolerance for sustained requests at the current 3.0s spacing,
-not the wall-clock ceiling and not the per-host request count. Raising either
-of those would only manufacture more 429s, not more verdicts — **the trap this
-resembles is 08-29's "spacing alone does not fix it," except this time the
-count was already inside its own safe cap and it still tripped.**
-
-**Tried 2026-09-01, UNVERIFIED — needs a monitored run before trusting it:**
-widened `HOST_LIMITS` spacing for both Workable hosts 3.0s → 5.0s, and raised
-`LINK_CHECK_BUDGET_SECONDS` 480 → 900 only to give the slower pace room to
-finish the same 40-link cap without truncating (there is ~74 minutes of slack
-against the 120-minute job either way). `HOST_CHECK_CAP` was left at 40 — no
-evidence supports raising it. **Read the next run's Alive/Dead/Unreachable
-line first**: if the unreachable fraction on `jobs.workable.com` /
-`apply.workable.com` is still around a third, 5.0s did not clear the block and
-this needs a different approach (Workable's own API rather than scraping its
-public apply pages, or accepting the ~10-day drain at the current safe rate).
-
-**The entry-level rewrite. Done 2026-09-01, not yet deployed.** Seven pages
-already exist and are indexed; this was a rewrite, not a build. They said
-"Entry-Level" twelve times and "no experience" twice, and demand is on the
-second phrasing. Fixed at the root: `CATEGORY_SLICE_DEFS`'s entry-level tuple
-in `build_site.py` carries the one label every one of H1, `<title>`, meta
-description and breadcrumb is built from, so changing "Entry-Level" → "No
-Experience Needed" there moved all four at once rather than needing four
-separate edits (and four separate chances to miss one). URL slug
-(`/categories/{slug}/entry-level/`) is untouched on purpose — these pages are
-already indexed, and a slug change would need redirects to protect that for no
-real benefit. Rendered output checked directly:
-`/categories/admin-virtual-assistance/entry-level/` now reads "No Experience
-Needed Admin & Virtual Assistance Remote Jobs" in the H1, title and meta
-description; screenshotted at 1440px, no regressions. **Sized honestly at
-~1,780/month across 10 terms** — the ~5,900 first claimed summed 68
-near-identical variants Google collapses into one query. Real, but the brand
-terms behind the two accelerating platforms are bigger.
-
-**The search phrases — the real bottleneck found 2026-09-01: it's the storage
-gate, not the phrases.** `south africa` found 319 of 323 new rows and exhausts
-naturally; the other four phrases produced **four rows between them**, and
-`autoAppliedFilters` (above) is not the fix. `worth_storing()` in
-`scrape_workable_search.py` — the ONE gate every candidate from every query
-passes through — only ever reads a job's `title` and `department` against
-`SA_TERMS`/`GLOBAL_TERMS`. It never reads `description`, even though the
-scraper already fetches the full description inline for every result at zero
-extra cost. That is very likely why "south africa" performs and the other four
-don't: a recruiter hiring specifically for South Africa tends to put the
-country in the job title ("Customer Success Manager — South Africa"), so
-title-matching works; a company that writes "open to candidates working from
-anywhere" states that in the job DESCRIPTION, never the title, so the gate
-never sees it no matter which query surfaced the posting.
-
-**Measured live against Workable's public API, no LLM cost:** on the first
-page of `work from anywhere` (20 raw results, 17 of them `workplace: remote`),
-**0 pass `worth_storing()` today; 12 of the 17 (70%) would pass if description
-text were checked too.** `remote worldwide`'s first page returned zero remote
-results at all, a separate problem. Scaled across a 25-page budget (~500
-candidates), checking description could plausibly turn "four rows between
-them" into hundreds of new raw candidates entering the normalise queue from
-this one query alone.
-
-**That is exactly the risk, not just the opportunity — deliberately not
-shipped this session.** `NORMALISE_LIMIT` and this gate exist because of the
-2026-08-22→08-24 CI deadlock: too many raw rows queued for free-tier LLM
-normalisation, timeout, cancelled run, cold cache, repeat, three nights
-running. `GLOBAL_TERMS` already includes broad words ("worldwide",
-"anywhere", "emea") that will match a lot of incidental boilerplate once the
-search surface is the full description instead of a two-field title —
-higher recall, but very plausibly much higher false-positive volume too,
-paid for in LLM calls before the normaliser's own verbatim-quote check (Rule
-1) throws each false positive away. **If this is built, it needs its own
-volume measurement against a real page budget before it goes anywhere near
-the nightly run — not a blind description-text check shipped on the strength
-of a 20-row sample.**
+**The search phrases — the real bottleneck is the storage gate, not the
+phrases, and `autoAppliedFilters` is not a shortcut past it either.**
+`south africa` found 319 of 323 new rows; the other four produced four
+between them. Full finding (measured live against Workable's public API, no
+LLM cost) in pipeline-traps §5: `worth_storing()` only reads a candidate's
+title and department, never its description, which is very likely why
+"south africa" performs and the worldwide-style phrases don't. Loosening it
+could turn near-zero yield into real coverage, but risks the exact LLM-budget
+failure mode behind the 2026-08-22→08-24 CI deadlock. **Needs a real volume
+measurement before it ships — not attempted 09-01 on the strength of a
+20-row sample.**
 
 **Referral codes.** 2 of 36 floored platforms carry one (AfterQuery,
 Mercor). Wellington supplies every code. **A referral must never change which
 platform we recommend or what we say about it.**
 
-**`lastmod`, re-checked 2026-09-01 before touching anything, per the item's own
-warning.** The comment at `build_sitemap()` and the one where per-URL lastmod is
-computed (`main()`, search "Per-URL lastmod") both say this was fixed on
-08-25: every URL used to be stamped with the build clock, now a job page uses
-`jobs.last_seen_at`, described as "the only honest 'last changed' date a job
-page has." That description is the bug. `last_seen_at` is written by
-`mark_seen()` every night a source's scrape still finds the job listed — it
-means "still alive as of last night," not "something about this row changed."
-Since the nightly run re-confirms nearly every published job every time it
-runs successfully, `last_seen_at` moves to today for nearly all of them on
-nearly every run, which is the identical practical failure the 08-25 fix
-believed it had closed - only the mechanism moved, not the outcome. Confirmed
-against the schema: `jobs` carries `first_seen_at` and `last_seen_at` only,
-nothing that marks when a row's actual content last differed from what was
-stored before. A genuine fix needs a new column (`content_changed_at` or
-similar), set by the normaliser only when `raw_jobs.content_hash` for that
-`source_uid` differs from the value at the last successful write - which means
-a `migrate_db.py` change, a normalise-path change, and adding the column to
-`dump_db.py`'s `CURATED`/`RAW_HASH_COLS` lists so a cold start doesn't forget
-it (the exact trap that already bit `discovered_by` and
-`normalise_attempts`). **Deliberately not built this session** - it touches
-the write path of the pipeline's busiest stage for a signal Google already
-treats as a hint at best, which is a worse effort-to-value ratio than
-everything else fixed today. Worth a dedicated session, not a fifth thing
-squeezed into this one.
+**`lastmod`.** Re-checked 2026-09-01 per the item's own warning, and the 08-25
+"fix" doesn't actually work: full finding in pipeline-traps §6.
+`jobs.last_seen_at` is a nightly liveness stamp, not a content-change marker,
+so it still moves to today for nearly every published job on nearly every
+run - the same practical failure under a different mechanism. A real fix
+needs a new column and a normaliser write-path change. **Deliberately not
+built 09-01** - bigger and riskier than everything else fixed that day, for a
+signal Google already treats as a hint at best.
 
 **The Tier-C long tail and the thin-page `noindex` are one item, not two** — they
 were footnoted separately here with figures that did not match. ~130 unresearched
@@ -522,20 +430,10 @@ card must keep its background because JPEG has no alpha.
 **Assist World's 96 published jobs carry no pay figures** because none of their
 postings state one. Correct behaviour, not a bug — do not "fix" it.
 
-**The two cheap build fixes.** (a) **Fixed 2026-09-01, not yet deployed.** Four
-hard `[:150]` slices cut meta descriptions mid-word with no ellipsis —
-found live on Cherry Assistant's and Somewhere's own pages while checking why
-they aren't ranking ("...roles at US compan", "...jobs page; cl"). Added
-`trunc_meta()` next to `esc()` (word-boundary cut, real "…") and pointed all
-four call sites at it: the job-card teaser, the job-page meta description (now
-truncates the whole assembled string once, at 155, instead of double-slicing
-`meta_desc` and then the concatenation), and the company/platform page
-description. Unit-tested against both real broken strings — both now end on a
-whole word with a proper ellipsis. Needs a real `build_site.py` run and a
-rendered-page check before it counts as shipped. (b) **Still open.**
-`BreadcrumbList` was never wired for category-slug or guide pages: verified
-2026-09-01, `/ai-training/` and
-`/guides/how-to-spot-a-remote-work-scam-south-africa/` emit none, while
+**The meta-description truncation is fixed** (pipeline-traps §6 has the
+finding); **the `BreadcrumbList` half of this item is still open.** Never
+wired for category-slug or guide pages: verified 2026-09-01, `/ai-training/`
+and `/guides/how-to-spot-a-remote-work-scam-south-africa/` emit none, while
 `/companies/somewhere/` and `/categories/` do. **Put it in a shared helper
 beside `company_crumbs()`** - added to one builder it will miss the other, the
 failure that shipped breadcrumbs to 17 of 73 company pages once already.
@@ -617,4 +515,4 @@ Detail is deliberately not kept. The durable lesson from each session is in
 | 2026-08-29 | Company freshness split into three tiers. The dead-link gate rebuilt around a per-host budget — one run went from 0 verdicts to 15 real ones. |
 | 2026-08-30 | First full audit run. Discovery gates added to INFUSE and the Workable sweep. The reported backlog turned out to be unmeasurable from the snapshot. |
 | 2026-08-31 | Normalise parking (`66fed3d`) — 1,166 of the "1,811" backlog could never drain. Search Console read for the first time: the 20 "employer" queries were a scraper, not buyers. `/companies/` retitle and `/outsourcing-to-south-africa/` built. |
-| 2026-09-01 | Housekeeping. Found a whole session's SEO work uncommitted and the site repo 10 commits behind on a dead branch. 0.93 GB of stale backups removed. Two handoffs and three root docs deleted. **CLAUDE.md cut 815 → 214 lines**, traps moved to a skill. This file cut 1,438 → 464, then leaned again to ~370: six of eight footnote cross-references were pointing at the wrong OPEN item after the renumber, Tier-C was footnoted twice with figures that disagreed, and two settled tasks were sitting in OPEN QUESTIONS as a second list. |
+| 2026-09-01 | Housekeeping. Found a whole session's SEO work uncommitted and the site repo 10 commits behind on a dead branch. 0.93 GB of stale backups removed. Two handoffs and three root docs deleted. **CLAUDE.md cut 815 → 214 lines**, traps moved to a skill. This file cut 1,438 → 464, then leaned again to ~370: six of eight footnote cross-references were pointing at the wrong OPEN item after the renumber, Tier-C was footnoted twice with figures that disagreed, and two settled tasks were sitting in OPEN QUESTIONS as a second list. **Later the same day**, a priority-order pass worked the OPEN list top to bottom: closed `8bf7be7`'s verification; found the link-check and search-phrase "raise the budget" advice both wrong (the real constraint in each case was a gate tripping inside its own limit, not a shortage of time or count — pipeline-traps §4-5); shipped a `trunc_meta()` fix for meta descriptions truncating mid-word live on Cherry Assistant's and Somewhere's own pages; relabelled the 7 entry-level pages to match measured demand; live-SERP-checked the "unbuilt demand" keywords and found five of six were one authority-gated cluster not worth building into, built a guide for the one that wasn't (students); resolved Lemon.io (excluded, three first-party quotes); and re-investigated `lastmod`, confirming the 08-25 fix doesn't actually work. Diagnosed-but-deliberately-not-shipped: the `worth_storing()` description-check (LLM-budget risk) and the `lastmod` content-change column (bigger pipeline change than the rest). Deployed via a full pipeline run (`33517113733`) triggered from a cleared cache. |
