@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Wrong SERP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+  :root{
+    --ground:#f4f6f7; --surface:#ffffff; --surface-2:#eceff1;
+    --ink:#16202b; --ink-2:#3d4d5c; --muted:#63757f;
+    --line:#d8dfe3; --line-2:#c3ced4;
+    --accent:#1d6b6b; --accent-soft:#e0eceb;
+    --warn:#a8442a; --warn-soft:#f5e5e0;
+    --flag:#7a5a12; --flag-soft:#f3ebd8;
+  }
+  @media (prefers-color-scheme:dark){
+    :root:not([data-theme="light"]){
+      --ground:#0e1418; --surface:#151d23; --surface-2:#1c262d;
+      --ink:#e4ebef; --ink-2:#b6c4cd; --muted:#8b9ca7;
+      --line:#26333b; --line-2:#34444e;
+      --accent:#57b3a6; --accent-soft:#15302f;
+      --warn:#e08063; --warn-soft:#33201a;
+      --flag:#d6b466; --flag-soft:#2e2718;
+    }
+  }
+  :root[data-theme="dark"]{
+    --ground:#0e1418; --surface:#151d23; --surface-2:#1c262d;
+    --ink:#e4ebef; --ink-2:#b6c4cd; --muted:#8b9ca7;
+    --line:#26333b; --line-2:#34444e;
+    --accent:#57b3a6; --accent-soft:#15302f;
+    --warn:#e08063; --warn-soft:#33201a;
+    --flag:#d6b466; --flag-soft:#2e2718;
+  }
+  *{box-sizing:border-box}
+  body{background:var(--ground);color:var(--ink);
+    font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    font-size:16px;line-height:1.62;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1000px;margin:0 auto;padding:0 28px 96px}
+
+  header.top{border-bottom:2px solid var(--ink);padding:52px 0 18px;margin-bottom:38px}
+  .eyebrow{font-family:"IBM Plex Mono",monospace;font-size:11.5px;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--muted);display:flex;flex-wrap:wrap;gap:8px 20px;margin-bottom:20px}
+  h1{font-family:Newsreader,Georgia,serif;font-weight:500;
+    font-size:clamp(2.3rem,5.4vw,3.5rem);line-height:1.05;letter-spacing:-.019em;
+    margin:0 0 16px;text-wrap:balance}
+  .standfirst{font-family:Newsreader,Georgia,serif;
+    font-size:clamp(1.1rem,2.2vw,1.34rem);line-height:1.5;color:var(--ink-2);
+    max-width:62ch;margin:0 0 24px}
+  .meta-strip{display:flex;flex-wrap:wrap;border-top:1px solid var(--line);
+    font-family:"IBM Plex Mono",monospace;font-size:12px}
+  .meta-strip div{padding:11px 24px 11px 0;margin-right:24px;border-right:1px solid var(--line)}
+  .meta-strip div:last-child{border-right:0;margin-right:0}
+  .meta-strip b{display:block;color:var(--muted);font-weight:500;letter-spacing:.08em;
+    text-transform:uppercase;font-size:10.5px}
+  .meta-strip span{color:var(--ink);font-variant-numeric:tabular-nums}
+
+  /* part banner */
+  .part{display:flex;align-items:baseline;gap:14px;margin:0 0 8px;padding-top:8px}
+  .part .num{font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--muted);font-weight:600;white-space:nowrap}
+  .part h2{font-family:Newsreader,Georgia,serif;font-weight:600;font-size:2.05rem;
+    line-height:1.12;letter-spacing:-.014em;margin:0}
+  .part-rule{height:2px;background:var(--ink);margin:12px 0 30px}
+  section{margin-bottom:70px}
+
+  h3{font-family:"IBM Plex Sans",sans-serif;font-weight:600;font-size:1.06rem;
+    margin:0 0 10px;color:var(--ink)}
+  p{margin:0 0 15px;max-width:68ch}
+  strong{font-weight:600}
+  code,.mono{font-family:"IBM Plex Mono",monospace;font-size:.87em}
+  code{background:var(--surface-2);padding:1px 5px;border-radius:2px;color:var(--ink)}
+
+  /* problem block */
+  .prob{background:var(--surface);border:1px solid var(--line);margin:0 0 22px}
+  .prob-head{border-left:4px solid var(--warn);padding:20px 24px 4px}
+  .prob-head .tag{font-family:"IBM Plex Mono",monospace;font-size:10px;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--warn);font-weight:600;margin-bottom:8px}
+  .prob-body{padding:0 24px 4px 28px}
+  .prob-sol{background:var(--accent-soft);border-top:1px solid var(--line);
+    padding:16px 24px 16px 28px;margin-top:14px}
+  .prob-sol .tag{font-family:"IBM Plex Mono",monospace;font-size:10px;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--accent);font-weight:600;margin-bottom:7px}
+  .prob-sol p{margin:0;font-size:14.8px;color:var(--ink)}
+
+  .tw{overflow-x:auto;margin:0 0 8px;border:1px solid var(--line);background:var(--surface)}
+  table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:500px}
+  th,td{text-align:left;padding:9px 14px;border-bottom:1px solid var(--line)}
+  thead th{font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.1em;
+    text-transform:uppercase;color:var(--muted);font-weight:600;background:var(--surface-2);
+    border-bottom:1px solid var(--line-2);white-space:nowrap}
+  tbody tr:last-child td{border-bottom:0}
+  td.n{font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+  td.kw{font-family:"IBM Plex Mono",monospace;font-size:12.5px}
+  .caption{font-size:12px;color:var(--muted);margin:0 0 22px;max-width:70ch}
+  .bad{color:var(--warn);font-weight:600}
+  .good{color:var(--accent);font-weight:600}
+
+  /* plan */
+  ol.plan{list-style:none;padding:0;margin:0;counter-reset:p}
+  ol.plan>li{counter-increment:p;display:grid;grid-template-columns:40px 1fr;gap:18px;
+    padding:22px 0;border-bottom:1px solid var(--line)}
+  ol.plan>li:last-child{border-bottom:0}
+  ol.plan>li::before{content:counter(p,decimal-leading-zero);
+    font-family:"IBM Plex Mono",monospace;font-size:13px;font-weight:600;
+    color:var(--accent);padding-top:3px}
+  .step-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;margin-bottom:8px}
+  .step-h h3{margin:0}
+  .badge{font-family:"IBM Plex Mono",monospace;font-size:9.5px;letter-spacing:.1em;
+    text-transform:uppercase;font-weight:600;padding:2px 7px;border-radius:2px;white-space:nowrap}
+  .b-hi{background:var(--warn-soft);color:var(--warn)}
+  .b-med{background:var(--flag-soft);color:var(--flag)}
+  .b-low{background:var(--surface-2);color:var(--muted)}
+  .b-eff{background:var(--accent-soft);color:var(--accent)}
+  .step-body p{font-size:14.6px;color:var(--ink-2);margin:0 0 9px;max-width:64ch}
+  .step-meta{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--muted);
+    border-left:2px solid var(--line-2);padding-left:12px;margin-top:10px}
+  .step-meta b{color:var(--ink-2);font-weight:500}
+  .step-meta div{margin-bottom:3px}
+
+  ul.plain{padding-left:20px;margin:0 0 15px;max-width:68ch}
+  ul.plain li{margin-bottom:8px}
+
+  footer{border-top:1px solid var(--line-2);padding-top:20px;margin-top:8px;
+    font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--muted);line-height:1.7}
+  a{color:var(--accent);text-underline-offset:2px}
+  a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+  @media (max-width:640px){
+    .wrap{padding:0 18px 64px}
+    .meta-strip div{border-right:0;margin-right:0;padding-right:0;width:50%}
+    .part{flex-direction:column;gap:4px}
+    ol.plan>li{grid-template-columns:30px 1fr;gap:12px}
+  }
+</style>
+
+
+<style>
+  html{color-scheme:light dark}
+  body{margin:0}
+  img{max-width:100%}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <div class="eyebrow">
+    <span>saremotejobs.co.za</span>
+    <span>SEO audit</span>
+    <span>30 August 2026</span>
+  </div>
+  <h1>The demand exists. Google has not read the pages that answer it.</h1>
+  <p class="standfirst">Five weeks live: 53 impressions, no clicks. There are roughly 12,000 searches a month for the platforms this site covers in most depth &mdash; and four of the five highest-volume brand pages are not in Google's index at all.</p>
+  <div class="meta-strip">
+    <div><b>Indexed</b><span>33 of 92 (36%)</span></div>
+    <div><b>Impressions</b><span>53</span></div>
+    <div><b>Clicks</b><span>0</span></div>
+    <div><b>Avg position</b><span>63.5</span></div>
+    <div><b>API spend</b><span>$0.25</span></div>
+  </div>
+</header>
+
+<!-- ============ PART 1 : PROBLEM ============ -->
+<section>
+  <div class="part"><span class="num">Part one</span><h2>The problem</h2></div>
+  <div class="part-rule"></div>
+
+  <p>The site earns almost no search traffic. That is one symptom with three independent causes, and they compound in order: Google cannot rank what it has not indexed, cannot send the right people to a page that reads as something else, and cannot match a page to a query whose words the page never uses.</p>
+
+  <!-- PROBLEM 1 -->
+  <div class="prob">
+    <div class="prob-head">
+      <div class="tag">Problem one &middot; Reach</div>
+      <h3>Google has indexed roughly a third of the site</h3>
+    </div>
+    <div class="prob-body">
+      <p>92 URLs inspected individually through Google's URL Inspection API: <strong>33 indexed, 31 discovered but not indexed, 28 never crawled at all</strong> &mdash; despite an error-free sitemap submitted on 25 August.</p>
+      <div class="tw">
+        <table>
+          <thead><tr><th>Section</th><th>Sampled</th><th>Indexed</th><th>Rate</th></tr></thead>
+          <tbody>
+            <tr><td>Facet pages (entry-level / with-pay / part-time)</td><td class="n">18</td><td class="n">18</td><td class="n good">100%</td></tr>
+            <tr><td>Parent category pages</td><td class="n">8</td><td class="n">0</td><td class="n bad">0%</td></tr>
+            <tr><td>Company / platform pages</td><td class="n">25</td><td class="n">8</td><td class="n">32%</td></tr>
+            <tr><td>Guides</td><td class="n">4</td><td class="n">1</td><td class="n">25%</td></tr>
+            <tr><td>Job pages</td><td class="n">25</td><td class="n">3</td><td class="n bad">12%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Two structural facts make this worse than site age alone explains. <strong>Job pages are 87% of the sitemap and the least-indexed thing on it</strong> &mdash; the bulk of what you ask Google to crawl is the part it least wants. And <strong>98.1% of sitemap URLs claim to have changed today</strong>, every day, so the one signal that could direct crawl budget carries no information.</p>
+      <p>That second figure is not an oversight. <code>build_site.py:3261</code> carries a deliberate fix, with a ten-line comment, that moved <code>lastmod</code> off the build clock and onto <code>last_seen_at</code>. The reasoning was sound; the premise is not. <code>last_seen_at</code> records when the scraper last <em>looked</em>, not when the page <em>changed</em> &mdash; and since almost everything is re-confirmed nightly, an honest intention produces a dishonest signal.</p>
+    </div>
+    <div class="prob-sol">
+      <div class="tag">Solution</div>
+      <p>Stop spending crawl budget on the pages Google declines, and give it a truthful freshness signal so it can find the ones it wants. Noindex the thin tail, stamp <code>lastmod</code> from real content change, and separate the ephemeral bulk from the durable core.</p>
+    </div>
+  </div>
+
+  <!-- PROBLEM 2 -->
+  <div class="prob">
+    <div class="prob-head">
+      <div class="tag">Problem two &middot; Audience</div>
+      <h3>The indexed third serves employers, not job seekers</h3>
+    </div>
+    <div class="prob-body">
+      <p>Of 22 distinct queries over five days, roughly 20 are employers looking to hire: <span class="mono">hire remote staff from south africa</span>, <span class="mono">remote staffing agency</span>, <span class="mono">hire south african remote talent</span>. Exactly one came from someone seeking a job.</p>
+      <div class="tw">
+        <table>
+          <thead><tr><th>Dimension</th><th>Result</th></tr></thead>
+          <tbody>
+            <tr><td>Impressions from the United Kingdom</td><td class="n">38 of 53</td></tr>
+            <tr><td>Impressions from South Africa</td><td class="n">8 of 53</td></tr>
+            <tr><td>Impressions to a single page, <code>/companies/</code></td><td class="n">51 of 53</td></tr>
+            <tr><td>Queries with job-seeker intent</td><td class="n bad">1 of 22</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The mechanism is on the page. Company pages carry <strong>employer-facing sales copy at the same prominence as job-seeker content</strong> &mdash; Somewhere's &ldquo;$18,000/year&rdquo; line is pitched at hiring companies, not at applicants. Google read a directory of remote staffing agencies, written partly in the language of selling staff, and filed it accordingly.</p>
+    </div>
+    <div class="prob-sol">
+      <div class="tag">Solution</div>
+      <p>Make the page state who it is for. Demote employer-facing copy beneath job-seeker content on company pages so the dominant signal matches the intended reader.</p>
+    </div>
+  </div>
+
+  <!-- PROBLEM 3 -->
+  <div class="prob">
+    <div class="prob-head">
+      <div class="tag">Problem three &middot; Vocabulary</div>
+      <h3>The winnable pages use words nobody searches</h3>
+    </div>
+    <div class="prob-body">
+      <p>The homepage targets <span class="mono">remote jobs south africa</span> &mdash; 14,800 searches a month, first page owned by PNet, Indeed, LinkedIn, CareerJunction, Careers24 and Adzuna. The site is not in the top 100. That race is not winnable for years.</p>
+      <p>The winnable demand is on <strong>the names of the agencies themselves</strong>, and it is much larger and much easier than anything else measured. These are LOW competition, difficulty 0&ndash;3, and they are the companies the site holds the deepest inventory for.</p>
+      <div class="tw">
+        <table>
+          <thead><tr><th>Search term</th><th>Volume</th><th>Difficulty</th><th>The page that answers it</th></tr></thead>
+          <tbody>
+            <tr><td class="kw">cherry assistant</td><td class="n">5,400</td><td class="n good">0</td><td class="good">Indexed</td></tr>
+            <tr><td class="kw">somewhere jobs</td><td class="n">2,400</td><td class="n good">3</td><td class="bad">Unknown to Google</td></tr>
+            <tr><td class="kw">upwork south africa</td><td class="n">1,900</td><td class="n">27</td><td class="bad">Discovered, not indexed</td></tr>
+            <tr><td class="kw">telus digital south africa</td><td class="n">1,600</td><td class="n good">0</td><td class="bad">Discovered, not indexed</td></tr>
+            <tr><td class="kw">virtuhire</td><td class="n">1,000</td><td class="n good">0</td><td class="bad">Unknown to Google</td></tr>
+            <tr><td class="kw">fiverr south africa</td><td class="n">480</td><td class="n good">7</td><td>No page</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><strong>Cherry Assistant is the only one of these that is indexed &mdash; and it is the only job-seeker query the site has ever received an impression for</strong> (<span class="mono">cherry assistant careers</span>, position 20). Where the page is in the index it earns impressions; where it is not, nothing. Roughly <strong>6,900 searches a month sit behind pages Google has not read</strong>.</p>
+      <p>A second, smaller opportunity sits alongside it. The site builds facet pages at <code>/categories/&lt;function&gt;/entry-level/</code>, all 18 sampled came back <em>indexed</em> while every parent above them did not, and they target the &ldquo;no experience&rdquo; intent &mdash; but they say <strong>&ldquo;Entry-Level&rdquo; twelve times and &ldquo;no experience&rdquo; twice</strong>. The phrase is already in the codebase at <code>build_site.py:1896</code>, describing the slice as &ldquo;roles that say outright they take people with no experience&rdquo;. It just never reaches the title, H1 or meta description.</p>
+    </div>
+    <div class="prob-sol">
+      <div class="tag">Solution</div>
+      <p>Get the four unindexed brand pages into the index &mdash; that is where the demand already is. Then carry &ldquo;no experience&rdquo; into the titles of the entry-level facet pages, which are already indexed and merely mislabelled.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PART 2 : PLAN ============ -->
+<section>
+  <div class="part"><span class="num">Part two</span><h2>The plan</h2></div>
+  <div class="part-rule"></div>
+  <p>Ordered by return against effort. Step 1 needs no code and should happen today; steps 2&ndash;4 are the ones that matter after it; everything below 5 is maintenance. Code changes are in <code>build_site.py</code> unless stated, and none touches the scraping pipeline.</p>
+
+  <ol class="plan">
+    <li>
+      <div class="step-body">
+        <div class="step-h"><h3>Request indexing on the four unindexed brand pages</h3>
+          <span class="badge b-hi">Highest impact</span><span class="badge b-eff">~15 min, no code</span><span class="badge b-eff">DONE 2026-09-01</span></div>
+        <p>In Search Console, paste each URL into the search bar at the top, then click <strong>Request Indexing</strong>. Four pages: <code>/companies/somewhere/</code>, <code>/companies/upwork/</code>, <code>/companies/telus-digital/</code>, <code>/companies/virtuhire/</code>. Add <code>/companies/hire-hangar/</code> and <code>/companies/hire-overseas/</code> if the daily quota allows.</p>
+        <div class="step-meta">
+          <div><b>Why first:</b> ~6,900 searches a month of LOW-competition demand already points at these pages. Nothing else on this list has demand waiting on the other side of it.</div>
+          <div><b>Use the UI, not the Indexing API.</b> That API is restricted to JobPosting and BroadcastEvent pages; company pages do not qualify and submitting them would be misuse. The manual request is the sanctioned route and is free.</div>
+          <div><b>Verify:</b> re-inspect the four URLs in about a week. Requesting is a hint, not a guarantee &mdash; if they are still unknown, the cause is authority, not discovery.</div>
+          <div><b>Status:</b> somewhere, upwork, telus-digital, virtuhire submitted via Search Console UI, each confirmed &ldquo;Indexing requested&rdquo; on screen. Upwork was already &ldquo;URL is on Google&rdquo; at request time. hire-hangar and hire-overseas were handed to Wellington as direct links to submit himself &mdash; unconfirmed.</div>
+        </div>
+      </div>
+    </li>
+
+    <li>
+      <div class="step-body">
+        <div class="step-h"><h3>Retitle the entry-level facet pages for &ldquo;no experience&rdquo;</h3>
+          <span class="badge b-hi">High impact</span><span class="badge b-eff">~1 hour</span></div>
+        <p>Change <code>slice_label</code> so the title, H1 and meta description carry the searched phrase. Keep &ldquo;entry-level&rdquo; in the body &mdash; it is accurate and reads better; this is about adding the vocabulary people type, not removing yours.</p>
+        <div class="step-meta">
+          <div><b>Where:</b> <code>build_site.py:1896</code> &mdash; <code>CATEGORY_SLICE_DEFS</code>, and the title/description at line ~1993</div>
+          <div><b>Why first:</b> these pages are already indexed. Nothing else on this list starts from that position.</div>
+          <div><b>Verify:</b> after the next build, confirm the phrase appears in <code>&lt;title&gt;</code>, <code>&lt;h1&gt;</code> and the meta description on all 7 pages</div>
+          <div><b>Do not:</b> create new slice pages. <code>SLICE_MIN = 5</code> exists to stop these becoming doorway pages &mdash; leave that gate alone.</div>
+        </div>
+      </div>
+    </li>
+
+    <li>
+      <div class="step-body">
+        <div class="step-h"><h3>Noindex the thin company pages</h3>
+          <span class="badge b-hi">High impact</span><span class="badge b-eff">~1 hour</span></div>
+        <p><code>noindex, follow</code> where <code>platform_category IS NULL AND job_count &lt; 3</code> &mdash; 51 pages that render a near-empty grid with no researched prose. They score around 20/100 for citation readiness against 85 for the floored pages. Reversible, and it stops the weakest third of your company pages competing for crawl attention.</p>
+        <div class="step-meta">
+          <div><b>Where:</b> the mechanism already exists &mdash; <code>build_site.py:749</code> emits <code>noindex,nofollow</code> for other page types. Reuse it with <code>follow</code>.</div>
+          <div><b>Why:</b> already open item 10 on your own list, now with a measured page count behind it</div>
+          <div><b>Verify:</b> count pages carrying the tag against the 51 the query returns &mdash; coverage, not presence</div>
+        </div>
+      </div>
+    </li>
+
+    <li>
+      <div class="step-body">
+        <div class="step-h"><h3>Stamp <code>lastmod</code> from content change, not <code>last_seen_at</code></h3>
+          <span class="badge b-hi">High impact</span><span class="badge b-eff">~2 hours</span></div>
+        <p>Use the date the row's content actually changed &mdash; the normalised-content hash changing, or <code>updated_at</code> &mdash; rather than the date the scraper last confirmed the job still exists. Hub pages can keep the build date; their counts genuinely move.</p>
+        <div class="step-meta">
+          <div><b>Where:</b> <code>build_site.py:3273</code>, <code>job_lastmod()</code></div>
+          <div><b>Note:</b> this revises a deliberate earlier fix. Read the comment at line 3261 first &mdash; the intent was right, only the field was wrong.</div>
+          <div><b>Verify:</b> after a build, the share of URLs carrying today's date should fall well below 98.1%. That figure is the test.</div>
+        </div>
+      </div>
+    </li>
+
+    <li>
+      <div class="step-body">
+        <div class="step-h"><h3>Demote employer copy on company pages</h3>
+          <span class="badge b-med">Medium</span><span class="badge b-eff">~2 hours</span></div>
+        <p>Move employer-facing pitch lines below job-seeker content, or mark them clearly as context about the company rather than an offer to the reader. This is the only lever identified on the employer/job-seeker mismatch.</p>
+        <div class="step-meta">
+          <div><b>Caution:</b> 53 impressions over five days is a small sample. Make the copy change, then let Search Console accumulate before concluding it worked.</div>
+        </div>
+      </div>
+    </li>
+
+    <li>
+      <div class="step-body">
+        <div class="step-h"><h3>Stop truncating meta descriptions mid-word</h3>
+          <span class="badge b-med">Medium</span><span class="badge b-eff">~30 min</span></div>
+        <p>Four hard <code>[:150]</code> slices cut descriptions mid-word with no ellipsis &mdash; <span class="mono">&ldquo;&hellip;remote roles at US compan&rdquo;</span>, <span class="mono">&ldquo;&hellip;taken from a que&rdquo;</span>. Truncate on a word boundary and append an ellipsis.</p>
+        <div class="step-meta">
+          <div><b>Where:</b> <code>build_site.py</code> lines 425, 1770, 1795, 2254</div>
+          <div><b>Verify:</b> no company-page meta description should end mid-word</div>
+        </div>
+      </div>
+    </li>
+
+    <li>
+      <div class="step-body">
+        <div class="step-h"><h3>Add <code>employmentType</code> to JobPosting</h3>
+          <span class="badge b-med">Medium</span><span class="badge b-eff">~1 hour</span></div>
+        <p>Not required, so no rich-result risk &mdash; but it drives the on-SERP filters in the Google Jobs widget that appears on all four of your head terms, and the pipeline already classifies contract, part-time and full-time.</p>
+        <div class="step-meta">
+          <div><b>Do not add <code>baseSalary</code></b> unless the source posting states a figure. Rule 6.</div>
+        </div>
+      </div>
+    </li>
+
+    <li>
+      <div class="step-body">
+        <div class="step-h"><h3>Split the sitemap behind an index</h3>
+          <span class="badge b-low">Low</span><span class="badge b-eff">~2 hours</span></div>
+        <p>Separate jobs from the durable core. Do this for <em>diagnostics</em>, not as a cure: Search Console currently reports one merged count for all 1,215 URLs, so there is no way to see whether the ~158 durable pages are being fetched at all. Domain authority is the likelier root cause of low indexation, and splitting will not fix that.</p>
+      </div>
+    </li>
+
+    <li>
+      <div class="step-body">
+        <div class="step-h"><h3>Add breadcrumbs to category and guide pages</h3>
+          <span class="badge b-low">Low</span><span class="badge b-eff">~1 hour</span></div>
+        <p>Never wired up for those two page types. Put it in a shared helper alongside the existing <code>company_crumbs()</code> so it cannot land on one builder and not the other &mdash; the failure mode that shipped breadcrumbs to 17 of 73 company pages once already.</p>
+      </div>
+    </li>
+
+    <li>
+      <div class="step-body">
+        <div class="step-h"><h3>Re-inspect the same 92 URLs in two weeks</h3>
+          <span class="badge b-low">Ongoing</span><span class="badge b-eff">~5 min</span></div>
+        <p>Turns a snapshot into a trend and tells you whether crawl coverage is expanding on its own. The command and the URL list are already saved. If the 28 unknown pages are still unknown then, it stops being about site age and becomes worth investigating properly.</p>
+      </div>
+    </li>
+  </ol>
+</section>
+
+<!-- ============ PART 3 : DON'T ============ -->
+<section>
+  <div class="part"><span class="num">Part three</span><h2>What not to spend time on</h2></div>
+  <div class="part-rule"></div>
+  <p>Each of these was measured and came back healthy. Listing them so they do not reappear as work.</p>
+  <ul class="plain">
+    <li><strong>Page weight.</strong> The 434 KB Somewhere page is <strong>40,892 bytes over the wire</strong>; the homepage is 5,570. All 432 images carry <code>loading="lazy"</code> and explicit dimensions &mdash; lazy-loaded and CLS-protected. CSS is 10 KB compressed on a one-year immutable cache. Nothing to do here.</li>
+    <li><strong>The AI-crawler block in robots.txt.</strong> Verified by sending live requests with all 17 crawler tokens &mdash; every one returned HTTP 200, so the file is advisory with no edge block behind it. Every blocked token is a <em>training</em> crawler; the citation crawlers that drive AI referrals (OAI-SearchBot, PerplexityBot, Googlebot, Bingbot) are named nowhere and fall through to <code>Allow: /</code>.</li>
+    <li><strong>The missing <code>jobLocation</code> in JobPosting.</strong> Correct as-is. <code>jobLocationType: TELECOMMUTE</code> plus <code>applicantLocationRequirements</code> is exactly Google's remote-role spec; adding <code>jobLocation</code> would misrepresent these as office-bound.</li>
+    <li><strong>Canonicals.</strong> All 33 indexed URLs matched their declared canonical. No conflicts anywhere in the sample.</li>
+    <li><strong>Content quality on the researched platform pages.</strong> Scored 77/100 and 96/100, with ~85/100 AI citation readiness and zero filler. Content is not the bottleneck; external authority is.</li>
+    <li><strong><code>llms.txt</code>.</strong> Absent, and worth building only as cheap insurance. No major AI product documents consuming it for ranking. It will not move these numbers.</li>
+    <li><strong>Zero rich results.</strong> Real, but expected while job pages sit at 12% indexed. Not evidence the markup is broken &mdash; recheck once indexation improves.</li>
+  </ul>
+</section>
+
+<footer>
+  Sources: Google Search Console (service account, sc-domain:saremotejobs.co.za) &mdash; Search Analytics 24&ndash;28 August, and a 92-URL batch inspection on 30 August. Both first-party.<br>
+  Keyword volume and difficulty are third-party DataForSEO estimates from two passes: a 48-keyword set ($0.2542 across 10 calls) and a separate 106-keyword batch run earlier the same day ($0.09), the latter covering seven themes and supplying the brand-term figures above. Raw responses for both are saved alongside this report.<br>
+  No Core Web Vitals field data exists &mdash; CrUX reports insufficient Chrome traffic for this origin, so nothing here rests on measured real-user performance.<br>
+  Corrections against earlier drafts: page weight was wrongly called a problem; the &ldquo;no experience&rdquo; pages were wrongly described as needing to be built; a <code>site:</code> estimate of ~229 indexed pages was superseded by direct inspection; and an earlier claim that the &ldquo;no experience&rdquo; cluster is worth ~5,900 searches a month summed 68 near-identical variants Google very likely collapses into one query. The 106-keyword batch puts that theme at 1,780 across 10 terms. The truth is between the two &mdash; it is a real opportunity, but not the largest one here.
+</footer>
+
+</div>
+
+</body>
+</html>

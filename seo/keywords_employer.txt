@@ -1,0 +1,83 @@
+# Employer-side keywords - saremotejobs.co.za
+# Written 2026-08-31. Seeds the demand check that gates /hire-south-africans/.
+#
+# Themes:
+#   H. Observed in GSC       20  the exact queries Search Console recorded 24-28 Aug
+#   I. Hiring mechanics      12  EOR / PEO / contractor / how-to
+#   J. Cost and comparison   10  what employers actually search when pricing a market
+#   K. Role-specific hire    10  VA, developer, support, EA
+#   L. Outsourcing framing     8  the BPO vocabulary, incl. the Philippines comparison
+#
+# The 106-keyword job-seeker batch (keywords_sa.txt) contains no employer terms
+# at all - only two hiring words, both brand names. This list is the first
+# measurement of employer demand for this domain.
+
+# --- H. Observed in GSC (all 20 real queries, verbatim) ---
+hire remote staff south africa
+hire remote staff from south africa
+hire remote staff in south africa
+hire remote workers south africa
+hire remote workers in south africa
+hire south african remote contractors
+hire south african remote employees
+hire south african remote talent
+hire south african remote workers
+hire remote talent south africa
+hire from south africa
+remote staff south africa
+remote talent south africa
+remote talent hiring south africa
+south african talent for remote hire
+south african remote staffing
+remote staffing south africa
+remote staffing services south africa
+remote staffing agency
+find me remote talent in south africa
+
+# --- I. Hiring mechanics ---
+employer of record south africa
+eor south africa
+employer of record south africa cost
+peo south africa
+hire contractors south africa
+pay contractors south africa
+hire employees in south africa
+how to hire in south africa
+hiring south african employees
+south africa staffing agency
+recruitment agency south africa remote
+south africa remote team
+
+# --- J. Cost and comparison ---
+cost of hiring in south africa
+remote employees south africa cost
+south african virtual assistant cost
+outsourcing south africa cost
+salary south africa remote worker
+average salary south africa developer
+why hire south africans
+south africa vs philippines outsourcing
+build remote team south africa
+hire talent south africa
+
+# --- K. Role-specific hire ---
+hire virtual assistant south africa
+hire south african virtual assistant
+south african virtual assistant
+virtual assistant agency south africa
+hire developers south africa
+hire remote developers south africa
+hire south african developers
+south african developers for hire
+hire executive assistant south africa
+south african executive assistant
+
+# --- L. Outsourcing framing ---
+outsourcing to south africa
+south africa outsourcing
+bpo south africa
+hire offshore staff south africa
+offshore staffing south africa
+south african customer service outsourcing
+hire customer support south africa
+south africa call center outsourcing

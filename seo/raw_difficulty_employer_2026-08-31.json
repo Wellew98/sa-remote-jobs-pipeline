@@ -1,0 +1,230 @@
+{
+ "tasks": [
+  {
+   "id": "08310814-2414-0392-0000-ddff54a10194",
+   "status_code": 20000,
+   "status_message": "Ok.",
+   "time": "0.6014 sec.",
+   "cost": 0.01356,
+   "result_count": 1,
+   "path": [
+    "v3",
+    "dataforseo_labs",
+    "google",
+    "bulk_keyword_difficulty",
+    "live"
+   ],
+   "data": {
+    "api": "dataforseo_labs",
+    "function": "bulk_keyword_difficulty",
+    "se_type": "google",
+    "keywords": [
+     "bpo south africa",
+     "employer of record south africa",
+     "eor south africa",
+     "hire remote staff from south africa",
+     "hire south african virtual assistant",
+     "hire virtual assistant south africa",
+     "outsourcing to south africa",
+     "peo south africa",
+     "remote staffing agency",
+     "south africa outsourcing",
+     "south african talent for remote hire",
+     "south african virtual assistant",
+     "virtual assistant agency south africa"
+    ],
+    "location_name": "South Africa",
+    "language_code": "en"
+   },
+   "result": [
+    {
+     "se_type": "google",
+     "location_code": 2710,
+     "language_code": "en",
+     "total_count": 13,
+     "items_count": 13,
+     "items": [
+      {
+       "se_type": "google",
+       "keyword": "bpo south africa",
+       "keyword_difficulty": 6
+      },
+      {
+       "se_type": "google",
+       "keyword": "employer of record south africa",
+       "keyword_difficulty": 1
+      },
+      {
+       "se_type": "google",
+       "keyword": "eor south africa",
+       "keyword_difficulty": null
+      },
+      {
+       "se_type": "google",
+       "keyword": "hire south african virtual assistant",
+       "keyword_difficulty": null
+      },
+      {
+       "se_type": "google",
+       "keyword": "hire virtual assistant south africa",
+       "keyword_difficulty": null
+      },
+      {
+       "se_type": "google",
+       "keyword": "outsourcing to south africa",
+       "keyword_difficulty": 4
+      },
+      {
+       "se_type": "google",
+       "keyword": "peo south africa",
+       "keyword_difficulty": null
+      },
+      {
+       "se_type": "google",
+       "keyword": "remote staffing agency",
+       "keyword_difficulty": 28
+      },
+      {
+       "se_type": "google",
+       "keyword": "south africa outsourcing",
+       "keyword_difficulty": 0
+      },
+      {
+       "se_type": "google",
+       "keyword": "south african virtual assistant",
+       "keyword_difficulty": null
+      },
+      {
+       "se_type": "google",
+       "keyword": "virtual assistant agency south africa",
+       "keyword_difficulty": null
+      },
+      {
+       "se_type": "google",
+       "keyword": "hire remote staff from south africa",
+       "keyword_difficulty": null
+      },
+      {
+       "se_type": "google",
+       "keyword": "south african talent for remote hire",
+       "keyword_difficulty": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "08310814-2414-0392-0000-c0c53bebae68",
+   "status_code": 20000,
+   "status_message": "Ok.",
+   "time": "0.0905 sec.",
+   "cost": 0.01356,
+   "result_count": 1,
+   "path": [
+    "v3",
+    "dataforseo_labs",
+    "google",
+    "bulk_keyword_difficulty",
+    "live"
+   ],
+   "data": {
+    "api": "dataforseo_labs",
+    "function": "bulk_keyword_difficulty",
+    "se_type": "google",
+    "keywords": [
+     "bpo south africa",
+     "employer of record south africa",
+     "eor south africa",
+     "hire remote staff from south africa",
+     "hire south african virtual assistant",
+     "hire virtual assistant south africa",
+     "outsourcing to south africa",
+     "peo south africa",
+     "remote staffing agency",
+     "south africa outsourcing",
+     "south african talent for remote hire",
+     "south african virtual assistant",
+     "virtual assistant agency south africa"
+    ],
+    "location_name": "United Kingdom",
+    "language_code": "en"
+   },
+   "result": [
+    {
+     "se_type": "google",
+     "location_code": 2826,
+     "language_code": "en",
+     "total_count": 13,
+     "items_count": 13,
+     "items": [
+      {
+       "se_type": "google",
+       "keyword": "bpo south africa",
+       "keyword_difficulty": 3
+      },
+      {
+       "se_type": "google",
+       "keyword": "employer of record south africa",
+       "keyword_difficulty": null
+      },
+      {
+       "se_type": "google",
+       "keyword": "eor south africa",
+       "keyword_difficulty": null
+      },
+      {
+       "se_type": "google",
+       "keyword": "hire virtual assistant south africa",
+       "keyword_difficulty": null
+      },
+      {
+       "se_type": "google",
+       "keyword": "outsourcing to south africa",
+       "keyword_difficulty": 0
+      },
+      {
+       "se_type": "google",
+       "keyword": "remote staffing agency",
+       "keyword_difficulty": 10
+      },
+      {
+       "se_type": "google",
+       "keyword": "south africa outsourcing",
+       "keyword_difficulty": 0
+      },
+      {
+       "se_type": "google",
+       "keyword": "south african virtual assistant",
+       "keyword_difficulty": null
+      },
+      {
+       "se_type": "google",
+       "keyword": "virtual assistant agency south africa",
+       "keyword_difficulty": 56
+      },
+      {
+       "se_type": "google",
+       "keyword": "hire remote staff from south africa",
+       "keyword_difficulty": null
+      },
+      {
+       "se_type": "google",
+       "keyword": "hire south african virtual assistant",
+       "keyword_difficulty": null
+      },
+      {
+       "se_type": "google",
+       "keyword": "peo south africa",
+       "keyword_difficulty": null
+      },
+      {
+       "se_type": "google",
+       "keyword": "south african talent for remote hire",
+       "keyword_difficulty": null
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
