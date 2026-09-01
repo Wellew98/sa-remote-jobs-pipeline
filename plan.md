@@ -1,15 +1,16 @@
 # PLAN — saremotejobs.co.za
 
-**The todo list is `CLAUDE.md` → OPEN. This file is the *why* behind it:** what
+**The todo list is `CLAUDE.md` → OPEN.** This file is the *why* behind it: what
 the product has to be, which categories are blocked and on what evidence, the
-roadmap that is still ahead, and the questions nobody has answered yet.
+roadmap still ahead, and the questions nobody has answered.
 
-**It is forward-looking on purpose.** It was 1,438 lines on 2026-09-01, of which
-roughly 630 were dated handoffs and lists of finished work — you cannot follow a
-plan that is mostly a diary. History is now one table at the bottom, one line per
-session. **Do not add another handoff section here.** When something ships, the
-lesson goes to `.claude/skills/pipeline-traps/`, the number goes to CLAUDE.md's
-STATE, and the roadmap line moves to Shipped.
+**Forward-looking on purpose.** History is one table at the bottom, one line per
+session. **Do not add a handoff section here.** When something ships, the lesson
+goes to `.claude/skills/pipeline-traps/`, the number to CLAUDE.md STATE, the
+roadmap line to Shipped.
+
+**Every figure here is a snapshot, and none may be transcribed into page copy** —
+page copy computes its numbers at build time or does not state them.
 
 ---
 
@@ -56,7 +57,7 @@ CLAUDE.md STATE.
 | 7 | **Support Platforms** | **0** | ModSquad, SupportNinja unclear; Working Solutions, TTEC, Concentrix excluded under Rule 2; Foundever softest exclusion. **Genuinely nothing clears Rule 1.** |
 | 8 | Freelance Marketplaces | 3 | Fiverr still nothing first-party; signup behind a bot-check wall. |
 | 9 | Developer Platforms | 3 | Lemon.io, Proxify, Gun.io — see below. |
-| — | Companies Hiring Directly | n/a | ~130 unresearched employers, still to demote + `noindex`. |
+| — | Companies Hiring Directly | n/a | ~130 unresearched employers — the Tier-C demote + `noindex` work, footnoted below. |
 
 **THE METHOD THAT WORKS.** Eleven platforms moved from "unclear" to floored in a
 single 2026-08-27 pass by **giving up on eligibility policy pages** — FAQs are
@@ -93,14 +94,16 @@ quote. A secondary source repeating a claim is not enough.
 ## MEASURED DEMAND — the keyword study, 2026-08-31
 
 106 keywords priced through DataForSEO (Google Ads volume, Labs difficulty,
-Labs ranked keywords, three live SERPs), location 2710 ZA, Aug 2025 – Jul 2026.
-$0.1345 spent. **Raw data: `seo/results_2026-08-31.csv` plus the `raw_*.json`
-responses beside it.** Full write-up is the "The Platform-Page Bet" artifact.
+Labs ranked keywords, three live SERPs), location 2710 ZA, Aug 2025 – Jul 2026,
+$0.1345 spent. **Raw data and the full write-up live in `seo/`.** What the study
+*changed* sits on CLAUDE.md's OPEN list — the accelerating-brand-terms item, the
+unbuilt-demand item, the content-floor item. What is kept here is the evidence
+behind them and the cautions that outlive them.
 
 71 of 106 returned volume, 35 returned null, **none returned a measured zero**.
 A null is "Google Ads has no data", not proof of no demand. 50,380 distinct
 monthly searches once three Google-aggregated duplicate pairs are removed —
-summing the raw response gives 73,480 and is wrong.
+**summing the raw response gives 73,480 and is wrong.**
 
 | Theme | n | Volume | Reads as |
 |---|---:|---:|---|
@@ -112,29 +115,30 @@ summing the raw response gives 73,480 and is wrong.
 | G. Payout rails | 5 | 660 | Thin |
 | **C. Foreign currency / pay** | 10 | **90** | **The differentiator has no demand** |
 
-### Three findings that should change what gets built
+### The caution that outlives the study
 
-**1. The positioning cannot be the acquisition channel.** The site's whole
-proposition is remote work *paid in foreign currency*, and that intent is close
-to invisible in search: 7 of 10 Theme C keywords returned no data, including
-`jobs that pay in dollars south africa` and `remote jobs paying in usd south
-africa`; the three that returned volume total **90 a month**. This does not make
-the positioning wrong — it is still what makes the site worth using once someone
-arrives, and it is a real differentiator against PNet. **People search "remote
-jobs south africa" and find out about the dollars afterwards.** Build acquisition
-on Theme A and D language; keep the currency framing for the page itself.
+**The positioning cannot be the acquisition channel.** The site's proposition is
+remote work *paid in foreign currency*, and that intent is close to invisible in
+search: 7 of 10 Theme C keywords returned no data, including `jobs that pay in
+dollars south africa` and `remote jobs paying in usd south africa`; the three
+with volume total **90 a month**. This does not make the positioning wrong — it
+is still what makes the site worth using once someone arrives, and a real
+differentiator against PNet. **People search "remote jobs south africa" and find
+out about the dollars afterwards.** Build acquisition on Theme A and D language;
+keep the currency framing for the page itself.
 
-**2. The platform-page bet only half-holds.** Theme E has real volume, but **86%
-of it sits in four platforms** (Cherry Assistant, Somewhere, Upwork, TELUS
-Digital), and **13 of the 34 floored platforms return no Google Ads data at
-all** — AfterQuery, AmazingTalker, Arc.dev, Braintrust, Contra, Mercor, Micro1,
-Mindrift, Testbirds, Toptal, Turing, Verbling, Welo Data. That is every
-AI-training platform the site leaned hardest on. **Those pages still earn their
-keep** — they answer "can a South African join, and how does the money arrive"
-for someone already on the site — **but they are not a traffic source, and more
-content-floor work should not be justified as one.**
+**The platform-page bet only half-holds.** 86% of Theme E sits in four platforms
+(Cherry Assistant, Somewhere, Upwork, TELUS Digital), and the 13 floored
+platforms returning no Google Ads data at all are named in the OPEN list's
+content-floor item —
+every AI-training platform the site leaned hardest on. Those pages earn their
+keep for a reader already on the site; they are not a traffic source.
 
-**3. Two platforms are taking off, and the slots beside them are weak.**
+### The two accelerating platforms — the evidence
+
+Both top rows were checked against a live SERP rather than assumed: `cherry
+assistant` returns cherryassistant.com at 1, `somewhere jobs` returns
+somewhere.com at 1, 2, 3 and 6 — people looking for those companies by name.
 
 | Query | 12-mo avg | Last month | Trend | On the site |
 |---|---:|---:|---:|---|
@@ -144,26 +148,15 @@ content-floor work should not be justified as one.**
 | `upwork south africa` | 1,900 | 880 | declining | Floored page |
 | `virtuhire` | 1,000 | 1,000 | −4% | Floored page, 100 jobs |
 
-Both were checked against a live SERP rather than assumed: `cherry assistant`
-returns cherryassistant.com at 1, `somewhere jobs` returns somewhere.com at 1,
-2, 3 and 6 — these are people looking for those companies by name. **The
-remaining slots are held by thin aggregators**: bebee, myjobmag and careerjet
-take positions 3/4/6/9 on the first and 5/7/8/9/10 on the second. **A platform
-page carrying real eligibility evidence, a payment rail and live jobs beats a
-bebee stub on merit.** This is the best-evidenced traffic opportunity on the
-board, and both pages already exist.
-
-### The difficulty scores need a caveat
+### Treat KD as a filter, never as a forecast
 
 DataForSEO puts `remote jobs south africa` at **KD 7 against 14,800 a month**,
 which would be extraordinary. The live SERP is PNet, Indeed, RecruitMyMom,
 LinkedIn, CareerJunction, Remote Recruitment, Careers24, HireSava, beBee —
 saremotejobs.co.za is **not in the top 20**. KD is computed from the backlink
 profiles of the ranking pages, and those are thin category listings on enormous
-domains. **Treat KD as a filter, never as a forecast.**
-
-Worth noting: **remoterecruitment.co.za holds position 6 on the head term** —
-the operation Wellington applied to and found scammy. That is a live argument
+domains. Worth noting: **remoterecruitment.co.za holds position 6 on the head
+term** — the operation Wellington applied to and found scammy. A live argument
 for guide 3 and the trust angle generally.
 
 ### Winnable and unbuilt — 150+/month at KD under 30
@@ -180,13 +173,62 @@ for guide 3 and the trust angle generally.
 | `entry level remote jobs south africa` | 210 | 7 | **No page**, +75% trend |
 
 33 keywords clear that bar, 49,000 combined. **Averages hide trajectory — rank
-on the last-month column, not the average.**
+on the last-month column, not the average.** The zero-ranked-keywords baseline
+all of this is measured against is the OPEN list's re-run-the-baseline item.
 
-### The baseline to re-run
+**"No dedicated page" turned out to mean two different things — live SERP
+check, 2026-09-01, before writing anything.** KD alone doesn't say what kind of
+page wins; it's computed from the ranking pages' own backlink profiles, and
+this table's "KD under 15" reads as uniformly easy when the actual competition
+is not uniform at all.
 
-**DataForSEO Labs finds zero keywords where saremotejobs.co.za ranks in South
-Africa.** The domain had been live about a week. That is the expected reading,
-and it is the number to re-run against in a month, not a verdict.
+`online jobs south africa`, `work from home jobs south africa`, `remote work
+south africa`, `part time online jobs south africa` and `entry level remote
+jobs south africa` all pulled the **same** top-10 on a live South Africa SERP:
+Indeed, LinkedIn, Pnet, CareerJunction, Careers24, SimplyHired —
+`remoterecruitment.co.za` present on three of the five — plus two niche
+directories already outranking us with the same pitch we have
+(`remote4africa.com`, `remoteafrica.io`). One of Pnet's URLs
+(`/jobs/work-from-home-jobs`) placed on more than one of these SERPs, which is
+Google itself telling us these five queries are one intent cluster, not five.
+**This is the Cherry Assistant/Somewhere problem again — authority, not
+content** — five new pages fighting five slices of the same cluster would
+cannibalise each other and still lose to sites with orders of magnitude more
+backlinks. Building them is not recommended.
+
+`online jobs for students south africa` is the one that reads differently. The
+SERP has real editorial content in it — a FundiConnect listicle from March
+2023, stale and generic, still holding a top-10 spot — which means curation
+beats raw listing volume here in a way it does not on the other five. This is
+what the site can actually do that Indeed can't: point at our own verified,
+entry-level and part-time-friendly platforms by name, with real evidence
+behind each one.
+
+**Built 2026-09-01, awaiting Wellington's review before it ships.**
+`guides_content.py`: "The Online Jobs South African Students Can Actually Get"
+(`online-jobs-for-students-south-africa`). Ten platforms, all rated "easy" in
+`companies.difficulty`, grouped by shape of work rather than category —
+tutoring (Cambly, Preply, italki, Superprof), task/testing work (Testbirds,
+UserTesting, Appen, TranscribeMe), and one fixed-hours option (Cherry
+Assistant) for anyone who wants a steadier schedule than task work gives. Every
+claim traces to `sa_quote`/`pay_note`/`payment_methods` already in the DB —
+nothing new researched, only assembled and linked. Superprof's real payment
+gap (does not process South Africa payouts at all; you're paid directly by the
+student, no escrow) is stated plainly rather than smoothed over, matching the
+guide's own "we say no when the evidence says no" convention. `topic:
+"general"` — the guide spans five `platform_category` values, and the linking
+mechanism only supports one exact match or "general", so it reaches every job
+page rather than none of them. Test-built locally with `--skip-links` and
+screenshotted at 1440/390 — clean, no overflow, no token-resolution errors
+(the guide uses no `{{token}}` placeholders at all, since none of the ten
+platforms have rows in `jobs` to count). Not run through a real pipeline
+build or deployed.
+
+`paid online surveys south africa` was never a page-building question. The
+"KD 0, no dedicated page" framing made it look like the other five; it isn't —
+the site has not researched a single survey platform, so there is nothing to
+write yet. This is a platform-research task (the same verbatim-quote,
+one-at-a-time process as every other category), not a content or template one.
 
 ---
 
@@ -285,77 +327,153 @@ Organic search on a young domain with no backlinks is slow no matter how good
   a dashboard toggle** — if switched off, the rights reservation disappears with
   no commit anywhere to show it.
 
-### Sequencing — content is the lever (Wellington, 2026-08-25)
+### Sequencing
 
-Content moves ahead of the remaining technical items; those stay in front only
-because they are hours, not sessions. **Traffic acquisition ahead of
-housekeeping** (Wellington, 2026-08-30). The ordered list is CLAUDE.md → OPEN.
-
-The two items blocked on Wellington are the ones that move readers: **Bing
-Webmaster Tools** (~15 min, the last open Phase 0 item, also feeds ChatGPT
-search) and **Facebook groups**.
+**Content ahead of the remaining technical items** (Wellington, 2026-08-25);
+**traffic acquisition ahead of housekeeping** (2026-08-30). The ordered list is
+CLAUDE.md → OPEN, and the two items that would move readers soonest are both
+blocked on Wellington: Bing Webmaster Tools and Facebook groups.
 
 ---
 
-## OPEN QUESTIONS — answer before acting on anything downstream
+## OPEN QUESTIONS — nobody has answered these
+
+**Questions only.** Anything already decided is a task and belongs on CLAUDE.md
+→ OPEN, not here. A second list is a bug.
 
 - **Does the `autoAppliedFilters` field in the Workable search response expose a
   country filter?** If it does, it beats phrase-matching outright and makes the
-  five-phrase discovery engine obsolete. One probe settles it.
+  five-phrase discovery engine obsolete. One probe settles it — and it should
+  happen before a session is spent tuning the search phrases.
 - **Does CF Web Analytics report every distinct `/go/` path, or truncate?**
   Unanswered since 08-25. Determines whether outbound-click data is usable.
-- **Should the unattended nightly job commit to Wellington's repo?**
-  `update_pipeline.py` pushes `site-output/` but never commits the code repo, so
-  `data/curated.sql` regenerates each run and sits uncommitted. **His decision,
-  not a technical one.**
 - **Should `/contact/` go back in the sitemap?** It was dropped on 08-25
-  *because* it had zero in-links; item 5.5 gave it a footer link, so the premise
-  no longer holds. A judgement call, deliberately not taken.
-- **Do the six pages submitted for indexing on 2026-09-01 actually get
-  indexed?** A request is a hint, not a guarantee. Re-inspect ~1 week after.
+  *because* it had zero in-links; 5.5 gave it a footer link, so the premise no
+  longer holds. A judgement call, deliberately not taken.
 
 **Answered, do not re-ask:** job pages pass Google's Rich Results Test
 (`rich=PASS ['Breadcrumbs', 'Job Postings']`, 08-31) · the site is indexed and
 Search Console has real data · search volume for the employer cluster is
 measured in `seo/`.
 
-**Any figure in this file is a snapshot. Nothing that ships into page copy may
-be transcribed from this document — it must be computed at build time.**
-
 ---
 
 ## FOOTNOTES TO CLAUDE.MD'S OPEN LIST
 
-Only where the one-liner in CLAUDE.md is not enough.
+Only where the one-liner in CLAUDE.md is not enough. **Referenced by name, never
+by number** — the OPEN list was renumbered once and every numeric cross-reference
+in this section silently rotted, six of eight pointing at the wrong item.
 
-**Item 2 — the link-verdict backlog.** 258 published jobs have never been
-link-checked, up from 191 (08-30) and 51 (08-29). Intake outruns the per-host
-budget. Not cosmetic: `3032487` had to delete the footer's "every apply link
-checked before publishing" precisely because it was false, and it stays false
-while this climbs. **The lever is VOLUME, not spacing** — 12s spacing still drew
-429s once tripped. The run now has ~74 minutes of headroom against the 120-minute
-cap, so `LINK_CHECK_BUDGET_SECONDS` can afford to rise.
+**The link-verdict backlog.** ~294 published jobs have never been
+link-checked (bot snapshot, checked directly 2026-09-01), up from 258 (08-31),
+191 (08-30), 51 (08-29). Not cosmetic: `3032487` had to delete the footer's
+"every apply link checked before publishing" precisely because it was false,
+and it stays false while this climbs. 96% of the backlog (282 of 294) sits on
+one host, `jobs.workable.com`.
 
-**Item 3 — the entry-level rewrite.** Seven pages already exist and are indexed;
-this is a rewrite, not a build. They say "Entry-Level" twelve times and "no
-experience" twice, and demand is on the second phrasing. **Sized honestly at
+**The 258 vs 294 gap is pipeline ordering, not a bad measurement.** `dump_db.py`
+runs BEFORE `build_site.py`'s link gate, so the committed snapshot always
+reflects link verdicts as of the START of that run, not the ones the run itself
+just wrote. The CI log for run `33421937977` (08-31) printed 258 near the very
+end, after that run's own gate had already resolved some of the backlog; the
+294 figure is what was actually sitting in the DB when the run began, and is
+the more honest number for "how big is the backlog right now."
+
+**The two fixes CLAUDE.md named on 08-31/09-01 (raise `LINK_CHECK_BUDGET_SECONDS`,
+raise `HOST_CHECK_CAP`) are both contradicted by the same run's own log:**
+
+```
+Link gate: 52 to check, 1057 on a recent clean verdict (recheck after 5d)
+  per-host budget used: apply.workable.com=1/40, jobs.workable.com=40/40
+Checking 52 apply URLs (budget 480s)...
+  Alive: 35 | Dead: 3 | Unreachable: 14        <- all 14 on jobs.workable.com
+```
+
+The run used 378 of its 480-second budget — it was never short on time.
+And of the 41 requests that landed on the two Workable hosts (the full 40-link
+cap plus 1), **14 (34%) came back UNREACHABLE** (429/503/network — kept, not a
+verdict) even though the cap was never exceeded. That means the constraint is
+Workable's own tolerance for sustained requests at the current 3.0s spacing,
+not the wall-clock ceiling and not the per-host request count. Raising either
+of those would only manufacture more 429s, not more verdicts — **the trap this
+resembles is 08-29's "spacing alone does not fix it," except this time the
+count was already inside its own safe cap and it still tripped.**
+
+**Tried 2026-09-01, UNVERIFIED — needs a monitored run before trusting it:**
+widened `HOST_LIMITS` spacing for both Workable hosts 3.0s → 5.0s, and raised
+`LINK_CHECK_BUDGET_SECONDS` 480 → 900 only to give the slower pace room to
+finish the same 40-link cap without truncating (there is ~74 minutes of slack
+against the 120-minute job either way). `HOST_CHECK_CAP` was left at 40 — no
+evidence supports raising it. **Read the next run's Alive/Dead/Unreachable
+line first**: if the unreachable fraction on `jobs.workable.com` /
+`apply.workable.com` is still around a third, 5.0s did not clear the block and
+this needs a different approach (Workable's own API rather than scraping its
+public apply pages, or accepting the ~10-day drain at the current safe rate).
+
+**The entry-level rewrite. Done 2026-09-01, not yet deployed.** Seven pages
+already exist and are indexed; this was a rewrite, not a build. They said
+"Entry-Level" twelve times and "no experience" twice, and demand is on the
+second phrasing. Fixed at the root: `CATEGORY_SLICE_DEFS`'s entry-level tuple
+in `build_site.py` carries the one label every one of H1, `<title>`, meta
+description and breadcrumb is built from, so changing "Entry-Level" → "No
+Experience Needed" there moved all four at once rather than needing four
+separate edits (and four separate chances to miss one). URL slug
+(`/categories/{slug}/entry-level/`) is untouched on purpose — these pages are
+already indexed, and a slug change would need redirects to protect that for no
+real benefit. Rendered output checked directly:
+`/categories/admin-virtual-assistance/entry-level/` now reads "No Experience
+Needed Admin & Virtual Assistance Remote Jobs" in the H1, title and meta
+description; screenshotted at 1440px, no regressions. **Sized honestly at
 ~1,780/month across 10 terms** — the ~5,900 first claimed summed 68
 near-identical variants Google collapses into one query. Real, but the brand
-terms behind item 8 are bigger.
+terms behind the two accelerating platforms are bigger.
 
-**Item 5 — the search phrases.** `south africa` found 319 of 323 new rows and
+**The search phrases.** `south africa` found 319 of 323 new rows and
 exhausts naturally; the other four phrases produced **four rows between them**.
 The yield report's own "raise the budget" advice is wrong for those four. See
 the `autoAppliedFilters` question above before spending a session tuning.
 
-**Item 7 — referral codes.** 2 of 36 floored platforms carry one (AfterQuery,
+**Referral codes.** 2 of 36 floored platforms carry one (AfterQuery,
 Mercor). Wellington supplies every code. **A referral must never change which
 platform we recommend or what we say about it.**
 
-**Item 12 — the Tier-C long tail.** ~130 companies, 43 with published jobs, 27
-with fewer than three. `noindex` on **0 of 115** live company pages. Not started.
+**`lastmod`, re-checked 2026-09-01 before touching anything, per the item's own
+warning.** The comment at `build_sitemap()` and the one where per-URL lastmod is
+computed (`main()`, search "Per-URL lastmod") both say this was fixed on
+08-25: every URL used to be stamped with the build clock, now a job page uses
+`jobs.last_seen_at`, described as "the only honest 'last changed' date a job
+page has." That description is the bug. `last_seen_at` is written by
+`mark_seen()` every night a source's scrape still finds the job listed — it
+means "still alive as of last night," not "something about this row changed."
+Since the nightly run re-confirms nearly every published job every time it
+runs successfully, `last_seen_at` moves to today for nearly all of them on
+nearly every run, which is the identical practical failure the 08-25 fix
+believed it had closed - only the mechanism moved, not the outcome. Confirmed
+against the schema: `jobs` carries `first_seen_at` and `last_seen_at` only,
+nothing that marks when a row's actual content last differed from what was
+stored before. A genuine fix needs a new column (`content_changed_at` or
+similar), set by the normaliser only when `raw_jobs.content_hash` for that
+`source_uid` differs from the value at the last successful write - which means
+a `migrate_db.py` change, a normalise-path change, and adding the column to
+`dump_db.py`'s `CURATED`/`RAW_HASH_COLS` lists so a cold start doesn't forget
+it (the exact trap that already bit `discovered_by` and
+`normalise_attempts`). **Deliberately not built this session** - it touches
+the write path of the pipeline's busiest stage for a signal Google already
+treats as a hint at best, which is a worse effort-to-value ratio than
+everything else fixed today. Worth a dedicated session, not a fifth thing
+squeezed into this one.
 
-**Item 16 — the icons.** `favicon.ico`, `apple-touch-icon.png`, `icon-192.png`
+**The Tier-C long tail and the thin-page `noindex` are one item, not two** — they
+were footnoted separately here with figures that did not match. ~130 unresearched
+employer companies, 43 with published jobs, 27 with fewer than three. The 08-30
+audit measured **51 pages** matching `platform_category IS NULL AND job_count <
+3`: a near-empty grid with no researched prose, scoring ~20/100 for citation
+readiness against 85 for the floored pages. `noindex` sits on **0 of 115** live
+company pages. **The mechanism already exists at `build_site.py:749`**, which
+emits `noindex,nofollow` for other page types — reuse it with `follow`.
+Reversible. **Count coverage against the 51, never presence.**
+
+**The icons.** `favicon.ico`, `apple-touch-icon.png`, `icon-192.png`
 and `icon-512.png` all carry opaque white corners because `make_brand_assets.py`
 screenshots without `omit_background=True`. `icon.svg` is fine and masks the
 problem in browser tabs, but **the ICO is what Google results, bookmarks and
@@ -366,18 +484,19 @@ card must keep its background because JPEG has no alpha.
 **Assist World's 96 published jobs carry no pay figures** because none of their
 postings state one. Correct behaviour, not a bug — do not "fix" it.
 
-**Item 15 - the thin-page noindex.** The 08-30 audit measured **51 pages**
-matching `platform_category IS NULL AND job_count < 3`: a near-empty grid with
-no researched prose, scoring ~20/100 for citation readiness against 85 for the
-floored pages. **The mechanism already exists at `build_site.py:749`**, which
-emits `noindex,nofollow` for other page types - reuse it with `follow`.
-Reversible. Count coverage against the 51, never presence.
-
-**Item 17 - the two cheap build fixes.** (a) Four hard `[:150]` slices at
-`build_site.py` **425, 1770, 1795, 2254** cut meta descriptions mid-word with no
-ellipsis - "...remote roles at US compan", "...taken from a que". Truncate on a
-word boundary. (b) `BreadcrumbList` was never wired for category-slug or guide
-pages: verified 2026-09-01, `/ai-training/` and
+**The two cheap build fixes.** (a) **Fixed 2026-09-01, not yet deployed.** Four
+hard `[:150]` slices cut meta descriptions mid-word with no ellipsis —
+found live on Cherry Assistant's and Somewhere's own pages while checking why
+they aren't ranking ("...roles at US compan", "...jobs page; cl"). Added
+`trunc_meta()` next to `esc()` (word-boundary cut, real "…") and pointed all
+four call sites at it: the job-card teaser, the job-page meta description (now
+truncates the whole assembled string once, at 155, instead of double-slicing
+`meta_desc` and then the concatenation), and the company/platform page
+description. Unit-tested against both real broken strings — both now end on a
+whole word with a proper ellipsis. Needs a real `build_site.py` run and a
+rendered-page check before it counts as shipped. (b) **Still open.**
+`BreadcrumbList` was never wired for category-slug or guide pages: verified
+2026-09-01, `/ai-training/` and
 `/guides/how-to-spot-a-remote-work-scam-south-africa/` emit none, while
 `/companies/somewhere/` and `/categories/` do. **Put it in a shared helper
 beside `company_crumbs()`** - added to one builder it will miss the other, the
@@ -438,11 +557,10 @@ same 92 URLs to turn this into a trend; the URL list is saved at
 
 `marketing-skills@marketingskills` v2.11.0 (Corey Haines), 50 skills, installed
 user-scope 2026-08-25. **Skills load at session start — restart before use.**
-
 **Every content skill reads `.agents/product-marketing.md` first** and only asks
-about what is missing. Without that file each one re-interrogates Wellington
-about audience, voice and positioning that CLAUDE.md and this file already
-answer. It is a prerequisite, not an optional extra.
+about what is missing; without that file each one re-interrogates Wellington on
+audience, voice and positioning these two docs already answer. A prerequisite,
+not an optional extra.
 
 ---
 
@@ -461,4 +579,4 @@ Detail is deliberately not kept. The durable lesson from each session is in
 | 2026-08-29 | Company freshness split into three tiers. The dead-link gate rebuilt around a per-host budget — one run went from 0 verdicts to 15 real ones. |
 | 2026-08-30 | First full audit run. Discovery gates added to INFUSE and the Workable sweep. The reported backlog turned out to be unmeasurable from the snapshot. |
 | 2026-08-31 | Normalise parking (`66fed3d`) — 1,166 of the "1,811" backlog could never drain. Search Console read for the first time: the 20 "employer" queries were a scraper, not buyers. `/companies/` retitle and `/outsourcing-to-south-africa/` built. |
-| 2026-09-01 | Housekeeping. Found a whole session's SEO work uncommitted and the site repo 10 commits behind on a dead branch. 0.93 GB of stale backups removed. Two handoffs and three root docs deleted. **CLAUDE.md cut 815 → 214 lines**, traps moved to a skill. This file cut 1,438 → ~400. |
+| 2026-09-01 | Housekeeping. Found a whole session's SEO work uncommitted and the site repo 10 commits behind on a dead branch. 0.93 GB of stale backups removed. Two handoffs and three root docs deleted. **CLAUDE.md cut 815 → 214 lines**, traps moved to a skill. This file cut 1,438 → 464, then leaned again to ~370: six of eight footnote cross-references were pointing at the wrong OPEN item after the renumber, Tier-C was footnoted twice with figures that disagreed, and two settled tasks were sitting in OPEN QUESTIONS as a second list. |

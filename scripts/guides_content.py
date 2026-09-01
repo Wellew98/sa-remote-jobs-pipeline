@@ -207,6 +207,47 @@ POSTS = [
 <p>{{total_published}} roles are live as of {{build_date_long}}. We are a directory, not a recruiter, and we never charge you anything.</p>
 """,
     },
+    {
+        "slug": "online-jobs-for-students-south-africa",
+        # Spans five platform_category values (tutoring, testing, microtask,
+        # transcription, agencies), not one - "general" is the honest choice
+        # here rather than picking a single category and missing the rest.
+        "topic": "general",
+        "title": "The Online Jobs South African Students Can Actually Get",
+        "date": "2026-09-01",
+        "excerpt": "Ten platforms rated easy to get into, checked against what each says about South Africa, pay and how the money actually reaches you — tutoring, testing and task work built to fit around a timetable, not a 40-hour week.",
+        "body": """
+<h2>Most &ldquo;online jobs for students&rdquo; lists are just aggregator spam</h2>
+<p>Search &ldquo;online jobs for students south africa&rdquo; and you get thousands of live job-board listings that assume you can work forty hours a week, plus recycled listicles that name platforms nobody checked against South Africa specifically. Neither is much use when you have lectures, exams and a submission deadline.</p>
+<p>Everything below is different: a platform is on this list only if it explicitly accepts South Africans in its own published words, and this site already rates it &ldquo;easy&rdquo; to get into &mdash; no portfolio, no employer interview, and in most cases no prior experience. That is ten platforms, not fifty, and every one links through to the full breakdown with the evidence behind it.</p>
+
+<h2>Tutoring &mdash; set your own hours around your timetable</h2>
+<p><strong>Cambly.</strong> The fastest approval of any tutoring platform researched here: no live interview, no demo lesson, no teaching certificate &mdash; native or near-native English is the bar. Pay is $0.17/min (about $10.20/hour), or $0.20/min on Cambly Kids, with weekly direct deposit. Their own featured-tutor page currently lists a South Africa&ndash;based tutor. <a href="/companies/cambly/">Full Cambly breakdown &rarr;</a></p>
+<p><strong>Preply.</strong> You set your own rate and schedule across languages and academic subjects; most subjects need no degree or certificate. English tutors typically charge $15&ndash;25/hour on Preply&rsquo;s own figures, paid via PayPal, Payoneer, Skrill or Wise. Our evidence is a real, currently-listed South African tutor&rsquo;s own profile. <a href="/companies/preply/">Full Preply breakdown &rarr;</a></p>
+<p><strong>italki.</strong> Splits into credentialed &ldquo;Professional Teachers&rdquo; and &ldquo;Community Tutors&rdquo; &mdash; the community track needs no credential at all, just native/C2 fluency and an intro video. Two currently-active South Africa&ndash;based tutors are on the platform now, both setting their own USD lesson prices. Paid via Payoneer, PayPal, Alipay or Skrill, $30 minimum withdrawal. <a href="/companies/italki/">Full italki breakdown &rarr;</a></p>
+<p><strong>Superprof.</strong> Any subject, you set your own rate, and Superprof takes no commission at all &mdash; South Africa&rsquo;s average tutor rate on their own published figures is R140/hour. Read the payment line before you sign up, though: Superprof states outright that <em>&ldquo;it is not possible to receive payment via the Superprof platform in South Africa&rdquo;</em> &mdash; your student pays you directly, by whatever you agree between you, with no escrow and nobody chasing a non-payment on your behalf. Agree terms before the first lesson. <a href="/companies/superprof/">Full Superprof breakdown &rarr;</a></p>
+
+<h2>Task and testing work &mdash; no interview, paid per task</h2>
+<p><strong>Testbirds.</strong> Crowdtesting for bugs and usability issues, on your own devices, on your own schedule. Their own FAQ: bug bounties typically run &euro;1&ndash;5 depending on severity, and &ldquo;if you work at a normal speed you are usually going to earn 10 Euros or more per hour.&rdquo; Usability tests pay a fixed fee instead. Paid via PayPal for South Africa, &euro;6 minimum payout. Testbirds&rsquo; own tester count names South Africa directly: nearly 13,000 registered testers. <a href="/companies/testbirds/">Full Testbirds breakdown &rarr;</a></p>
+<p><strong>UserTesting.</strong> Recorded usability tests &mdash; you narrate your screen and thoughts while using a website or app. No fixed schedule; you take tests as they become available for your profile, and the reward is shown before you accept it. Their participant-facing help page is deliberately vague about which countries qualify, but their separate client-facing &ldquo;Supported Countries&rdquo; list names South Africa directly. PayPal only, paid roughly 14 days after a test is uploaded. <a href="/companies/usertesting/">Full UserTesting breakdown &rarr;</a></p>
+<p><strong>Appen (CrowdGen).</strong> Short paid microtasks &mdash; data labelling, audio recording, image and search-quality work &mdash; taken from a queue rather than assigned. Pay is per posting rather than platform-wide: a current listing states $8.50/hour for South Africa, while a separate one we found earlier ran closer to $5/hour. Paid via PayPal, Payoneer, Airtm or a direct bank transfer, in their own words. <a href="/companies/appen/">Full Appen breakdown &rarr;</a></p>
+<p><strong>TranscribeMe.</strong> Transcribing audio and video from a queue you pick up yourself. No prior transcription experience required, but you do need to pass an entrance exam first. Starting rate is $15&ndash;22 per audio hour, rising to $60&ndash;70+ on specialised teams once you qualify. Paid via PayPal. <a href="/companies/transcribeme/">Full TranscribeMe breakdown &rarr;</a></p>
+
+<h2>If you want fixed hours instead of picking up tasks</h2>
+<p>Everything above is task-based: you work when you choose, and nobody is waiting on a shift. If you&rsquo;d rather have a set part-time schedule and a steadier flow of work, <strong>Cherry Assistant</strong> is the one platform on this board rated &ldquo;easy&rdquo; that works more like a normal part-time job &mdash; ZAR-denominated roles, no fee to apply, current listings spanning roughly R7,500 up to R38,000 a month across different roles and seniority (their own pay notes are explicit that this is a spread, not one company-wide figure). That is a real commitment against a timetable, not something to pick up between lectures. <a href="/companies/cherry-assistant/">Full Cherry Assistant breakdown &rarr;</a></p>
+
+<h2>Before you sign up to any of them</h2>
+<ul>
+<li><strong>None of the ten above charge a fee to join.</strong> If a platform asks you to pay before you can start earning, it is not one of these ten, and it is very likely the pattern in <a href="/guides/how-to-spot-a-remote-work-scam-south-africa/">our scam checklist</a>.</li>
+<li><strong>Read the payment line before you start working, not after.</strong> Several of these pay PayPal only. One &mdash; Superprof &mdash; does not process any payment for South Africa at all; you are trusting the student directly.</li>
+<li><strong>&ldquo;Easy&rdquo; means no portfolio or employer interview, not zero effort.</strong> TranscribeMe still has an entrance exam. Tutoring platforms still expect you to actually teach a lesson worth paying for.</li>
+<li><strong>Task-based pay is real but irregular.</strong> None of these publish a monthly salary because there isn&rsquo;t one &mdash; you are paid per task, per lesson or per test, and how much you earn depends on how much time you put in and how many tasks are available that week.</li>
+</ul>
+
+<h2>Looking for something more like a regular job?</h2>
+<p>These ten are the platforms built for fitting work around a timetable. If you want a proper remote job instead &mdash; fixed hours, one employer, a monthly salary &mdash; <a href="/guides/remote-jobs-south-africans-can-get-2026/">see what remote work South Africans can actually get</a>, or browse <a href="/categories/">every open role by category</a> directly.</p>
+""",
+    },
 ]
 
 

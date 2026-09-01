@@ -95,7 +95,7 @@ local DB and push.** Full detail and history in `plan.md`.
 | Company records (255 with no jobs — platform pages) | **463** |
 | Nightly run time against a 120-min cap | **45m33s** |
 | Normalise backlog (drainable) | **179** |
-| Published jobs never link-checked | **258** ↑ |
+| Published jobs never link-checked | **294** ↑ |
 | Published jobs with no category | **18** |
 | Companies with the platform content floor | **36** |
 
@@ -103,10 +103,16 @@ local DB and push.** Full detail and history in `plan.md`.
   `master`. `sa-remote-jobs-pipeline` (**private**) = code + `data/curated.sql`;
   private because that dump is the whole curated database. The asset is the
   data, not the code.
-- **258 never-checked links is the one figure moving the wrong way** (191 on
-  08-30, 51 on 08-29). The footer claim depends on it — see open item 2.
-- The 08-31 run verified every previously-unrun commit and all passed. The one
-  commit never run in CI is **`8bf7be7`** — open item 1.
+- **294 never-checked links is the one figure moving the wrong way** (258 on
+  08-31, 191 on 08-30, 51 on 08-29). The footer claim depends on it — top item
+  on OPEN, and the fix it names for 09-01 is unverified.
+- **`8bf7be7` is verified live**, checked directly 2026-09-01: `/companies/`,
+  `/ai-training/` and `/outsourcing-to-south-africa/` all match. The
+  09-01 workflow_dispatch run that built it (`33482914859`) reported FAILURE,
+  but only the data-snapshot push failed, on a race with a concurrent human
+  push to main — the site build and deploy steps both succeeded. Fixed in
+  `d37f43b` (rebase before push); trap recorded in pipeline-traps. **A red run
+  does not mean a bad deploy — read which step failed first.**
 
 ---
 
@@ -183,65 +189,109 @@ All code in `scripts/`; `ls scripts/` names them. Root holds `CLAUDE.md`,
 
 ## OPEN, IN PRIORITY ORDER
 
-Reconciled 2026-09-01. **Detail for every item is in `plan.md`.** Wellington's
-steer, 2026-08-30: **traffic acquisition ahead of housekeeping.**
+Reconciled 2026-09-01 (`8bf7be7`'s verification closed out same day — see STATE).
+**Detail for every item is in `plan.md`.** Wellington's steer, 2026-08-30:
+**traffic acquisition ahead of housekeeping.**
 
-1. **VERIFY `8bf7be7` on the next run** — the `/companies/` + 8 category retitles
-   and `/outsourcing-to-south-africa/`. Pushed 09-01, never run in CI.
-2. **258 published jobs have never been link-checked**, up from 191 and 51. The
-   footer claim depends on it. The lever is VOLUME; the run now has 74 minutes
-   of headroom, so `LINK_CHECK_BUDGET_SECONDS` can rise.
-3. **Cherry Assistant and Somewhere are accelerating hard, both pages already
-   exist, and the slots beside them are thin aggregators.** `cherry assistant`
-   ran 5,400/mo average to **27,100 last month (+515%)**; `somewhere jobs` 2,400
-   to **8,100 (+1,355%)**. Both verified against a live SERP - the queries do
-   mean the companies. bebee/myjobmag/careerjet hold positions 3/4/6/9 and
-   5/7/8/9/10 respectively, and **a page with real eligibility evidence, a
-   payment rail and live jobs beats a bebee stub on merit.** Nothing needs
-   building: get both indexed and competitive. Best-evidenced traffic
-   opportunity on the board. Detail in plan.md MEASURED DEMAND.
-4. **Build the pages for the demand that exists and has none.** All KD under 15:
-   `online jobs south africa` 5,400/mo, `work from home jobs south africa`
-   2,900, `remote work south africa` 1,900, `part time online jobs south africa`
-   720, `online jobs for students south africa` 390, `entry level remote jobs
-   south africa` 210 (+75%). **`paid online surveys south africa` is 1,900 at
-   KD 0 and the site carries no survey platforms at all** - that one is a supply
-   question, not a content one. Rank on the last-month column, not the average.
-5. **Rewrite the 7 entry-level pages for "no experience" phrasing**
-   (`build_site.py:1896`). They exist and are indexed; this is a rewrite. Theme
-   is ~1,780/month, not the ~5,900 first claimed.
-6. **`lastmod` carries no signal** — 98.1% of sitemap URLs claim to change daily
-   (`build_site.py:3273`). **Read the rationale at `:3261` first.**
-7. **Tune the search phrases.** `south africa` found 319 of 323 new rows and
+1. **The link-check backlog needed a different fix than first assumed.** ~294
+   jobs have never been checked (up from 258, 191, 51). The 08-31 run maxed its
+   40-link `jobs.workable.com` cap at 3.0s spacing and still got 14 of 41 back
+   UNREACHABLE, while finishing in 378 of its 480s budget — neither the time
+   ceiling nor the per-host cap was the real constraint; Workable was already
+   throttling inside them. **Tried 2026-09-01, unverified:** widened Workable
+   spacing to 5.0s and raised the budget to 900s to give the slower pace room
+   (`build_site.py:795,811-812`). Read the next run's Alive/Dead/Unreachable
+   line before touching this again — unchanged unreachable fraction means the
+   block isn't rate-based and this did nothing. Detail in plan.md.
+2. **Cherry Assistant and Somewhere: indexed, but not competitive, and the gap
+   is authority, not on-page work.** Both pages are `Submitted and indexed`
+   (checked directly 2026-09-01 via GSC URL Inspection) — the "get both
+   indexed" half of this item is done. But Search Console shows why they
+   aren't winning: 90 days of data, zero impressions for `somewhere jobs`,
+   and `cherry assistant` variants sitting at position 20-48 on 1-2
+   impressions total. `cherry assistant` ran 5,400/mo average to **27,100 last
+   month (+515%)**; `somewhere jobs` 2,400 to **8,100 (+1,355%)**, both
+   verified against a live SERP where bebee/myjobmag/careerjet hold most of
+   the remaining slots. **No on-page fix reaches this** — it needs backlinks
+   and off-site signal — Bing Webmaster Tools and Facebook groups below, and
+   roadmap 7.6 (digital PR) — not more content here. One real on-page bug
+   found and fixed in passing: the meta-description item below. Detail in
+   plan.md MEASURED DEMAND.
+3. **Five of the six keywords this item named are one authority-gated cluster,
+   not five content gaps — live-SERP-checked 2026-09-01, don't build five
+   pages.** `online jobs south africa`, `work from home jobs south africa`,
+   `remote work south africa`, `part time online jobs south africa` and `entry
+   level remote jobs south africa` all return the SAME competitor set: Indeed,
+   LinkedIn, Pnet, CareerJunction, Careers24, SimplyHired, plus
+   `remoterecruitment.co.za` and two niche players already outranking us
+   (remote4africa.com, remoteafrica.io). Building near-duplicate pages into
+   that cluster risks cannibalising each other for a fight we can't win without
+   backlinks — the same problem as item 2, not a content fix. **One real
+   exception: `online jobs for students south africa`** (390/mo, KD 3) — the
+   SERP rewards editorial curation (a stale 2023 FundiConnect listicle still
+   ranks), which is what this site can actually do: recommend our own
+   verified, entry-level and part-time-friendly platforms by name. **Built
+   09-01, awaiting your review before it ships** — a new guide in
+   `guides_content.py`, ten already-verified platforms, nothing new
+   researched. Test-built and screenshotted clean, not yet run through a real
+   pipeline build or deployed. **`paid online surveys south africa`
+   (1,900/mo, KD 0) is a supply gap, not a content one** — the site has zero
+   survey platforms researched at all; skipped for now, stays open. Detail in
+   plan.md.
+4. **Done 09-01, not yet deployed.** The 7 entry-level pages' visible label
+   changed "Entry-Level" → "No Experience Needed" at the single shared
+   definition (`CATEGORY_SLICE_DEFS` in `build_site.py`), so H1, title, meta
+   description and breadcrumb all moved together. URL slug (`/entry-level/`)
+   left untouched — these pages are already indexed and changing it would need
+   redirects for no reason. Test-built and screenshotted clean. Theme is
+   ~1,780/month, not the ~5,900 first claimed.
+5. **`lastmod` still carries no signal, and the 08-25 fix didn't fix it —
+   read before attempting this again.** It reads `jobs.last_seen_at`, dated
+   "the only honest date a job page has", but `last_seen_at` is stamped every
+   time the nightly scrape re-confirms a job is still live, not when anything
+   about it actually changed — so it still moves to today for nearly every
+   published job on nearly every run, the same practical effect the 08-25 fix
+   thought it had closed. A real fix needs a genuine content-change column
+   (`jobs` has no `updated_at` or equivalent today), set only when the
+   normaliser's `content_hash` actually differs from last time — a schema
+   migration plus a `dump_db.py` column-list update plus a normaliser write-path
+   change, not a copy edit. **Deliberately not attempted this session** — it's
+   a bigger pipeline change than the others fixed today, and lastmod is a weak
+   signal Google already discounts even when accurate. Detail in plan.md.
+6. **Tune the search phrases.** `south africa` found 319 of 323 new rows and
    exhausts naturally; the other four produced four rows between them.
-8. **Companies still lacking the platform content floor. NOT a traffic play - 13 of the 34 floored platforms return no Google Ads data at all** (AfterQuery, AmazingTalker, Arc.dev, Braintrust, Contra, Mercor, Micro1, Mindrift, Testbirds, Toptal, Turing, Verbling, Welo Data - every AI-training platform the site leaned on). Floors still earn their keep for a reader already on the site; they do not bring one. Rank this work accordingly. Refused on evidence,
+7. **Companies still lacking the platform content floor. NOT a traffic play - 13 of the 34 floored platforms return no Google Ads data at all** (AfterQuery, AmazingTalker, Arc.dev, Braintrust, Contra, Mercor, Micro1, Mindrift, Testbirds, Toptal, Turing, Verbling, Welo Data - every AI-training platform the site leaned on). Floors still earn their keep for a reader already on the site; they do not bring one. Rank this work accordingly. Refused on evidence,
    do not re-research without new evidence: Ethos, Vetto, SupportYourApp, Staff
    Scout, Scalesource. **Never set `platform_category` speculatively.**
-9. **Referral codes on all outbound links.** 2 of 36 floored platforms carry one.
-10. **Re-run the ranked-keyword baseline in early October.** DataForSEO Labs found **zero** keywords where the domain ranks in South Africa on 2026-08-31, with the site about a week old. Expected, not a verdict - but it is the number everything else is measured against.
-11. **Re-inspect the six pages indexing was requested on**, ~1 week after 09-01.
+8. **Referral codes on all outbound links.** 2 of 36 floored platforms carry one.
+9. **Re-run the ranked-keyword baseline in early October.** DataForSEO Labs found **zero** keywords where the domain ranks in South Africa on 2026-08-31, with the site about a week old. Expected, not a verdict - but it is the number everything else is measured against.
+10. **Re-inspect the six pages indexing was requested on**, ~1 week after 09-01.
    Four were submitted and confirmed; hire-hangar and hire-overseas went to
    Wellington and are **unconfirmed**.
-12. **WELLINGTON: Bing Webmaster Tools**, ~15 min. Last open Phase 0 item.
-13. **WELLINGTON: Facebook groups** — the fastest realistic traffic on a young
+11. **WELLINGTON: Bing Webmaster Tools**, ~15 min. Last open Phase 0 item.
+12. **WELLINGTON: Facebook groups** — the fastest realistic traffic on a young
     domain with no backlinks.
-14. **Guide 4.** Topics ranked in plan.md 6.8. **Check new prose against the DB**
+13. **Guide 4.** Topics ranked in plan.md 6.8. **Check new prose against the DB**
     — two of guide 3's claims were false on review.
-15. **Tier-C long tail.** `noindex` on 0 of 115 live company pages; the audit measured **51** qualifying and the mechanism already exists at `build_site.py:749`. Detail in plan.md.
-16. **`backfill_platforms.py` merges rather than replaces `evidence_urls`**, so
+14. **Tier-C long tail.** `noindex` on 0 of 115 live company pages; the audit measured **51** qualifying and the mechanism already exists at `build_site.py:749`. Detail in plan.md.
+15. **`backfill_platforms.py` merges rather than replaces `evidence_urls`**, so
     a source URL that dies after being cited is **never retired automatically**.
     Found when Remote Raven's row was still citing a 410'd posting; fixed for
     that row by hand, but the behaviour is unchanged and will zombie any other
     evidence URL that later dies. **This is a Rule 6 problem** — the site cites
     evidence that no longer exists.
-17. **Two cheap `build_site.py` fixes, both verified still open 09-01:** meta descriptions truncate mid-word (four `[:150]` slices, lines 425/1770/1795/2254), and category-slug + guide pages emit no `BreadcrumbList`. Detail and the shared-helper warning in plan.md.
-18. **Older card styles** on `/companies/`, `/agencies/`, the guides.
-19. **`update_pipeline.py` never commits the code repo**, so `data/curated.sql`
+16. **Meta-description truncation fixed 09-01** (found live on Cherry Assistant's
+    and Somewhere's own pages while checking why they aren't ranking — see item
+    2). Not yet run through the pipeline or deployed. The other half of this
+    item is still open: category-slug + guide pages emit no `BreadcrumbList`.
+    Detail and the shared-helper warning in plan.md.
+17. **Older card styles** on `/companies/`, `/agencies/`, the guides.
+18. **`update_pipeline.py` never commits the code repo**, so `data/curated.sql`
     regenerates each run and sits uncommitted. Wellington has not decided whether
     an unattended job should push to his repo.
-20. **Phase 5.6 visible breadcrumbs and 5.7 "similar roles"** (JSON-LD
+19. **Phase 5.6 visible breadcrumbs and 5.7 "similar roles"** (JSON-LD
     breadcrumbs already at 114/114).
-21. **Small:** 92 orphan jobs; 8 of 1,109 published jobs get no `JobPosting`
+20. **Small:** 92 orphan jobs; 8 of 1,109 published jobs get no `JobPosting`
     markup (description under 300 chars — correct); rasterised icons have opaque
     white corners (**`apple-touch-icon.png` must STAY opaque**); one published
     row still on the legacy source `lever.co/lionbridge` that should have aged

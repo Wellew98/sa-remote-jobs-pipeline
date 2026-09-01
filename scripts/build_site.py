@@ -161,6 +161,22 @@ def esc(s):
     if s is None: return ''
     return str(s).replace('&','&amp;').replace('<','&lt;').replace('>','&gt;').replace('"','&quot;')
 
+def trunc_meta(text, limit=150):
+    """Truncate to `limit` chars on a word boundary, never mid-word.
+
+    The four plain [:150] slices this replaces shipped meta descriptions
+    reading "...into full-time remote roles at US compan" and "...on their
+    own jobs page; cl" - live on Cherry Assistant's and Somewhere's own pages,
+    found 2026-09-01 while checking why they aren't ranking. No ellipsis
+    either, so a cut sentence looked like the whole one. Mirrors fmt_loc()'s
+    word-boundary cut."""
+    text = re.sub(r'\s+', ' ', (text or '')).strip()
+    if len(text) <= limit:
+        return text
+    head = text[:limit]
+    cut = head.rfind(' ')
+    return (head[:cut] if cut > limit // 2 else head).rstrip(' ,.;:') + '…'
+
 LOGO_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 32" width="140" height="32">
   <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#533afd"/><stop offset="50%" stop-color="#7c3aed"/><stop offset="100%" stop-color="#a855f7"/></linearGradient></defs>
   <rect x="0" y="2" width="26" height="26" rx="6" fill="url(#lg)"/>
@@ -422,7 +438,7 @@ def job_card(j, company_link=False):
     for _ in range(2):
         desc = _html.unescape(desc)
         desc = re.sub(r'<[^>]+>', ' ', desc)
-    desc = re.sub(r'\s+', ' ', desc).strip()[:150]
+    desc = trunc_meta(desc, 150)
     desc = esc(desc)
     posted = fmt_date(j["posted_at"])
 
@@ -792,7 +808,12 @@ SKIPPED = -2
 # gate can eat an entire nightly run (timeout-minutes: 120), and a cancelled run
 # saves no cache and loses all its work - the 08-22->08-24 deadlock. Checking
 # fewer links than planned is fine; not finishing the run is not.
-LINK_CHECK_BUDGET_SECONDS = 480
+# Raised 480 -> 900 on 2026-09-01 alongside the HOST_LIMITS widening below: a
+# slower Workable pace needs more room to finish the same 40-link cap inside
+# one run, and the 08-31 run only used 378 of its 480s, so the ceiling was
+# never what limited that run - this raise is headroom for the new pace, not a
+# fix by itself. The 120-minute job has ~74 minutes of slack to give.
+LINK_CHECK_BUDGET_SECONDS = 900
 
 # Workable throttles a fast sweep and answers 429, which the checker used to
 # read as "alive" - it published three roles that were already 410 Gone. The
@@ -808,8 +829,21 @@ HOST_LIMITS = {                       # host: (max concurrent, min seconds betwe
     # solid block of 429s. Spacing alone does not fix it (12s still throttled
     # once tripped) - HOST_CHECK_CAP below is the real control - but a slower
     # pace makes tripping the limit less likely in the first place.
-    "jobs.workable.com":  (1, 3.0),
-    "apply.workable.com": (1, 3.0),
+    #
+    # Widened again 3.0 -> 5.0 on 2026-09-01. The 08-31 run maxed the 40-link
+    # cap at 3.0s and still got 14 of 41 back UNREACHABLE (kept, not a real
+    # verdict) - CLAUDE.md's open item read that as "raise the budget so more
+    # links get checked", but the run finished in 378 of its 480s: it was never
+    # short on time, 3.0s just was not slow enough to keep this cap under
+    # Workable's limit. HOST_CHECK_CAP is NOT the lever here either - raising
+    # the count of requests to a host already throttling a third of them just
+    # buys more 429s, not more verdicts. Unproven: there is no fresh measurement
+    # yet that 5.0s clears the block. Read the next run's "Alive/Dead/
+    # Unreachable" line before touching this again - if unreachable is still a
+    # similar fraction of the jobs.workable.com/apply.workable.com attempts,
+    # the limit is not rate-based and this change did nothing.
+    "jobs.workable.com":  (1, 5.0),
+    "apply.workable.com": (1, 5.0),
 }
 HOST_DEFAULT = (6, 0.0)
 
@@ -1767,7 +1801,7 @@ Employers change eligibility without notice &mdash; the employer&rsquo;s page is
 </aside>
 </div>"""
 
-    meta_desc = summary or desc_clean[:150]
+    meta_desc = summary or desc_clean
     company_raw = j["company_name"] or ""
 
     # ── BreadcrumbList (Phase 4.3) ── mirrors the page's own visible links:
@@ -1792,7 +1826,7 @@ Employers change eligibility without notice &mdash; the employer&rsquo;s page is
         f'<p class="side-note">You apply on the employer&rsquo;s own site. We check every link before publishing.</p>\n{share_btn}')
 
     return page(f"{title_raw} at {company_raw} | SA Remote Jobs",
-                f"{title_raw} at {company_raw}. {meta_desc[:150]}",
+                trunc_meta(f"{title_raw} at {company_raw}. {meta_desc}", 155),
                 f"/jobs/{slug}/", body, extra=ld)
 
 
@@ -1893,7 +1927,14 @@ def sort_entry_first(jobs):
 # would hang off a redirect.
 SLICE_MIN = 5
 CATEGORY_SLICE_DEFS = [
-    ("entry-level", "Entry-Level",
+    # Label changed "Entry-Level" -> "No Experience Needed" 2026-09-01. The
+    # 08-31 keyword study measured demand on the "no experience" phrasing, not
+    # "entry-level": these 7 pages said "Entry-Level" twelve times and "no
+    # experience" twice, backwards from where the ~1,780/month theme actually
+    # sits. Slug stays "entry-level" - these pages are already indexed, and
+    # changing the URL would need redirects for no reason; only the visible
+    # label (H1, title, meta description, breadcrumb) moves.
+    ("entry-level", "No Experience Needed",
      lambda j: j["seniority"] == "Entry",
      "roles that say outright they take people with no experience"),
     ("with-pay", "With Pay Published",
@@ -2251,7 +2292,7 @@ does not mean an empty board there.</p>
 
 <div class="plat-roles">{roles_html}</div>"""
 
-    meta = desc[:150] if desc else f"{comp['name']} hires South Africans for remote work."
+    meta = trunc_meta(desc, 150) if desc else f"{comp['name']} hires South Africans for remote work."
 
     # ── FAQPage JSON-LD (Phase 4.1) ──
     # Built from the SAME variables that rendered the blocks above, in THIS
