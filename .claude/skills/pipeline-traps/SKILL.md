@@ -286,6 +286,17 @@ thing to check.
   (`grep -rl X | wc -l` against the page count), never mere presence.** Put
   markup in a shared helper — `company_crumbs()` and `category_chip_links()` do
   this; add to those, not to a builder.
+  **Company-page coverage confirmed closed 09-01**: a real coverage grep
+  (`grep -rl "BreadcrumbList" site-output/companies/*/index.html | wc -l`)
+  found 117/117, not the 4-of-~116 spot check a prior audit had flagged as
+  unconfirmed. **But the same class of gap existed one level up**, on page
+  types that were never wired to `breadcrumb_ld()` at all rather than
+  wired-to-one-builder-only: the 8 top-level platform-category pages
+  (`/ai-training/` etc., `build_platform_category_page()`) and the 4 guide
+  pages (`build_guide_page()`) were 0/8 and 0/4. Fixed by adding one
+  `breadcrumb_ld()` call to each builder (still not centralised into a shared
+  helper — a future page-shape addition should build one rather than repeat
+  this per-builder pattern again).
 - **"Show nothing/zero honestly" is not one code path, it is at least five.** A
   zero-job company's card text is generated independently by `ent_card()`,
   `platform_card()`, `company_card()`, `company_card_featured()` **and**

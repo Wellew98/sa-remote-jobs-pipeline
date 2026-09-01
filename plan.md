@@ -248,8 +248,10 @@ The traps each produced live in `.claude/skills/pipeline-traps/`.
 
 - **5.3 Company/platform page → its jobs' categories.** Partial: chips render on
   28 company pages. Somewhere alone spans 8 categories at 22–115 jobs each.
-- **5.6 Visible breadcrumbs.** JSON-LD is already at 114/114; this needs CSS,
-  which lives in the **site repo**, not the pipeline repo.
+- **5.6 Visible breadcrumbs.** JSON-LD is confirmed full coverage 09-01
+  (117/117 companies, 1121/1121 jobs, 7/7 categories, 8/8 platform-category,
+  4/4 guides); this needs CSS, which lives in the **site repo**, not the
+  pipeline repo.
 - **5.7 "Similar {category} roles" from other companies.** 16 of 60 sampled job
   pages. "More from {company}" exists, but Somewhere holds ~40% of all jobs, so
   company-siblings alone keeps half the site linking only to itself.
@@ -443,12 +445,23 @@ card must keep its background because JPEG has no alpha.
 postings state one. Correct behaviour, not a bug — do not "fix" it.
 
 **The meta-description truncation is fixed** (pipeline-traps §6 has the
-finding); **the `BreadcrumbList` half of this item is still open.** Never
-wired for category-slug or guide pages: verified 2026-09-01, `/ai-training/`
-and `/guides/how-to-spot-a-remote-work-scam-south-africa/` emit none, while
-`/companies/somewhere/` and `/categories/` do. **Put it in a shared helper
-beside `company_crumbs()`** - added to one builder it will miss the other, the
-failure that shipped breadcrumbs to 17 of 73 company pages once already.
+finding); **the `BreadcrumbList` half of this item is also now fixed
+(2026-09-01, `1695c83`).** The old wording ("category-slug pages") was
+imprecise about where the real gap was - a full coverage grep against
+`site-output` (not a spot check) found `/companies/*` at 117/117 and
+`/categories/*` at 7/7 already fine, and the actual 0-coverage pages were the
+8 top-level platform-category pages (`/ai-training/` etc., built by
+`build_platform_category_page()`) and the 4 guide pages
+(`build_guide_page()`) - both page types simply never wired up, not a partial
+bug. Added one `breadcrumb_ld()` call to each builder, mirroring each page's
+own visible back-link; confirmed locally that every affected page renders
+exactly one well-formed block (checked raw JSON-LD text, not `json.loads`).
+Pushed; not yet confirmed live - check after the next build.
+**Still not centralised in a shared helper** beside `company_crumbs()` - each
+page-shape builder still carries its own `breadcrumb_ld()` call, the same
+failure shape that shipped breadcrumbs to 17 of 73 company pages once
+already. Low priority since coverage is now complete, but a future page-shape
+addition should add to a shared helper, not repeat the per-builder pattern.
 
 ---
 

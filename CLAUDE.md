@@ -200,7 +200,13 @@ and plan.md (both confirmed live). A second pass shipped the `worth_storing()`
 description check (`SA_TERMS` only, `GLOBAL_TERMS` unchanged — full finding
 in pipeline-traps §5) — **check `data/runs.md`'s next `workable_search`
 stored count against the ~140/night baseline before trusting it worked as
-measured.** **Detail for every item is in `plan.md`.** Wellington's steer,
+measured.** A third pass folded the old items 2 and 14 out: schema.md's
+`directApply`/`employmentType`/`baseSalary`/duplicate-description findings were
+all already resolved in code (confirmed live), and `BreadcrumbList` — the one
+real gap, on the 8 platform-category pages and 4 guide pages, 0/8 and 0/4, not
+the "category-slug pages" the old wording named — is now fixed and confirmed rendering one well-formed block per page in a local
+build (`1695c83`, pushed) — **not yet deployed**, check it live after the next
+build. **Detail for every item is in `plan.md`.** Wellington's steer,
 2026-08-30: **traffic acquisition ahead of housekeeping.**
 
 **`paid online surveys south africa`** (1,900/mo, KD 0) stays open as a
@@ -210,22 +216,11 @@ by choice this session.
 1. **`lastmod` still carries no signal — the 08-25 fix didn't fix it.**
    Root cause and why a real fix is a separate, bigger job: pipeline-traps §6.
    Deliberately not attempted 2026-09-01.
-2. **Schema/structured-data fixes**, from `seo/findings/schema.md`. Confirm
-   `directApply` reads `false` in the JobPosting template — every apply link
-   redirects to a third-party ATS, so `true` would be inaccurate markup
-   (presence checked, literal value not yet confirmed). Add `employmentType`:
-   the pipeline already classifies contract/full-time/part-time for the
-   URL-segment tags, so this looks like a pure mapping gap, and the target
-   head-term SERPs already show a Google Jobs widget whose on-SERP filters need
-   it. Add `baseSalary` only where the source posting itself states a figure
-   (Rule 6). Five-minute check: a duplicate `description` key seen in one
-   sampled JobPosting block — compare one Greenhouse job against one Workable
-   job to find the cause.
-3. **Companies still lacking the platform content floor. NOT a traffic play** — 13 of the pre-09-01 floored platforms return no Google Ads data at all (AfterQuery, AmazingTalker, Arc.dev, Braintrust, Contra, Mercor, Micro1, Mindrift, Testbirds, Toptal, Turing, Verbling, Welo Data - every AI-training platform the site leaned on). Floors still earn their keep for a reader already on the site; they do not bring one. Rank this work accordingly. **Lemon.io resolved 2026-09-01** (excluded, confirmed live) — no longer on the research list. Refused on evidence,
+2. **Companies still lacking the platform content floor. NOT a traffic play** — 13 of the pre-09-01 floored platforms return no Google Ads data at all (AfterQuery, AmazingTalker, Arc.dev, Braintrust, Contra, Mercor, Micro1, Mindrift, Testbirds, Toptal, Turing, Verbling, Welo Data - every AI-training platform the site leaned on). Floors still earn their keep for a reader already on the site; they do not bring one. Rank this work accordingly. **Lemon.io resolved 2026-09-01** (excluded, confirmed live) — no longer on the research list. Refused on evidence,
    do not re-research without new evidence: Ethos, Vetto, SupportYourApp, Staff
    Scout, Scalesource. **Never set `platform_category` speculatively.**
-4. **Referral codes on all outbound links.** 2 of 37 floored platforms carry one.
-5. **Content findings**, from `seo/findings/content.md`. Demote the
+3. **Referral codes on all outbound links.** 2 of 37 floored platforms carry one.
+4. **Content findings**, from `seo/findings/content.md`. Demote the
    employer-facing pitch quote (Somewhere's "~$18,000 USD/year") out of
    top-of-page prose into the "What it pays" footnote on individual company
    pages — distinct from the `/companies/` index title fix already shipped
@@ -238,18 +233,18 @@ by choice this session.
    paginating/lazy-loading Somewhere's 430-card job grid past the first 20-30
    roles — a DOM-size question, distinct from page byte-weight, which is
    already fine.
-6. **Re-run the ranked-keyword baseline in early October.** DataForSEO Labs found **zero** keywords where the domain ranks in South Africa on 2026-08-31, with the site about a week old. Expected, not a verdict - but it is the number everything else is measured against.
-7. **Re-inspect the six pages indexing was requested on**, ~1 week after 09-01.
+5. **Re-run the ranked-keyword baseline in early October.** DataForSEO Labs found **zero** keywords where the domain ranks in South Africa on 2026-08-31, with the site about a week old. Expected, not a verdict - but it is the number everything else is measured against.
+6. **Re-inspect the six pages indexing was requested on**, ~1 week after 09-01.
     Four were submitted and confirmed; hire-hangar and hire-overseas went to
     Wellington and are **unconfirmed**.
-8. **WELLINGTON: Bing Webmaster Tools**, ~15 min. Last open Phase 0 item. Also
+7. **WELLINGTON: Bing Webmaster Tools**, ~15 min. Last open Phase 0 item. Also
     the most direct lever on Cherry Assistant/Somewhere's ranking gap — both
     pages are indexed and well-optimised already (a truncated meta description
     was found and fixed 09-01) but sit at position 20-48 or worse purely for
     lack of backlink authority. No content fix reaches that.
-9. **WELLINGTON: Facebook groups** — the fastest realistic traffic on a young
+8. **WELLINGTON: Facebook groups** — the fastest realistic traffic on a young
     domain with no backlinks.
-10. **GEO findings**, from `seo/findings/geo.md`. Add a visible "Checked
+9. **GEO findings**, from `seo/findings/geo.md`. Add a visible "Checked
     against [Platform] on [date]" line + `dateModified` on the 36 floored
     platform pages — reuses the existing `verified_at`/`open_roles_checked_at`
     fields, wires into the FAQPage/company schema that already exists.
@@ -257,26 +252,17 @@ by choice this session.
     the build — but do not let it jump the queue ahead of Bing Webmaster Tools
     or Facebook groups above, which are what actually move the impressions
     number.
-11. **Guide 4.** Topics ranked in plan.md 6.8. **Check new prose against the DB**
+10. **Guide 4.** Topics ranked in plan.md 6.8. **Check new prose against the DB**
     — two of guide 3's claims were false on review. (Distinct from the
     students guide shipped 09-01 — that filled a different, keyword-driven gap.)
-12. **Tier-C long tail.** `noindex` on 0 of 115 live company pages; the audit measured **51** qualifying and the mechanism already exists at `build_site.py:749`. Detail in plan.md.
-13. **`backfill_platforms.py` merges rather than replaces `evidence_urls`**, so
+11. **Tier-C long tail.** `noindex` on 0 of 115 live company pages; the audit measured **51** qualifying and the mechanism already exists at `build_site.py:749`. Detail in plan.md.
+12. **`backfill_platforms.py` merges rather than replaces `evidence_urls`**, so
     a source URL that dies after being cited is **never retired automatically**.
     Found when Remote Raven's row was still citing a 410'd posting; fixed for
     that row by hand, but the behaviour is unchanged and will zombie any other
     evidence URL that later dies. **This is a Rule 6 problem** — the site cites
     evidence that no longer exists.
-14. **`BreadcrumbList` never wired for category-slug or guide pages** —
-    verified 09-01, `/ai-training/` and
-    `/guides/how-to-spot-a-remote-work-scam-south-africa/` emit none while
-    `/companies/somewhere/` and `/categories/` do. (Meta-description
-    truncation, the other half of this item, is fixed — pipeline-traps §6.)
-    Shared-helper warning in plan.md. **Also unverified**: schema.md's spot
-    check of company-page `BreadcrumbList` covered only 4 of ~116 pages —
-    grep the full count before calling that half fixed too, the same undercount
-    shape as the original 17/73 bug.
-15. **Sitemap findings**, from `seo/findings/sitemap.md`. Split
+13. **Sitemap findings**, from `seo/findings/sitemap.md`. Split
     `/sitemap.xml` into a `sitemapindex` (core/companies/categories/guides/jobs)
     — diagnostic hygiene so GSC's per-sitemap coverage can separate the 158
     durable URLs from the 1,057 churning job pages; explicitly not a proven fix
@@ -285,13 +271,14 @@ by choice this session.
     currently share the same value despite one being permanent and the other
     21-day. Re-run the 67-URL live health check that failed at the transport
     layer in the 08-30 pass — no usable 404/redirect data exists yet.
-16. **Older card styles** on `/companies/`, `/agencies/`, the guides.
-17. **`update_pipeline.py` never commits the code repo**, so `data/curated.sql`
+14. **Older card styles** on `/companies/`, `/agencies/`, the guides.
+15. **`update_pipeline.py` never commits the code repo**, so `data/curated.sql`
     regenerates each run and sits uncommitted. Wellington has not decided whether
     an unattended job should push to his repo.
-18. **Phase 5.6 visible breadcrumbs and 5.7 "similar roles"** (JSON-LD
-    breadcrumbs already at 114/114).
-19. **Small:** 92 orphan jobs; 8 of 1,116 published jobs get no `JobPosting`
+16. **Phase 5.6 visible breadcrumbs and 5.7 "similar roles"** (JSON-LD
+    breadcrumbs confirmed full coverage 09-01: 117/117 companies, 1121/1121
+    jobs, 7/7 categories, 8/8 platform-category, 4/4 guides).
+17. **Small:** 92 orphan jobs; 8 of 1,116 published jobs get no `JobPosting`
     markup (description under 300 chars — correct); rasterised icons have opaque
     white corners (**`apple-touch-icon.png` must STAY opaque**); one published
     row still on the legacy source `lever.co/lionbridge` that should have aged
