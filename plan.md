@@ -366,6 +366,72 @@ card must keep its background because JPEG has no alpha.
 **Assist World's 96 published jobs carry no pay figures** because none of their
 postings state one. Correct behaviour, not a bug — do not "fix" it.
 
+**Item 15 - the thin-page noindex.** The 08-30 audit measured **51 pages**
+matching `platform_category IS NULL AND job_count < 3`: a near-empty grid with
+no researched prose, scoring ~20/100 for citation readiness against 85 for the
+floored pages. **The mechanism already exists at `build_site.py:749`**, which
+emits `noindex,nofollow` for other page types - reuse it with `follow`.
+Reversible. Count coverage against the 51, never presence.
+
+**Item 17 - the two cheap build fixes.** (a) Four hard `[:150]` slices at
+`build_site.py` **425, 1770, 1795, 2254** cut meta descriptions mid-word with no
+ellipsis - "...remote roles at US compan", "...taken from a que". Truncate on a
+word boundary. (b) `BreadcrumbList` was never wired for category-slug or guide
+pages: verified 2026-09-01, `/ai-training/` and
+`/guides/how-to-spot-a-remote-work-scam-south-africa/` emit none, while
+`/companies/somewhere/` and `/categories/` do. **Put it in a shared helper
+beside `company_crumbs()`** - added to one builder it will miss the other, the
+failure that shipped breadcrumbs to 17 of 73 company pages once already.
+
+---
+
+## MEASURED HEALTHY — do not re-audit these
+
+From the 2026-08-30 audit. Each was measured and came back fine; they are listed
+so they stop reappearing as work.
+
+- **Page weight.** The 434 KB Somewhere page is **40,892 bytes over the wire**;
+  the homepage 5,570. All 432 images carry `loading="lazy"` and explicit
+  dimensions. CSS is 10 KB compressed on a one-year immutable cache.
+- **The AI-crawler block.** Verified by sending live requests with all 17
+  crawler tokens - every one returned **HTTP 200**, so `robots.txt` is advisory
+  with no edge block behind it. Only training crawlers are named; the citation
+  crawlers that drive AI referrals fall through to `Allow: /`.
+- **The missing `jobLocation` in JobPosting.** Correct as-is.
+  `jobLocationType: TELECOMMUTE` plus `applicantLocationRequirements` is exactly
+  Google's remote-role spec; adding `jobLocation` would misrepresent these as
+  office-bound.
+- **Canonicals.** All 33 indexed URLs matched their declared canonical. No
+  conflicts anywhere in the sample.
+- **Content quality on the researched platform pages.** Scored 77/100 and
+  96/100, ~85/100 AI citation readiness, zero filler. **Content is not the
+  bottleneck; external authority is.**
+- **`llms.txt`.** Absent, and worth building only as cheap insurance. No major
+  AI product documents consuming it for ranking.
+- **Zero rich results.** Real but expected while job pages sit at 12% indexed.
+  Not evidence the markup is broken - recheck once indexation improves.
+- **`employmentType` on JobPosting.** The audit listed it as missing; it is
+  emitted (`build_site.py:696`) and present on live job pages, confirmed
+  2026-09-01. **Do not add `baseSalary` unless the posting states a figure.**
+
+### Indexation baseline, 2026-08-30
+
+92 URLs inspected individually through the URL Inspection API: **33 indexed, 31
+discovered-not-indexed, 28 never crawled**, against an error-free sitemap.
+
+| Section | Sampled | Indexed | Rate |
+|---|---:|---:|---:|
+| Facet pages (entry-level / with-pay / part-time) | 18 | 18 | **100%** |
+| Parent category pages | 8 | 0 | **0%** |
+| Company / platform pages | 25 | 8 | 32% |
+| Guides | 4 | 1 | 25% |
+| Job pages | 25 | 3 | **12%** |
+
+**Job pages are 87% of the sitemap and the least-indexed thing on it** - the
+bulk of what Google is asked to crawl is the part it least wants. Re-inspect the
+same 92 URLs to turn this into a trend; the URL list is saved at
+`seo/data/inspection-urls.txt`.
+
 ---
 
 ## THE SKILL PACK

@@ -227,20 +227,21 @@ steer, 2026-08-30: **traffic acquisition ahead of housekeeping.**
     domain with no backlinks.
 14. **Guide 4.** Topics ranked in plan.md 6.8. **Check new prose against the DB**
     — two of guide 3's claims were false on review.
-15. **Tier-C long tail.** `noindex` on 0 of 115 live company pages.
+15. **Tier-C long tail.** `noindex` on 0 of 115 live company pages; the audit measured **51** qualifying and the mechanism already exists at `build_site.py:749`. Detail in plan.md.
 16. **`backfill_platforms.py` merges rather than replaces `evidence_urls`**, so
     a source URL that dies after being cited is **never retired automatically**.
     Found when Remote Raven's row was still citing a 410'd posting; fixed for
     that row by hand, but the behaviour is unchanged and will zombie any other
     evidence URL that later dies. **This is a Rule 6 problem** — the site cites
     evidence that no longer exists.
-17. **Older card styles** on `/companies/`, `/agencies/`, the guides.
-18. **`update_pipeline.py` never commits the code repo**, so `data/curated.sql`
+17. **Two cheap `build_site.py` fixes, both verified still open 09-01:** meta descriptions truncate mid-word (four `[:150]` slices, lines 425/1770/1795/2254), and category-slug + guide pages emit no `BreadcrumbList`. Detail and the shared-helper warning in plan.md.
+18. **Older card styles** on `/companies/`, `/agencies/`, the guides.
+19. **`update_pipeline.py` never commits the code repo**, so `data/curated.sql`
     regenerates each run and sits uncommitted. Wellington has not decided whether
     an unattended job should push to his repo.
-19. **Phase 5.6 visible breadcrumbs and 5.7 "similar roles"** (JSON-LD
+20. **Phase 5.6 visible breadcrumbs and 5.7 "similar roles"** (JSON-LD
     breadcrumbs already at 114/114).
-20. **Small:** 92 orphan jobs; 8 of 1,109 published jobs get no `JobPosting`
+21. **Small:** 92 orphan jobs; 8 of 1,109 published jobs get no `JobPosting`
     markup (description under 300 chars — correct); rasterised icons have opaque
     white corners (**`apple-touch-icon.png` must STAY opaque**); one published
     row still on the legacy source `lever.co/lionbridge` that should have aged
