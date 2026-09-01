@@ -209,7 +209,7 @@ def footer():
     # or another remote-work scam" is this audience's actual question.
     return f"""<footer class="footer"><div class="container"><div class="footer__grid">
 <div><h4>SA Remote Jobs</h4><p>Connecting South Africans with remote work that pays in foreign currency. Apply links are re-checked and dead ones retired.</p></div>
-<div><h4>Browse</h4><ul><li><a href="{PLATFORM_BROWSE[0]}">{PLATFORM_BROWSE[1]}</a></li><li><a href="/companies/">Companies</a></li><li><a href="/categories/">Categories</a></li><li><a href="/guides/">Guides</a></li><li><a href="/about/">About</a></li><li><a href="/faq/">FAQ</a></li></ul></div>
+<div><h4>Browse</h4><ul><li><a href="{PLATFORM_BROWSE[0]}">{PLATFORM_BROWSE[1]}</a></li><li><a href="/companies/">Companies</a></li><li><a href="/categories/">Categories</a></li><li><a href="/guides/">Guides</a></li><li><a href="/about/">About</a></li><li><a href="/faq/">FAQ</a></li><li><a href="/outsourcing-to-south-africa/">Outsourcing to South Africa</a></li></ul></div>
 <div><h4>Legal</h4><ul><li><a href="/privacy/">Privacy Policy</a></li><li><a href="/terms/">Terms &amp; Conditions</a></li><li><a href="/disclaimer/">Disclaimer</a></li><li><a href="/contact/">Contact</a></li></ul></div>
 <div><h4>Contact</h4><p><a href="mailto:hello@saremotejobs.co.za">hello@saremotejobs.co.za</a></p></div>
 </div><div class="footer__bottom">&copy; {SITE['year']} SA Remote Jobs.</div></div></footer>"""
