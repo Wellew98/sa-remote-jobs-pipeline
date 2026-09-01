@@ -302,11 +302,23 @@ def main():
     # ~34 is scraping and LLM work that only feeds the database. This is ~7.
     #
     # It skips every scrape, normalise, dedupe, classify, logo, backfill and
-    # dump stage. **It also skips expire_jobs.py, and that is not an
-    # optimisation - it is required.** With no scraper run, mark_seen() never
-    # stamps last_seen_at, so expire_jobs would read perfectly live listings
-    # as unseen and age them out at the 21-day mark. Same shape as the RAY AI
-    # bug and the 5CA gate regression - see the pipeline-traps skill.
+    # dump stage, and expire_jobs.py with them.
+    #
+    # EXPIRY IS THE ONE SKIP THAT IS A CORRECTNESS FIX, NOT A SPEED-UP.
+    # expire_jobs unpublishes on a stored timestamp alone -
+    #     WHERE is_published = 1 AND last_seen_at < <21 days ago>
+    # - and last_seen_at only advances when a scraper calls mark_seen(). A
+    # build-only run scrapes nothing, so no timestamp moves, and any job
+    # already near the 21-day line would be retired on no new evidence at all.
+    # Its cascade guard does not help: that reads the newest ingest_runs row
+    # per source, a build-only run writes none, so it sees yesterday ok and
+    # proceeds. Same shape as the RAY AI bug and the 5CA gate regression -
+    # see the pipeline-traps skill.
+    #
+    # Nothing is lost by skipping it. Expiry is a judgement that needs fresh
+    # scrape evidence; the nightly makes it with real evidence. The one risk
+    # is a long run of build-only deploys with no nightly in between, which
+    # would let stale listings sit - but a broken nightly is its own alarm.
     #
     # The link gate inside build_site.py is deliberately KEPT. It is what
     # makes the published set honest, and 258 published jobs carry no verdict.
