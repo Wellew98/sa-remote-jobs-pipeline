@@ -198,16 +198,22 @@ steer, 2026-08-30: **traffic acquisition ahead of housekeeping.**
 9. **WELLINGTON: Bing Webmaster Tools**, ~15 min. Last open Phase 0 item.
 10. **WELLINGTON: Facebook groups** — the fastest realistic traffic on a young
     domain with no backlinks.
-11. **Guide 4.** Topics ranked in plan.md 6.7. **Check new prose against the DB**
+11. **Guide 4.** Topics ranked in plan.md 6.8. **Check new prose against the DB**
     — two of guide 3's claims were false on review.
 12. **Tier-C long tail.** `noindex` on 0 of 115 live company pages.
-13. **Older card styles** on `/companies/`, `/agencies/`, the guides.
-14. **`update_pipeline.py` never commits the code repo**, so `data/curated.sql`
+13. **`backfill_platforms.py` merges rather than replaces `evidence_urls`**, so
+    a source URL that dies after being cited is **never retired automatically**.
+    Found when Remote Raven's row was still citing a 410'd posting; fixed for
+    that row by hand, but the behaviour is unchanged and will zombie any other
+    evidence URL that later dies. **This is a Rule 6 problem** — the site cites
+    evidence that no longer exists.
+14. **Older card styles** on `/companies/`, `/agencies/`, the guides.
+15. **`update_pipeline.py` never commits the code repo**, so `data/curated.sql`
     regenerates each run and sits uncommitted. Wellington has not decided whether
     an unattended job should push to his repo.
-15. **Phase 5.6 visible breadcrumbs and 5.7 "similar roles"** (JSON-LD
+16. **Phase 5.6 visible breadcrumbs and 5.7 "similar roles"** (JSON-LD
     breadcrumbs already at 114/114).
-16. **Small:** 92 orphan jobs; 8 of 1,109 published jobs get no `JobPosting`
+17. **Small:** 92 orphan jobs; 8 of 1,109 published jobs get no `JobPosting`
     markup (description under 300 chars — correct); rasterised icons have opaque
     white corners (**`apple-touch-icon.png` must STAY opaque**); one published
     row still on the legacy source `lever.co/lionbridge` that should have aged

@@ -126,6 +126,10 @@ thing to check.
   companies — SQLite answers `database is locked` and the source's pass dies.
   Batch failures after the pool drains. A stubbed local harness caught this on
   the first run; nothing about it is visible by reading the code.
+  **STILL PARTLY OPEN:** the *success* path also writes to the DB from the main
+  thread while workers write from theirs, with only a commit every 20 rows
+  between them. Same contention, surviving today because network latency spaces
+  the writes out. Worth closing properly.
 - **Never persist Somewhere's `isSourcingUnit` by adding it to the adapter.**
   The adapter dict is what `content_hash` covers, so a new key marks all ~1,735
   Somewhere rows changed and triggers a ~2.8-hour re-normalise that exhausts the
@@ -149,7 +153,11 @@ thing to check.
   limit early and blinding the rest of the run. **The lever is VOLUME, not
   spacing** — 12s spacing still drew 429s once tripped.
   `select_links_to_check()` now spends a per-host budget backlog-first
-  (dead-streak, then never-verified, then oldest).
+  (dead-streak, then never-verified, then oldest). A skipped job always has an
+  ALIVE last verdict, because anything whose last verdict was dead carries a
+  streak and is always re-checked. Retirement needs `DEAD_STREAK_TO_UNPUBLISH`
+  consecutive dead verdicts, so **a single manual check is never grounds to
+  unpublish by hand** — that bypasses the safeguard.
 - **One angry host can hold the whole build hostage.** Workable is paced at one
   request at a time and `THROTTLE_RETRIES` waits ~20s per attempt, so a punished
   IP costs ~80s for a SINGLE link. `LINK_CHECK_BUDGET_SECONDS` caps the sweep;
@@ -240,6 +248,11 @@ thing to check.
   "smaller" than `.ent-grid` at the same 3 columns, because the card had a
   heading and one line against a logo, badges, description and footer stat.
   **Measure rendered height; do not assume parity from matching CSS.**
+
+- **`fetch_logos.py` silently skips any tier-B company with zero jobs**, so a
+  newly added platform page renders initials for ever unless you run it once
+  with `--only <slug>`. Bit the 7 newest zero-job platforms (Prolific,
+  Respondent, Testbirds, Way With Words, Arc.dev, Superprof, Upwork).
 
 ## 7. Deploy — two repos on different clocks
 
