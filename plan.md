@@ -335,13 +335,15 @@ survivors" floor left inside a function that no longer saw the whole site.
 
 **Shipped:** `09ad6e1` (1-3) and `cea576e` (4), both on `main`.
 
-**NOT YET VERIFIED — this is the first thing next session.** Neither commit has
-executed in CI. The last run was 08:48 UTC on 08-29, before the push. The
+**VERIFIED 2026-09-01.** Both commits executed in CI on the 2026-08-31 run
+(`33421937977`, success, 45m33s) and every check passed — see CLAUDE.md STATE.
+The paragraph below records why they could not be tested locally at the time.
+Originally written as: "NOT YET VERIFIED — this is the first thing next
+session." Neither commit had The last run was 08:48 UTC on 08-29, before the push. The
 per-query budgets and truncation report could not be tested locally at all:
 this session's investigation put the machine's IP in Workable's rate-limit
 penalty box and every `?query=` call returned 429 (production is unaffected —
-`data/runs.md` shows ~1,680 fetched a run, status `ok`). Checklist in
-CLAUDE.md open item 1.
+`data/runs.md` shows ~1,680 fetched a run, status `ok`).
 
 **Not done, deliberately:** no new search phrases (wait for the yield report);
 the 61 companies still have no board scraper of their own — their Workable
@@ -367,14 +369,14 @@ produced that still matters:
   Both prior Actions runs were cancelled at exactly 90 minutes and the Windows
   task had 1 success in 12. The deadlock and its fixes are in CLAUDE.md's
   PIPELINE and HARD-WON DETAILS sections.
-- **The editorial audit** (was CLAUDE.md open item 0). Two live guides claimed
+- **The editorial audit** (a CLAUDE.md open item at the time; since closed). Two live guides claimed
   seven platforms as SA-eligible with no evidence in the DB, and invented
   micro1's "$50-$200 per hour". Both were rebuilt from the floored platform
   records and verified gone by fetch. The rule it produced is in
   `guides_content.py`'s docstring and CLAUDE.md's traps list.
 - **The 08-24 UI pass** — `/platforms/` and `/categories/` got real cards with
   description text matching the homepage's `.ent-card` sizing. The remaining
-  older card styles are CLAUDE.md open item 5.
+  older card styles are CLAUDE.md open item 13.
 
 ### Repos
 
@@ -491,131 +493,23 @@ its live board that day had zero.
 
 ---
 
-## NEXT SESSION — do these in order
+## NEXT SESSION — read CLAUDE.md's OPEN list, not this file
 
-**The single current todo list is CLAUDE.md's OPEN, IN PRIORITY ORDER.** It was
-reconciled against this file on 2026-08-30. What follows is only the detail that
-does not fit there.
+**The todo list is `CLAUDE.md` -> OPEN, IN PRIORITY ORDER. There is no second
+list.** This section used to restate it and drifted out of step within a day:
+on 2026-09-01 the same metric read **26** here, **62** in CLAUDE.md and **18**
+in the run log. A list that disagrees with itself is worse than no list, so the
+detail that used to sit here has been folded into the CLAUDE.md items and the
+duplicate removed.
 
-**Wellington's steer, 2026-08-30: traffic acquisition ahead of housekeeping.**
-Rank work by what brings readers, not by defect severity. Four of the items
-below are blocked on him, and they are the ones that matter most.
+**What this file is for:** the reasoning and history behind those items — the
+ORGANIC TRAFFIC phases below, the category and platform argument, and the dated
+handoffs above. Read it when you need *why*; read CLAUDE.md when you need *what
+next*.
 
-### 1. Verify the 08-30 and 08-31 commits (CLAUDE.md open item 1)
-Six commits are pushed and have never run in CI: `77ecaba` (INFUSE gate),
-`83f3441` (RAY AI), `2a58fc5` (Workable sweep gate), `3032487` (guide 3 +
-footer), **`66fed3d` (normalise parking, 08-31)**, plus site-repo `5f3b0c05`
-(CSS, already deployed and verified live).
-
-**The 08-31 commit RENAMES the log lines this list used to tell you to grep.**
-`migrate_db` prints three `DID: add raw_jobs.normalise_*` lines once, on the
-first run only. Then `dump_db` prints TWO lines where it printed one:
-
-    raw_jobs to normalise  N rows omitted (never tried; ...)
-    raw_jobs parked        P prefiltered + F failed (dumped, not re-sent)
-
-`raw_jobs to normalise` is the number that matters now, and unlike the old one
-it can actually reach zero. Expect the first run to also print `Prefiltered
-out: ~1166 (newly parked; no call spent)` — that is the one-time recording
-pass. On the run AFTER that it should collapse to near zero and reappear as
-`Already parked, skipped before dispatch`. **That is the fix working, not a
-regression.** Also confirm no source reports `database is locked`.
-
-Check, in order:
-
-- `data/runs.md` still shows every source `ok` (a failed source does NOT fail
-  the run, so the exit code proves nothing)
-- **`raw_jobs to normalise` is a few hundred and falling.** It is ONLY in the
-  run log — `curated.sql` can never show it (see the trap in CLAUDE.md). The
-  old single `raw_jobs pending` figure is gone; 1,166 of it was never drainable
-- `greenhouse_infuse` stores ~6, not ~373, and the location-gate breakdown
-  prints `keep-sa 6 / drop-othercountry 381`
-- the search sweep prints a non-zero `dropped off-topic`
-- **RAY AI is back above zero published** and its page no longer says "None
-  today"; `last_seen_at` on its jobs moves to the run date
-- `classify_categories` prints `Calls spent: N of <budget>` rather than
-  exhausting it, and `NULL in DB` falls from 62 toward its <10 target
-- guide 3 is live at `/guides/how-to-spot-a-remote-work-scam-south-africa/`
-  with the tokens rendering **998 / 275 / 723**, not the local build's 724
-
-### 2. Load-balance the LLM chain instead of failing over (DEMOTED 08-31)
-`llm_provider.call()` walks `PROVIDERS` in order and only moves on after a
-failure, so ~14,900 of 15,420 free requests/day sit idle every night while the
-run is wall-clock bound at ~9.4 jobs/minute. Each provider already has its OWN
-`HostPacer` (keyed on provider name, not host) and Google meters free quota per
-model, so dispatching across `gemini-3.5-flash-lite` + `gemini-3.1-flash-lite`
-+ `gemma-4-31b-it` concurrently is a legitimate ~3x — 250 rows in ~9 minutes
-instead of 27 — with no new provider and no spend.
-
-**That condition was tested on 08-31 and it is met: this is now OPTIONAL.**
-Intake is ~22 rows/run against 250 normalised, and the real backlog was ~317,
-not 1,811 — it clears in about two runs unaided. Keep this as headroom for a
-future intake increase, not as the answer to the backlog. It would only have
-re-failed the parked rows three times faster.
-
-**Do NOT reach for FreeLLMAPI or any token-aggregator.** Measured: clearing the
-entire backlog needs ~2.8M tokens against a 4-billion offer. Tokens have never
-been the constraint. Routing postings through a third party would also put the
-verbatim-quote check (the thing Rule 1 rests on) behind an unmeasured model.
-
-### 3. Tune the phrase list (CLAUDE.md open item 3)
-The yield report now exists and is decisive:
-
-| query | unique | new rows | pages | status |
-|---|---:|---:|---:|---|
-| south africa | 1,070 | **319** | 54 | exhausted |
-| remote south africa | 742 | 4 | 40 | truncated |
-| work from anywhere | 487 | 0 | 25 | truncated |
-| remote worldwide | 75 | 0 | 5 | exhausted |
-| remote emea | 164 | 0 | 10 | exhausted |
-
-`south africa` found 319 of the run's 323 new rows and **exhausts naturally
-under its budget** — it is already finding everything it can. The other four
-produced FOUR new rows between them. **The report's own "TRUNCATED — raise
-budget" advice is wrong here:** truncation only matters if the extra pages hold
-anything new, and these do not. Raising them buys runtime, which is the scarce
-resource.
-
-The discovery gate added on 08-30 blunts the cost of the marginal phrases, so
-this is now a runtime question rather than a backlog one — re-read the yield
-report after the gate has run before cutting anything. Still worth one probe:
-the response carries `autoAppliedFilters`, so a location/country filter may
-exist and would beat phrase-matching on precision outright.
-
-### 4. Platform content floor — what is left (CLAUDE.md open item 4)
-Support Platforms is still 0 and every named candidate (ModSquad, SupportNinja,
-Working Solutions, TTEC, Concentrix, Foundever) was a confirmed exclusion or
-pure inference. The 7 that did not clear on 08-27 — Clickworker, Rev,
-GoTranscript, Scribie, Fiverr, Proxify, Gun.io — each need one more
-primary-source attempt, not a re-run of the same search.
-
-**The method that has worked repeatedly:** find a real, named, currently-listed
-contributor based in South Africa on the platform's OWN site (a tutor,
-developer or freelancer profile), rather than hunting for a policy statement.
-That is how 19 platforms cleared on 08-27, and it is the same shape as the
-original Arc.dev entry. Fetching the platform's own help-centre articles
-directly (via the `r.jina.ai/<url>` proxy when a direct fetch 403s) beats
-trusting a search engine's synthesis of what a platform "probably" says.
-
-**Do not shortcut this by setting `platform_category` directly** without the
-floor fields. `validate()` in `backfill_platforms.py` refuses a thin entry, but
-nothing stops someone editing the DB by hand and producing the exact "Evidence
-pending verification, no sign-up button" page Prolific hit on 08-22.
-
-### 5. Tier-C long tail (CLAUDE.md open item 7)
-130 tier-C companies, 43 with published jobs, 27 with fewer than three.
-`noindex` appears on **0 of 115** live company pages — not started. Demote off
-the main browse, `noindex` the thin ones, drop them from the sitemap. Pages stay
-live so apply links keep working. Nothing gets unpublished. Unchanged since
-08-21.
-
-### 6. Guide 4, once guide 3 has run
-The token system makes a new guide cheap and safe. Safe topics in intent order
-are in 6.7 below. **Check any new prose against the DB before wiring** — two of
-guide 3's claims were false on review, and one of them was also in the site
-footer.
-
----
+**Verifying the 08-30/08-31 commits, which used to be item 1 here, is DONE.**
+All six ran in CI on the 2026-08-31 run (`33421937977`, success, 45m33s) and
+every check passed. The results are recorded in CLAUDE.md STATE.
 
 ## ORGANIC TRAFFIC — the plan (written 2026-08-25)
 
@@ -905,7 +799,7 @@ cheap and stay ahead of it only because they are hours, not sessions.
 
 | # | Item | Effort | Leverage |
 |---|---|---|---|
-| 6.8 | Write the next guide(s) | ~a session each | **Draft written 2026-08-26, deliberately UNWIRED** — `drafts/guide-3-spotting-remote-work-scams.md` (scam-spotting, 6.7's top-ranked safe topic). Imported by nothing; names only Prolific, which carries a verbatim `sa_quote`. Every board figure is a placeholder resolved by `compute_guide_tokens()`. **Needs Wellington's read before it is added to `POSTS`** — strip its reviewer header when wiring. |
+| 6.8 | Write the next guide(s) | ~a session each | **Guide 3 SHIPPED** in `3032487` and is live at `/guides/how-to-spot-a-remote-work-scam-south-africa/` (200, verified 2026-09-01). It is in `POSTS` in `guides_content.py`; board figures resolve through `compute_guide_tokens()`. The draft it came from, `drafts/guide-3-spotting-remote-work-scams.md`, was **deleted on 2026-09-01** — it still carried the claim "No legitimate platform on this site charges applicants anything", which our own Upwork record contradicts ("buy 'Connects' credits, and bid"). That was caught and rewritten before shipping, so the draft was the FALSE version sitting under a note telling the next session to wire it. **Next up is guide 4** — topics ranked in 6.7; check any new prose against the DB first. |
 | 0.2 | Bing Webmaster Tools | ~15 min, Wellington | The only part of Phase 0 still open; GSC and Cloudflare Analytics are live. |
 | 7.2 | Facebook groups | ongoing, Wellington | Where the content actually gets read |
 
@@ -1095,8 +989,9 @@ real rendered page before claiming anything is done.
 
 ## Small open items
 
-Reconciled 2026-08-29 — closed entries removed, the live ones are also in
-CLAUDE.md open item 8.
+Reconciled 2026-09-01 against the bot's snapshot and CI run `33421937977`.
+**Where a figure here disagrees with CLAUDE.md, CLAUDE.md wins** — it is the
+one reconciled against a real run.
 
 - **The rasterised icons have opaque white corners.** `favicon.ico`,
   `apple-touch-icon.png`, `assets/icon-192.png` and `icon-512.png` all carry
@@ -1112,13 +1007,15 @@ CLAUDE.md open item 8.
 - **`/contact/` is now linked from the footer** (item 5.5), which removes the
   stated reason it was dropped from the sitemap on 08-25 (zero in-links).
   Re-adding it is a live judgement call — deliberately not taken.
-- 26 published jobs have `category` NULL (target was under 10). Unchanged.
+- **18** published jobs have `category` NULL, against a target under 10 — down
+  from 62, not the 26 recorded here since 08-29. `classify_categories` now
+  spends a budget (85 calls of 560 on the 08-31 run) instead of exhausting it.
 - `update_pipeline.py` pushes `site-output/` nightly but never commits the code
   repo, so `data/curated.sql` regenerates each run (step 4b) and sits
   uncommitted. All commits so far have been manual. Wellington has not decided
   whether an unattended job should push to his repo.
-- Assist World's ~96 jobs have no pay figures at all; none of their postings
-  state one.
+- Assist World's 96 published jobs have no pay figures at all; none of their
+  postings state one. (96 confirmed 2026-09-01.)
 - 92 orphan jobs (company_id pointing at deleted companies). Pre-existing, none
   published, unchanged.
 
@@ -1126,8 +1023,9 @@ CLAUDE.md open item 8.
 peak-window move (obsolete, all inference is free-tier Gemini); Task Scheduler
 reliability (the `SAJobsUpdate` backup was deliberately disabled 08-26); the 90
 `SU - ` Sourcing Unit listings (retired 08-26); Remote Raven's dead apply links
-(the gate that could never retire them was fixed 08-29 — verify on the next
-run rather than acting by hand).
+(the gate that could never retire them was fixed 08-29 and **is confirmed
+working** — the 08-31 run unpublished 2 jobs dead two runs running, with 1 more
+on a streak).
 
 ---
 
