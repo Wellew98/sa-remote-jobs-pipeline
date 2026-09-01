@@ -2600,6 +2600,12 @@ def build_platform_category_page(cat_slug, companies, jobs):
 </div></section>{roles_band}"""
     # 4.4: the platform cards are the list.
     ld = itemlist_ld(heading, [(c["name"] or "", f"/companies/{c['slug']}/") for c in members])
+    # 4.3: mirrors the page's own "All platforms" link above. Added 09-01 -
+    # this builder had none while build_category_page() (the /categories/
+    # sibling) has had one since Phase 4.3; a live coverage grep found all 8
+    # of these pages emitting zero, not a partial-coverage bug.
+    ld += breadcrumb_ld([("Home", "/"), ("All platforms", "/platforms/"),
+                         (heading, f"/{cat_slug}/")])
     # "X Hiring South Africans" carries the same employer/job-seeker ambiguity
     # that mis-filed /companies/ with Google. "You can join" is the site's own
     # framing and has no employer reading. Feeds the 8 built category pages
@@ -2968,6 +2974,11 @@ def build_guide_page(post):
                       "logo": {"@type": "ImageObject",
                                "url": SITE["domain"] + "/assets/icon-512.png"}},
     })
+    # 4.3: mirrors the page's own "All guides" link above. Added 09-01 - a
+    # live coverage grep found all 4 guide pages emitting no BreadcrumbList
+    # at all, a page type never wired up rather than a partial-coverage bug.
+    ld += breadcrumb_ld([("Home", "/"), ("Guides", "/guides/"),
+                         (post["title"], "/guides/%s/" % post["slug"])])
     return page(f"{post['title']} | SA Remote Jobs Guides",
                 post['excerpt'],
                 f"/guides/{post['slug']}/", body,
