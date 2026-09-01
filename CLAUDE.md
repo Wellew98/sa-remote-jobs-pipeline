@@ -249,13 +249,18 @@ migrate_db -> migrate_legacy_sources (0b)
 
 **Company freshness is three tiers, not one** (recounted 2026-09-01 against the
 bot's own snapshot). **13 companies have a dedicated daily scraper** in
-`COMPANY_SCRAPERS` — Somewhere (429 published), Assist World (96), Hire Hangar
-(71), VirtuHire (32, down from 93 — worth a look), Cherry Assistant (20), Hire
-Overseas (12), **RAY AI (5, recovered from 0 — `83f3441` verified in CI on
-08-31)**, Scalesource (4), Welo Data (3), Lionbridge (3), ALX Africa (1), 5CA
-(1), plus INFUSE (0 — see below). **71 companies arrive via the Workable
-search** (432 published jobs between them) and are re-confirmed daily by
-`scrape_workable_companies.py`. **255 company records have no jobs at all** —
+`COMPANY_SCRAPERS` — Somewhere (429 published), VirtuHire (100), Assist World
+(96), Hire Hangar (71), Cherry Assistant (20), Hire Overseas (12), **RAY AI (5,
+recovered from 0 — `83f3441` verified in CI on 08-31)**, Scalesource (5), Welo
+Data (3), Lionbridge (3), ALX Africa (1), 5CA (1), plus INFUSE (0 — see below).
+**Count these PER COMPANY, not per source.** VirtuHire's 100 arrive as 32 on
+`source='virtuhire'` and 68 on `workable_search`; Scalesource and Lionbridge are
+also split. Counting by source on 2026-09-01 made VirtuHire look like it had
+collapsed from 93 to 32 and nearly put a phantom regression in this file.
+**74 companies carry published jobs from the Workable
+search** (432 jobs between them; 2 of the 74 also have a dedicated scraper,
+which is the split described above), and `scrape_workable_companies.py` walked
+**71** of them on the 08-31 run to re-confirm each by name. **255 company records have no jobs at all** —
 the hand-researched platform pages, refreshed by nobody.
 
 **One published row still sits on the legacy source `lever.co/lionbridge`.** It
@@ -665,7 +670,8 @@ scraper-less legacy `source` strings)
   `hermes/batch-2026-08-26` lying around. **Before reading anything from a
   working copy, check what branch it is on and how far behind its remote it is**
   — `git rev-list --count HEAD..origin/<branch>`. And prove content claims with
-  hashes, not with `git status`: `git show origin/master:path | tr -d '' |
+  hashes, not with `git status`: `git show origin/master:path | tr -d '
+' |
   sha1sum` against the same on the working file settles CRLF noise in one line.
 - **Work that is finished, screenshotted and documented can still be invisible,
   because nobody ran `git commit`.** `8bf7be7` — the `/companies/` retitle and
