@@ -341,10 +341,6 @@ blocked on Wellington: Bing Webmaster Tools and Facebook groups.
 **Questions only.** Anything already decided is a task and belongs on CLAUDE.md
 → OPEN, not here. A second list is a bug.
 
-- **Does the `autoAppliedFilters` field in the Workable search response expose a
-  country filter?** If it does, it beats phrase-matching outright and makes the
-  five-phrase discovery engine obsolete. One probe settles it — and it should
-  happen before a session is spent tuning the search phrases.
 - **Does CF Web Analytics report every distinct `/go/` path, or truncate?**
   Unanswered since 08-25. Determines whether outbound-click data is usable.
 - **Should `/contact/` go back in the sitemap?** It was dropped on 08-25
@@ -354,7 +350,16 @@ blocked on Wellington: Bing Webmaster Tools and Facebook groups.
 **Answered, do not re-ask:** job pages pass Google's Rich Results Test
 (`rich=PASS ['Breadcrumbs', 'Job Postings']`, 08-31) · the site is indexed and
 Search Console has real data · search volume for the employer cluster is
-measured in `seo/`.
+measured in `seo/`. **`autoAppliedFilters` is a dead end, checked live
+2026-09-01** — it comes back `{}` on every query tried, including one that
+returns 1,174 results. A working `location=` parameter DOES exist and does
+filter server-side, but it filters on the job's own stored location field
+(where the posting or company is based), not on who may apply — feeding it
+`location=South Africa` mostly surfaces on-site and hybrid SA-domestic roles
+(Rule 2 would reject nearly all of them) and misses the entire class of
+foreign-based, remote, open-to-South-Africa listings that is the actual
+discovery target. It does not beat phrase-matching; see the search-phrases
+footnote for what the real bottleneck turned out to be instead.
 
 ---
 
@@ -428,10 +433,43 @@ description; screenshotted at 1440px, no regressions. **Sized honestly at
 near-identical variants Google collapses into one query. Real, but the brand
 terms behind the two accelerating platforms are bigger.
 
-**The search phrases.** `south africa` found 319 of 323 new rows and
-exhausts naturally; the other four phrases produced **four rows between them**.
-The yield report's own "raise the budget" advice is wrong for those four. See
-the `autoAppliedFilters` question above before spending a session tuning.
+**The search phrases — the real bottleneck found 2026-09-01: it's the storage
+gate, not the phrases.** `south africa` found 319 of 323 new rows and exhausts
+naturally; the other four phrases produced **four rows between them**, and
+`autoAppliedFilters` (above) is not the fix. `worth_storing()` in
+`scrape_workable_search.py` — the ONE gate every candidate from every query
+passes through — only ever reads a job's `title` and `department` against
+`SA_TERMS`/`GLOBAL_TERMS`. It never reads `description`, even though the
+scraper already fetches the full description inline for every result at zero
+extra cost. That is very likely why "south africa" performs and the other four
+don't: a recruiter hiring specifically for South Africa tends to put the
+country in the job title ("Customer Success Manager — South Africa"), so
+title-matching works; a company that writes "open to candidates working from
+anywhere" states that in the job DESCRIPTION, never the title, so the gate
+never sees it no matter which query surfaced the posting.
+
+**Measured live against Workable's public API, no LLM cost:** on the first
+page of `work from anywhere` (20 raw results, 17 of them `workplace: remote`),
+**0 pass `worth_storing()` today; 12 of the 17 (70%) would pass if description
+text were checked too.** `remote worldwide`'s first page returned zero remote
+results at all, a separate problem. Scaled across a 25-page budget (~500
+candidates), checking description could plausibly turn "four rows between
+them" into hundreds of new raw candidates entering the normalise queue from
+this one query alone.
+
+**That is exactly the risk, not just the opportunity — deliberately not
+shipped this session.** `NORMALISE_LIMIT` and this gate exist because of the
+2026-08-22→08-24 CI deadlock: too many raw rows queued for free-tier LLM
+normalisation, timeout, cancelled run, cold cache, repeat, three nights
+running. `GLOBAL_TERMS` already includes broad words ("worldwide",
+"anywhere", "emea") that will match a lot of incidental boilerplate once the
+search surface is the full description instead of a two-field title —
+higher recall, but very plausibly much higher false-positive volume too,
+paid for in LLM calls before the normaliser's own verbatim-quote check (Rule
+1) throws each false positive away. **If this is built, it needs its own
+volume measurement against a real page budget before it goes anywhere near
+the nightly run — not a blind description-text check shipped on the strength
+of a 20-row sample.**
 
 **Referral codes.** 2 of 36 floored platforms carry one (AfterQuery,
 Mercor). Wellington supplies every code. **A referral must never change which

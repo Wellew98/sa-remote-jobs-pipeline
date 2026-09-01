@@ -258,8 +258,20 @@ Reconciled 2026-09-01 (`8bf7be7`'s verification closed out same day — see STAT
    change, not a copy edit. **Deliberately not attempted this session** — it's
    a bigger pipeline change than the others fixed today, and lastmod is a weak
    signal Google already discounts even when accurate. Detail in plan.md.
-6. **Tune the search phrases.** `south africa` found 319 of 323 new rows and
-   exhausts naturally; the other four produced four rows between them.
+6. **The search phrases aren't the bottleneck — the storage gate is, and
+   fixing it is an LLM-budget risk, not a phrase-wording task.**
+   `autoAppliedFilters` is confirmed a dead end (checked live 09-01, always
+   `{}`). `worth_storing()` only reads a job's title+department, never its
+   description — measured live: `work from anywhere`'s first page had 0 of 17
+   remote candidates pass today, 12 would pass if description were checked.
+   That's very likely why `south africa` performs (recruiters put the country
+   in the title) and the other four don't (eligibility lives in the
+   description). Fixing it could turn near-zero yield into real coverage, but
+   it also raises exactly the failure mode that caused the 08-22→08-24 CI
+   deadlock — more candidates in, more free-tier LLM calls, same
+   `NORMALISE_LIMIT`. **Needs a real volume measurement against a page budget
+   before it goes near the nightly run — not shipped this session.** Detail
+   in plan.md.
 7. **Companies still lacking the platform content floor. NOT a traffic play - 13 of the 34 floored platforms return no Google Ads data at all** (AfterQuery, AmazingTalker, Arc.dev, Braintrust, Contra, Mercor, Micro1, Mindrift, Testbirds, Toptal, Turing, Verbling, Welo Data - every AI-training platform the site leaned on). Floors still earn their keep for a reader already on the site; they do not bring one. Rank this work accordingly. Refused on evidence,
    do not re-research without new evidence: Ethos, Vetto, SupportYourApp, Staff
    Scout, Scalesource. **Never set `platform_category` speculatively.**
