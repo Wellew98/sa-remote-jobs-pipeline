@@ -128,6 +128,16 @@ is the primary — it scrapes, builds and pushes on its own. Watch with
 `gh run list --workflow daily`. `python scripts/update_pipeline.py [--skip-push]`
 runs it locally.
 
+**A full run is ~45 min, of which ~34 is scraping and LLM work** (measured
+2026-09-01: `scrape_workable_companies` 16m31s at a mandatory 1s/request
+Workable pace, `normalise workable_search` 11m39s, `classify_categories` 6m19s,
+`build_site` 6m36s). **For a markup or editorial change that does not touch the
+database, use `--build-only`** — `gh workflow run daily -f build_only=true`, or
+locally `python scripts/update_pipeline.py --build-only`. It runs migrate_db and
+build_site only, ~7 min. **It deliberately skips `expire_jobs` too: with no
+scrape, `mark_seen()` never stamps `last_seen_at`, so expiry would retire live
+jobs.**
+
 - **`COMPANY_SCRAPERS` in `update_pipeline.py` is the single registry** — add
   every new scraper there or it goes stale after one run. Missed twice already.
 - **A failed source does not fail the run.** `run_source()` records it and

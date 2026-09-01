@@ -278,6 +278,9 @@ def write_runs_md():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--skip-push", action="store_true")
+    ap.add_argument("--build-only", action="store_true",
+                    help="Rebuild and deploy the site WITHOUT touching the "
+                         "database. For markup or editorial changes only.")
     args = ap.parse_args()
 
     load_env()
@@ -290,6 +293,43 @@ def main():
     # Inference now goes through llm_provider: free tiers first, and nothing
     # paid is reachable without --allow-paid. The old check demanded a DeepSeek
     # key and aborted without one, which would now stop a perfectly good free run.
+    # Placed BEFORE the llm_provider gate on purpose: this path runs
+    # migrate_db and build_site only, neither of which makes an LLM call.
+    # Requiring GEMINI_API_KEY to re-render HTML would be wrong, and it
+    # aborted the first real test of this flag.
+    # BUILD-ONLY. A markup or editorial change needs build_site.py and
+    # nothing else: measured 2026-09-01, a full run is ~45 minutes of which
+    # ~34 is scraping and LLM work that only feeds the database. This is ~7.
+    #
+    # It skips every scrape, normalise, dedupe, classify, logo, backfill and
+    # dump stage. **It also skips expire_jobs.py, and that is not an
+    # optimisation - it is required.** With no scraper run, mark_seen() never
+    # stamps last_seen_at, so expire_jobs would read perfectly live listings
+    # as unseen and age them out at the 21-day mark. Same shape as the RAY AI
+    # bug and the 5CA gate regression - see the pipeline-traps skill.
+    #
+    # The link gate inside build_site.py is deliberately KEPT. It is what
+    # makes the published set honest, and 258 published jobs carry no verdict.
+    if args.build_only:
+        print("=== BUILD-ONLY: no scrape, no normalise, no expire. "
+              "The database is not modified. ===")
+        ok = run(f"{sys.executable} migrate_db.py")
+        ok &= run(f"{sys.executable} build_site.py")
+        if not ok:
+            print("")
+            print("=== BUILD-ONLY RUN FAILED - nothing pushed ===")
+            sys.exit(1)
+        if not args.skip_push:
+            msg = f"Rebuild {datetime.now().strftime('%Y-%m-%d %H:%M')}"
+            pushed = run(f'git add -A && git commit -m "{msg}" && git push origin master',
+                         cwd=SITE_OUTPUT)
+            if not pushed:
+                print("git push failed - site built locally but not deployed")
+                sys.exit(2)
+        print("")
+        print("=== BUILD-ONLY COMPLETE ===")
+        return
+
     sys.path.insert(0, SCRIPTS)
     import llm_provider
     providers = llm_provider.available(allow_paid=False)

@@ -21,7 +21,14 @@ on:
     # 11:00 UTC = 13:00 SAST. Clear of DeepSeek's 06:00-10:00 UTC peak window,
     # which matters only if the paid fallback is ever deliberately enabled.
     - cron: "0 11 * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      build_only:
+        description: >-
+          Rebuild and deploy the site WITHOUT scraping (~7 min instead of ~45).
+          For markup or editorial changes that do not touch the database.
+        type: boolean
+        default: false
 
 concurrency:
   # Two runs must never touch the same SQLite file.
@@ -94,7 +101,9 @@ jobs:
           # saves no cache and loses the work, a capped run banks both and
           # drains the rest tomorrow.
           NORMALISE_LIMIT: "250"
-        run: python -u scripts/update_pipeline.py --skip-push
+        run: >-
+          python -u scripts/update_pipeline.py --skip-push
+          ${{ inputs.build_only && '--build-only' || '' }}
 
       - name: Publish the site
         working-directory: site-output
