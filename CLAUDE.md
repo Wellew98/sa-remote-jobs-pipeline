@@ -191,39 +191,56 @@ steer, 2026-08-30: **traffic acquisition ahead of housekeeping.**
 2. **258 published jobs have never been link-checked**, up from 191 and 51. The
    footer claim depends on it. The lever is VOLUME; the run now has 74 minutes
    of headroom, so `LINK_CHECK_BUDGET_SECONDS` can rise.
-3. **Rewrite the 7 entry-level pages for "no experience" phrasing**
+3. **Cherry Assistant and Somewhere are accelerating hard, both pages already
+   exist, and the slots beside them are thin aggregators.** `cherry assistant`
+   ran 5,400/mo average to **27,100 last month (+515%)**; `somewhere jobs` 2,400
+   to **8,100 (+1,355%)**. Both verified against a live SERP - the queries do
+   mean the companies. bebee/myjobmag/careerjet hold positions 3/4/6/9 and
+   5/7/8/9/10 respectively, and **a page with real eligibility evidence, a
+   payment rail and live jobs beats a bebee stub on merit.** Nothing needs
+   building: get both indexed and competitive. Best-evidenced traffic
+   opportunity on the board. Detail in plan.md MEASURED DEMAND.
+4. **Build the pages for the demand that exists and has none.** All KD under 15:
+   `online jobs south africa` 5,400/mo, `work from home jobs south africa`
+   2,900, `remote work south africa` 1,900, `part time online jobs south africa`
+   720, `online jobs for students south africa` 390, `entry level remote jobs
+   south africa` 210 (+75%). **`paid online surveys south africa` is 1,900 at
+   KD 0 and the site carries no survey platforms at all** - that one is a supply
+   question, not a content one. Rank on the last-month column, not the average.
+5. **Rewrite the 7 entry-level pages for "no experience" phrasing**
    (`build_site.py:1896`). They exist and are indexed; this is a rewrite. Theme
    is ~1,780/month, not the ~5,900 first claimed.
-4. **`lastmod` carries no signal** — 98.1% of sitemap URLs claim to change daily
+6. **`lastmod` carries no signal** — 98.1% of sitemap URLs claim to change daily
    (`build_site.py:3273`). **Read the rationale at `:3261` first.**
-5. **Tune the search phrases.** `south africa` found 319 of 323 new rows and
+7. **Tune the search phrases.** `south africa` found 319 of 323 new rows and
    exhausts naturally; the other four produced four rows between them.
-6. **Companies still lacking the platform content floor.** Refused on evidence,
+8. **Companies still lacking the platform content floor. NOT a traffic play - 13 of the 34 floored platforms return no Google Ads data at all** (AfterQuery, AmazingTalker, Arc.dev, Braintrust, Contra, Mercor, Micro1, Mindrift, Testbirds, Toptal, Turing, Verbling, Welo Data - every AI-training platform the site leaned on). Floors still earn their keep for a reader already on the site; they do not bring one. Rank this work accordingly. Refused on evidence,
    do not re-research without new evidence: Ethos, Vetto, SupportYourApp, Staff
    Scout, Scalesource. **Never set `platform_category` speculatively.**
-7. **Referral codes on all outbound links.** 2 of 36 floored platforms carry one.
-8. **Re-inspect the six pages indexing was requested on**, ~1 week after 09-01.
+9. **Referral codes on all outbound links.** 2 of 36 floored platforms carry one.
+10. **Re-run the ranked-keyword baseline in early October.** DataForSEO Labs found **zero** keywords where the domain ranks in South Africa on 2026-08-31, with the site about a week old. Expected, not a verdict - but it is the number everything else is measured against.
+11. **Re-inspect the six pages indexing was requested on**, ~1 week after 09-01.
    Four were submitted and confirmed; hire-hangar and hire-overseas went to
    Wellington and are **unconfirmed**.
-9. **WELLINGTON: Bing Webmaster Tools**, ~15 min. Last open Phase 0 item.
-10. **WELLINGTON: Facebook groups** — the fastest realistic traffic on a young
+12. **WELLINGTON: Bing Webmaster Tools**, ~15 min. Last open Phase 0 item.
+13. **WELLINGTON: Facebook groups** — the fastest realistic traffic on a young
     domain with no backlinks.
-11. **Guide 4.** Topics ranked in plan.md 6.8. **Check new prose against the DB**
+14. **Guide 4.** Topics ranked in plan.md 6.8. **Check new prose against the DB**
     — two of guide 3's claims were false on review.
-12. **Tier-C long tail.** `noindex` on 0 of 115 live company pages.
-13. **`backfill_platforms.py` merges rather than replaces `evidence_urls`**, so
+15. **Tier-C long tail.** `noindex` on 0 of 115 live company pages.
+16. **`backfill_platforms.py` merges rather than replaces `evidence_urls`**, so
     a source URL that dies after being cited is **never retired automatically**.
     Found when Remote Raven's row was still citing a 410'd posting; fixed for
     that row by hand, but the behaviour is unchanged and will zombie any other
     evidence URL that later dies. **This is a Rule 6 problem** — the site cites
     evidence that no longer exists.
-14. **Older card styles** on `/companies/`, `/agencies/`, the guides.
-15. **`update_pipeline.py` never commits the code repo**, so `data/curated.sql`
+17. **Older card styles** on `/companies/`, `/agencies/`, the guides.
+18. **`update_pipeline.py` never commits the code repo**, so `data/curated.sql`
     regenerates each run and sits uncommitted. Wellington has not decided whether
     an unattended job should push to his repo.
-16. **Phase 5.6 visible breadcrumbs and 5.7 "similar roles"** (JSON-LD
+19. **Phase 5.6 visible breadcrumbs and 5.7 "similar roles"** (JSON-LD
     breadcrumbs already at 114/114).
-17. **Small:** 92 orphan jobs; 8 of 1,109 published jobs get no `JobPosting`
+20. **Small:** 92 orphan jobs; 8 of 1,109 published jobs get no `JobPosting`
     markup (description under 300 chars — correct); rasterised icons have opaque
     white corners (**`apple-touch-icon.png` must STAY opaque**); one published
     row still on the legacy source `lever.co/lionbridge` that should have aged

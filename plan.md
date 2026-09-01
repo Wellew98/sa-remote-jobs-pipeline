@@ -90,6 +90,106 @@ quote. A secondary source repeating a claim is not enough.
 
 ---
 
+## MEASURED DEMAND — the keyword study, 2026-08-31
+
+106 keywords priced through DataForSEO (Google Ads volume, Labs difficulty,
+Labs ranked keywords, three live SERPs), location 2710 ZA, Aug 2025 – Jul 2026.
+$0.1345 spent. **Raw data: `seo/results_2026-08-31.csv` plus the `raw_*.json`
+responses beside it.** Full write-up is the "The Platform-Page Bet" artifact.
+
+71 of 106 returned volume, 35 returned null, **none returned a measured zero**.
+A null is "Google Ads has no data", not proof of no demand. 50,380 distinct
+monthly searches once three Google-aggregated duplicate pairs are removed —
+summing the raw response gives 73,480 and is wrong.
+
+| Theme | n | Volume | Reads as |
+|---|---:|---:|---|
+| A. Head terms | 10 | 26,140 | The whole market, and it is real |
+| E. Platform brand + SA | 37 | 13,950 | Concentrated, not broad |
+| D. Category / work type | 26 | 6,760 | Maps to pages that exist |
+| B. Entry level | 10 | 1,780 | The stated user, modest volume |
+| F. Trust / scam | 8 | 1,000 | One term carries it |
+| G. Payout rails | 5 | 660 | Thin |
+| **C. Foreign currency / pay** | 10 | **90** | **The differentiator has no demand** |
+
+### Three findings that should change what gets built
+
+**1. The positioning cannot be the acquisition channel.** The site's whole
+proposition is remote work *paid in foreign currency*, and that intent is close
+to invisible in search: 7 of 10 Theme C keywords returned no data, including
+`jobs that pay in dollars south africa` and `remote jobs paying in usd south
+africa`; the three that returned volume total **90 a month**. This does not make
+the positioning wrong — it is still what makes the site worth using once someone
+arrives, and it is a real differentiator against PNet. **People search "remote
+jobs south africa" and find out about the dollars afterwards.** Build acquisition
+on Theme A and D language; keep the currency framing for the page itself.
+
+**2. The platform-page bet only half-holds.** Theme E has real volume, but **86%
+of it sits in four platforms** (Cherry Assistant, Somewhere, Upwork, TELUS
+Digital), and **13 of the 34 floored platforms return no Google Ads data at
+all** — AfterQuery, AmazingTalker, Arc.dev, Braintrust, Contra, Mercor, Micro1,
+Mindrift, Testbirds, Toptal, Turing, Verbling, Welo Data. That is every
+AI-training platform the site leaned hardest on. **Those pages still earn their
+keep** — they answer "can a South African join, and how does the money arrive"
+for someone already on the site — **but they are not a traffic source, and more
+content-floor work should not be justified as one.**
+
+**3. Two platforms are taking off, and the slots beside them are weak.**
+
+| Query | 12-mo avg | Last month | Trend | On the site |
+|---|---:|---:|---:|---|
+| `cherry assistant` | 5,400 | **27,100** | **+515%** | Floored page, ~20 jobs |
+| `somewhere jobs` | 2,400 | **8,100** | **+1,355%** | Floored page, 429 jobs |
+| `telus digital south africa` | 1,600 | 1,300 | +13% | Floored page |
+| `upwork south africa` | 1,900 | 880 | declining | Floored page |
+| `virtuhire` | 1,000 | 1,000 | −4% | Floored page, 100 jobs |
+
+Both were checked against a live SERP rather than assumed: `cherry assistant`
+returns cherryassistant.com at 1, `somewhere jobs` returns somewhere.com at 1,
+2, 3 and 6 — these are people looking for those companies by name. **The
+remaining slots are held by thin aggregators**: bebee, myjobmag and careerjet
+take positions 3/4/6/9 on the first and 5/7/8/9/10 on the second. **A platform
+page carrying real eligibility evidence, a payment rail and live jobs beats a
+bebee stub on merit.** This is the best-evidenced traffic opportunity on the
+board, and both pages already exist.
+
+### The difficulty scores need a caveat
+
+DataForSEO puts `remote jobs south africa` at **KD 7 against 14,800 a month**,
+which would be extraordinary. The live SERP is PNet, Indeed, RecruitMyMom,
+LinkedIn, CareerJunction, Remote Recruitment, Careers24, HireSava, beBee —
+saremotejobs.co.za is **not in the top 20**. KD is computed from the backlink
+profiles of the ranking pages, and those are thin category listings on enormous
+domains. **Treat KD as a filter, never as a forecast.**
+
+Worth noting: **remoterecruitment.co.za holds position 6 on the head term** —
+the operation Wellington applied to and found scammy. That is a live argument
+for guide 3 and the trust angle generally.
+
+### Winnable and unbuilt — 150+/month at KD under 30
+
+| Keyword | Avg/mo | KD | What exists |
+|---|---:|---:|---|
+| `online jobs south africa` | 5,400 | 11 | **No dedicated page** |
+| `work from home jobs south africa` | 2,900 | 7 | **No dedicated page** |
+| `remote work south africa` | 1,900 | 10 | **No dedicated page** |
+| `paid online surveys south africa` | 1,900 | 0 | **No category — the site carries no survey platforms** |
+| `part time online jobs south africa` | 720 | 5 | **No dedicated page** |
+| `legitimate work from home jobs south africa` | 720 | 14 | Guide 3 territory |
+| `online jobs for students south africa` | 390 | 3 | **No page** |
+| `entry level remote jobs south africa` | 210 | 7 | **No page**, +75% trend |
+
+33 keywords clear that bar, 49,000 combined. **Averages hide trajectory — rank
+on the last-month column, not the average.**
+
+### The baseline to re-run
+
+**DataForSEO Labs finds zero keywords where saremotejobs.co.za ranks in South
+Africa.** The domain had been live about a week. That is the expected reading,
+and it is the number to re-run against in a month, not a verdict.
+
+---
+
 ## THE ROADMAP
 
 ### Shipped — do not redo

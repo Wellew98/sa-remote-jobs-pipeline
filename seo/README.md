@@ -211,6 +211,14 @@ in the DataForSEO dashboard whenever you would rather it were not.
 Reconciled 2026-08-31: **$1.00 deposited, $0.3142 left, so $0.6858 actually
 spent**, against a ledger claiming $0.4613. **$0.2245 is unreconciled.**
 
+**A third cause, found by the 2026-08-31 keyword study: the cost tracker
+multiplies where it must not.** Asked to price a 106-keyword call with
+`--count 106` it returned **$5.30 and blocked the call** - it multiplies unit
+cost by count for every endpoint. The plugin's own table says that endpoint is
+priced *per batch of keywords*. **For a batch-priced endpoint the count is 1.**
+The call actually cost $0.09. Batch pricing was the right model: per-keyword
+really would have been $5.30 and the balance could not have covered it.
+
 Two causes, both worth knowing before the next call:
 
 - **MCP DataForSEO calls bill but never reach the ledger.** Only the scripts in
