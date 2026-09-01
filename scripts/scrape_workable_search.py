@@ -110,6 +110,21 @@ def worth_storing(j):
     import cycle whose success depended on the order the two files happen to
     define their names in. A function-level import runs after both modules are
     loaded and cannot break that way.
+
+    DESCRIPTION CHECK, added 2026-09-01 - SA_TERMS only, never GLOBAL_TERMS.
+    Measured live against the full production page budgets (1,472 deduped
+    remote candidates, no LLM cost): title+department alone missed 289 real
+    candidates in the 'south africa' query itself - genuine eligibility
+    language like "must currently live in North America, Europe, or South
+    Africa" that never reaches the title or department field. Checking
+    GLOBAL_TERMS ("worldwide", "anywhere", "emea", ...) against the same
+    description text was measured too and rejected: sampled matches were
+    close to 100% noise - roles explicitly restricted to LATAM/US/EU-only
+    that happen to say "anywhere in Latin America", a company literally named
+    "Euronet Worldwide", "EMEA" naming a sales territory rather than who may
+    apply. That is the exact false-positive shape that risks repeating the
+    2026-08-22->08-24 CI deadlock, so GLOBAL_TERMS stays title+department
+    only, same as before.
     """
     from scrape_workable_company import SA_TERMS, GLOBAL_TERMS
 
@@ -119,10 +134,14 @@ def worth_storing(j):
     for s in (j.get("locations") or []):
         if "south africa" in str(s).lower():
             return True
-    text = " ".join([j.get("title") or "", j.get("department") or ""]).lower()
-    if any(t in text for t in SA_TERMS):
+    title_dept = " ".join([j.get("title") or "", j.get("department") or ""]).lower()
+    if any(t in title_dept for t in SA_TERMS):
         return True
-    if any(t in text for t in GLOBAL_TERMS):
+    if any(t in title_dept for t in GLOBAL_TERMS):
+        return True
+    body = " ".join([j.get("description") or "", j.get("requirementsSection") or "",
+                      j.get("benefitsSection") or ""]).lower()
+    if any(t in body for t in SA_TERMS):
         return True
     return False
 

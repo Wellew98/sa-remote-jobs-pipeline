@@ -388,17 +388,25 @@ experience" twice). URL slugs untouched on purpose. Rendered and screenshotted
 clean. **Sized honestly at ~1,780/month across 10 terms** — the ~5,900 first
 claimed summed 68 near-identical variants Google collapses into one query.
 
-**The search phrases — the real bottleneck is the storage gate, not the
-phrases, and `autoAppliedFilters` is not a shortcut past it either.**
+**The search phrases — the real bottleneck was the storage gate, but only for
+`south africa` itself; the other four phrases were never blocked by it.**
 `south africa` found 319 of 323 new rows; the other four produced four
 between them. Full finding (measured live against Workable's public API, no
-LLM cost) in pipeline-traps §5: `worth_storing()` only reads a candidate's
-title and department, never its description, which is very likely why
-"south africa" performs and the worldwide-style phrases don't. Loosening it
-could turn near-zero yield into real coverage, but risks the exact LLM-budget
-failure mode behind the 2026-08-22→08-24 CI deadlock. **Needs a real volume
-measurement before it ships — not attempted 09-01 on the strength of a
-20-row sample.**
+LLM cost) in pipeline-traps §5. The 09-01 20-row sample said "loosen the gate
+to check description text"; the follow-up measurement against full
+production page budgets (1,472 deduped candidates) said that's only half
+right — checking description text against `SA_TERMS` recovers 289 real
+candidates (almost all from `south africa` itself, 61% → 99%), but checking
+the same text against `GLOBAL_TERMS` (the change that would actually touch
+the other four phrases) sampled as close to 100% noise: region-restricted-
+elsewhere roles and coincidental matches, the exact false-positive shape
+behind the 2026-08-22→08-24 CI deadlock. **Shipped 09-01: `SA_TERMS` added
+to the description check; `GLOBAL_TERMS` stays title+department-only.** The
+other four phrases' near-zero yield stands — their results genuinely don't
+mention South Africa, so there was nothing for this fix to recover there.
+Check `data/runs.md`'s next `workable_search` stored count against the
+~140/night baseline before trusting the fix did what the measurement
+predicted.
 
 **Referral codes.** 2 of 36 floored platforms carry one (AfterQuery,
 Mercor). Wellington supplies every code. **A referral must never change which

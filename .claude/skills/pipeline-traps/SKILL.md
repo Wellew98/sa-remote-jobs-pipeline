@@ -246,6 +246,27 @@ thing to check.
   exact shape of the 2026-08-22->08-24 CI deadlock. **Needs a real volume
   measurement against a page budget before this ships** - not shipped as of
   09-01 on the strength of a 20-row sample.
+- **The real measurement (09-01, full production page budgets, 1,472 deduped
+  remote candidates, no LLM cost) split the diagnosis in two.** Checking
+  description text against `SA_TERMS` recovers 289 real candidates, almost
+  all from the `south africa` query itself (61% -> 99% pass rate) - genuine
+  eligibility language like "must currently live in North America, Europe,
+  or South Africa" that title/department never surfaces. Checking the same
+  description text against `GLOBAL_TERMS` was measured too and rejected:
+  sampled matches were close to 100% noise - a "LATAM Only" role matching
+  "anywhere in Latin America", a US-only call-centre role matching "anywhere
+  within the United States", "EMEA" naming a sales territory rather than who
+  may apply, one match from a company literally named "Euronet Worldwide".
+  **Shipped 09-01: `worth_storing()` now also checks `description` /
+  `requirementsSection` / `benefitsSection` against `SA_TERMS` only.**
+  `GLOBAL_TERMS` stays title+department-only, exactly as before - the data
+  said extending it there was the 2026-08-22 deadlock shape, not a fix. **The
+  other four phrases' near-zero yield is NOT fixed by this** - their results
+  genuinely never mention South Africa anywhere, positive or negative, so
+  there was no gate blind spot to recover there. Check the next run's
+  `workable_search`/`workable_search_bycompany` stored counts in
+  `data/runs.md` against the pre-change baseline (~140/night) before trusting
+  this note.
 
 ## 6. Build and render — two builders, one URL shape
 
