@@ -191,8 +191,12 @@ thing to check.
   Alive/Dead/Unreachable ratio before trusting a truncation message** -
   raising a cap that's already tripping the limit just buys more 429s, not
   more verdicts. Tried: widened spacing 3.0s -> 5.0s, budget 480 -> 900s to
-  give it room. Unverified as of 09-01 - check the next run's ratio before
-  touching this again.
+  give it room. **Confirmed working, run `33517113733` (09-01 14:03 UTC):**
+  63 links checked, Alive 60 / Dead 1 / Unreachable 2 - unreachable down to
+  ~3% from ~34%. `jobs.workable.com` used its full 40/40 host budget without
+  re-tripping the throttle. The wider spacing was the fix. Read straight from
+  the run log (`gh run view <id> --log | grep -i "alive\|unreachable"`) -
+  `data/runs.md` does not carry this line, only the ingest table.
 
 ## 5. Discovery reporting
 

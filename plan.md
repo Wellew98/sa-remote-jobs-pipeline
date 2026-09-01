@@ -218,8 +218,9 @@ option), every claim traced to existing `sa_quote`/`pay_note` data, nothing
 new researched. `topic: "general"` since it spans five `platform_category`
 values and the linking mechanism only supports one exact match. Wellington
 reviewed the screenshot and approved shipping it. Deploy triggered as run
-`33517113733` — verify it's live at
-`/guides/online-jobs-for-students-south-africa/` once that completes.
+`33517113733`. **Confirmed live 2026-09-01** — direct fetch of
+`/guides/online-jobs-for-students-south-africa/` returns 200 with the
+correct title.
 
 `paid online surveys south africa` was never a page-building question. The
 "KD 0, no dedicated page" framing made it look like the other five; it isn't —
@@ -366,15 +367,18 @@ Only where the one-liner in CLAUDE.md is not enough. **Referenced by name, never
 by number** — the OPEN list was renumbered once and every numeric cross-reference
 in this section silently rotted, six of eight pointing at the wrong item.
 
-**The link-verdict backlog.** ~294 published jobs have never been
-link-checked (bot snapshot, checked directly 2026-09-01), up from 258 (08-31),
-191 (08-30), 51 (08-29), 96% of it on one host (`jobs.workable.com`). Root
-cause and the fix attempted 09-01 (widened spacing, raised the time budget,
-unverified pending a monitored run) are recorded in pipeline-traps §4 — the
-short version: the run wasn't short on time or under its host cap, Workable
-was already throttling inside both. **Check the next run's
-Alive/Dead/Unreachable line before touching `HOST_CHECK_CAP` or
-`LINK_CHECK_BUDGET_SECONDS` again.**
+**The link-verdict backlog.** 313 published jobs have never been
+link-checked (bot snapshot, checked directly 2026-09-01 after run
+`33517113733`), up from 294, 258 (08-31), 191 (08-30), 51 (08-29), still
+almost entirely on `jobs.workable.com`. **This is expected, not a
+regression** — the budgeted checker only spends its per-host cap
+(40/night on that host) against a backlog that also grows every night new
+jobs publish; the backlog climbing while the checker works correctly are not
+in tension. **The retune itself is now confirmed working**: run
+`33517113733` checked 63 links and came back Alive 60 / Dead 1 / Unreachable
+2 — unreachable down to ~3% from ~34% before the widened spacing. Full
+numbers in pipeline-traps §4. Closed as of 09-01; nothing left to verify
+here unless the ratio regresses.
 
 **The entry-level rewrite.** Done 2026-09-01, pushed. Seven already-indexed
 category-slice pages relabelled "Entry-Level" → "No Experience Needed" at the
@@ -516,3 +520,4 @@ Detail is deliberately not kept. The durable lesson from each session is in
 | 2026-08-30 | First full audit run. Discovery gates added to INFUSE and the Workable sweep. The reported backlog turned out to be unmeasurable from the snapshot. |
 | 2026-08-31 | Normalise parking (`66fed3d`) — 1,166 of the "1,811" backlog could never drain. Search Console read for the first time: the 20 "employer" queries were a scraper, not buyers. `/companies/` retitle and `/outsourcing-to-south-africa/` built. |
 | 2026-09-01 | Housekeeping. Found a whole session's SEO work uncommitted and the site repo 10 commits behind on a dead branch. 0.93 GB of stale backups removed. Two handoffs and three root docs deleted. **CLAUDE.md cut 815 → 214 lines**, traps moved to a skill. This file cut 1,438 → 464, then leaned again to ~370: six of eight footnote cross-references were pointing at the wrong OPEN item after the renumber, Tier-C was footnoted twice with figures that disagreed, and two settled tasks were sitting in OPEN QUESTIONS as a second list. **Later the same day**, a priority-order pass worked the OPEN list top to bottom: closed `8bf7be7`'s verification; found the link-check and search-phrase "raise the budget" advice both wrong (the real constraint in each case was a gate tripping inside its own limit, not a shortage of time or count — pipeline-traps §4-5); shipped a `trunc_meta()` fix for meta descriptions truncating mid-word live on Cherry Assistant's and Somewhere's own pages; relabelled the 7 entry-level pages to match measured demand; live-SERP-checked the "unbuilt demand" keywords and found five of six were one authority-gated cluster not worth building into, built a guide for the one that wasn't (students); resolved Lemon.io (excluded, three first-party quotes); and re-investigated `lastmod`, confirming the 08-25 fix doesn't actually work. Diagnosed-but-deliberately-not-shipped: the `worth_storing()` description-check (LLM-budget risk) and the `lastmod` content-change column (bigger pipeline change than the rest). Deployed via a full pipeline run (`33517113733`) triggered from a cleared cache. |
+| 2026-09-01 (later) | Verification pass on `33517113733` once it finished: link-check retune confirmed working (63 checked, 60 alive/1 dead/2 unreachable, ~3% unreachable vs ~34% before — pipeline-traps §4 closed), students guide and Lemon.io page both confirmed live by direct fetch, normalise backlog fully drained (0 rows). Local checkout was 1 commit behind `origin/main` at session start (trap §10's own shape) — fetched and fast-forwarded before reading any state. Two more runs followed close behind: `33522920913` (workflow_dispatch, no new commit — nothing had changed in the ~10 minutes since) and `33525412012` (schedule, in progress as this was written) — re-check `data/runs.md` once that one lands rather than trusting this row's counts indefinitely. |
