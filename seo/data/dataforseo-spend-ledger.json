@@ -63,5 +63,15 @@
   "endpoint": "dataforseo_labs/google/bulk_keyword_difficulty/live",
   "cost": 0.01356,
   "note": "employer difficulty - United Kingdom"
+ },
+ {
+  "endpoint": "dataforseo_labs/google/bulk_keyword_difficulty/live",
+  "cost": 0.01356,
+  "note": "employer difficulty - South Africa"
+ },
+ {
+  "endpoint": "dataforseo_labs/google/bulk_keyword_difficulty/live",
+  "cost": 0.01356,
+  "note": "employer difficulty - United Kingdom"
  }
 ]

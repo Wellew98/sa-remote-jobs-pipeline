@@ -1,0 +1,353 @@
+---
+name: pipeline-traps
+description: The 60 hard-won traps behind saremotejobs.co.za - scraper quirks, job identity and the nightly unpublish loop, the LLM normalise budget, link checking, the two page builders, the two-repo deploy and its immutable CSS cache, CI mechanics, evidence rules, and how measurements lie. Load before touching any scripts/*.py, build_site.py, the nightly pipeline, site-output/, or before reporting what is live. Each entry is a bug that already shipped once.
+---
+
+# Pipeline traps — do not rediscover these
+
+Every entry below cost a real run, a wrong report to Wellington, or a day.
+They are grouped by where they bite. **The tell is bolded** — that is the
+thing to check.
+
+---
+
+## 1. Scrapers and source quirks
+
+- **Workable search paginates by `pageToken` only.** `page`/`offset`/`per_page`
+  are silently ignored and it caps at 20 rows while looking like it works.
+- **Lever's `descriptionPlain` is empty on a large minority of postings** while
+  `description` (HTML) holds the full text. Read both; `html_to_text()` in
+  `scrape_lever_company.py` is the shared helper.
+- **Lever's `allLocations` matters, not just `location`.** 40 Assist World roles
+  have primary location "Philippines" while listing South Africa as eligible.
+  Showing only the primary made them look excluded.
+- **Lever runs regional instances with no cross-region fallback.** Lionbridge is
+  EU-hosted (`jobs.eu.lever.co/lionbridge/...`); every guess at `api.lever.co`
+  404s. `scrape_lever_company.py` takes `--base-url` for this.
+- **Somewhere's jobs are not on somewhere.com.** That page is a Webflow shell
+  iframing a Next.js app. Data lives at
+  `salarycalculator.somewheretypingtest.com/api/trpc/jobs.getJobs?input={"json":{"query":"","limit":100,"cursor":N}}`
+  — undocumented, unauthenticated, can vanish. **A 400 rather than 404 from a
+  tRPC endpoint means the procedure exists and the input is wrong** — the Zod
+  error names the missing fields.
+- **RAY AI's Teamtailor board sets `applicantLocationRequirements: Argentina` on
+  all 20 postings**, including South African ones. Default junk. Use
+  `jobLocation.addressCountry`.
+- **Cherry Assistant's body text names a client timezone** ("Americas") on jobs
+  whose structured "Eligible locations" says South Africa. **Trust only the
+  structured field.**
+- **Greenhouse descriptions are double-encoded.** `build_site.py` unescapes and
+  strips tags twice.
+- **A Workable company's ACCOUNT SLUG is not recoverable from anything we
+  store.** Four routes checked, all failed: the `/view/<code>/` page carries a
+  display name only; the search payload has `company.id`/`title`/`website` but
+  no subdomain; `apply.workable.com/j/<code>` redirects to `/oops`; the rendered
+  page has no `apply.workable.com/<account>` link. That is why search-only
+  companies are refreshed by querying the search index per company.
+- **A platform's public ATS board is usually its own staff hiring.** AfterQuery,
+  Braintrust and Turing run boards full of "Chief of Staff" — San Francisco
+  jobs, not contributor work. Vetto's is the opposite: every posting an expert
+  gig. **Never present a board count as work the reader can take without reading
+  the titles.** And a 200 is not identity: a Greenhouse board named `ethos`
+  returning 0 jobs proves nothing about which Ethos it is.
+- **The expert site is often a different site.** `afterquery.com` is corporate;
+  the work is at `experts.afterquery.com`, a client-rendered app returning only
+  a `<title>` to curl. When a fetch comes back empty, drive it with Playwright
+  (`C:/Users/DELL/AppData/Local/Python/bin/python.exe`) and read
+  `document.body.innerText`.
+
+## 2. Job identity — the class of bug that unpublishes everything
+
+- **Derive an identity ONCE. Two expressions for the same id is a whole class of
+  bug.** `scrape_teamtailor_company.py` stored `source_uid` via
+  `identifier_value(ld, url)` but built its live set with its own
+  `str(ld.get("identifier"))`, stringifying the schema.org PropertyValue DICT.
+  The 08-27 fix corrected one and not the other, so overlap between `live` and
+  `jobs.source_uid` was **exactly zero**: `mark_seen()` stamped nothing and
+  `guard_unpublish()` retired every published job nightly, while the same run
+  printed "Skipped (unchanged): 5". **The tell in `runs.md` is `unchanged > 0`
+  AND `unpublished >= unchanged`** — a source that saw its postings then called
+  them gone.
+- **Two Workable scrapers, two identities for the same posting.**
+  `workable_search` stores the job UUID; `scrape_workable_company.py` stores the
+  shortcode. `normalise_jobs.py` identifies by `(source, source_uid)`, so moving
+  a company between them DUPLICATES rather than migrates, and the slug-collision
+  retry lengthens the uid instead of failing — every job silently re-URLs
+  itself. **Re-point identity with a migration**; the UPDATE branch never
+  touches `slug`, so a re-pointed row keeps its live URL.
+- **Gate DISCOVERY only — a row we already publish must always refresh.** The
+  first Greenhouse gate dropped 5CA's one published job out of `live_ids` and
+  `guard_unpublish()` retired it on the spot: the RAY AI shape, recreated by
+  hand within an hour of diagnosing it. A published `source_uid` is now always
+  in scope whatever the gate says. Skipping a refresh also stops `mark_seen()`
+  stamping the row, so `expire_jobs.py` ages out a listing just proved live.
+  **Test a gate with the affected jobs PUBLISHED, or the regression cannot
+  appear.**
+- **A discovery gate is not an eligibility decision, and it is the main lever on
+  cost.** Rule 1 binds who may set `sa_eligibility`; it does not require an LLM
+  call on every posting in existence. `worth_storing()` (Workable) and
+  `location_verdict()` (Greenhouse) decide only what is worth a call; the
+  normaliser still needs a verbatim quote before anything publishes. Measured:
+  INFUSE 373 -> 6 stored a night; `"work from anywhere"` keeps 0 of 20 while
+  `"south africa"` keeps 20 of 20.
+- **A per-company query returns a company's ENTIRE listing, not its SA slice.**
+  Unfiltered that measured ~2,255 new rows and ~1,280 needing normalisation
+  against `NORMALISE_LIMIT=250` — the 08-22->08-24 deadlock, re-created.
+
+## 3. The normalise backlog and the LLM budget
+
+- **The backlog is INVISIBLE in the snapshot, and reading it there gives a
+  confident zero.** `dump_db.py` dumps only settled rows
+  (`normalised_hash = content_hash`), so
+  `SELECT count(*) ... WHERE normalised_hash != content_hash` against a restored
+  `curated.sql` **always returns 0**, whatever the real backlog is. Reported as
+  "backlog zero, no deadlock" on 08-30 while the true figure was 1,811.
+  **A measurement that CANNOT return a non-zero answer is not evidence of
+  zero.** The number lives only in the run log.
+- **The 1,166 'backlog' rows were never drainable.** The §0a prefilter dropped
+  rows without stamping anything, so they matched the pending query for ever:
+  the 1,811 was ~645 real rows plus 1,166 that could never settle. The prefilter
+  now parks its decision (`normalise_attempts = -1`, no call spent) and
+  `dump_db.py` reports three numbers. **Only `raw_jobs to normalise` can reach
+  zero; that is the one to watch.**
+- **A rejected row was retried for ever, and it jumped the queue.**
+  `normalised_hash` is stamped only on success, the reject path wrote nothing,
+  and the pending SELECT had no `ORDER BY` — SQLite answered from the
+  `UNIQUE(source, source_uid)` index and `raw_rows[:250]` handed the model the
+  SAME failing rows nightly. `normalise_attempts` / `normalise_attempt_hash` /
+  `normalise_last_error` now record it; three deterministic failures against one
+  content_hash parks a row. **Quota and network errors never count**
+  (`is_transient_error`) — free Gemini is metered per model per day, so counting
+  them would park hundreds of good rows after one bad night. An edited posting
+  changes its hash and unparks itself; `--retry-parked` and `--raw-ids` bypass
+  parking, and any deliberate requeue must clear those columns.
+- **Never write to the main connection inside the `as_completed` loop.** It
+  holds a write transaction open while worker threads write their own
+  companies — SQLite answers `database is locked` and the source's pass dies.
+  Batch failures after the pool drains. A stubbed local harness caught this on
+  the first run; nothing about it is visible by reading the code.
+- **Never persist Somewhere's `isSourcingUnit` by adding it to the adapter.**
+  The adapter dict is what `content_hash` covers, so a new key marks all ~1,735
+  Somewhere rows changed and triggers a ~2.8-hour re-normalise that exhausts the
+  free tier — the deadlock, re-created on purpose. The 90 Sourcing Unit rows
+  were retired by matching the live flag on `source_uid`, **never on the `SU - `
+  title** (`BDR - ` and `CFO - ` are real titles in that column).
+- **`llm_provider` fails over, it does not load-balance** — `call()` walks
+  `PROVIDERS` in order and only advances after a failure, so the run lives on
+  one model's 500 RPD while ~14,900 free requests/day sit idle. Each provider
+  has its own `HostPacer` and Google meters per model, so concurrent dispatch is
+  a legitimate ~3x. **Tokens have never been the constraint** — the constraint
+  is wall-clock at ~9.4 jobs/minute. **Do not add a token aggregator.**
+
+## 4. Link checking
+
+- **A throttled link check is not a verdict, and that made dead jobs immortal.**
+  `check_links()` correctly treats 429 as unreachable and KEEPS the job
+  published; `persist_link_verdicts()` correctly writes nothing. Together, a job
+  Workable *always* throttled never got a verdict, never earned a dead strike,
+  and never retired. Cause was checking ALL ~890 links nightly, tripping the
+  limit early and blinding the rest of the run. **The lever is VOLUME, not
+  spacing** — 12s spacing still drew 429s once tripped.
+  `select_links_to_check()` now spends a per-host budget backlog-first
+  (dead-streak, then never-verified, then oldest).
+- **One angry host can hold the whole build hostage.** Workable is paced at one
+  request at a time and `THROTTLE_RETRIES` waits ~20s per attempt, so a punished
+  IP costs ~80s for a SINGLE link. `LINK_CHECK_BUDGET_SECONDS` caps the sweep;
+  anything unreached returns `SKIPPED`, which like a 429 is **not a verdict**.
+  **Checking fewer links than planned is fine; not finishing the run is not.**
+- **A site-wide safety floor must not live inside a function that stopped seeing
+  the whole site.** `check_links()` ended with "fewer than 40 survive -> abort",
+  right while it saw every published job. Once budgeted it saw ~40, so an
+  ordinary run tripped the floor and raised `SystemExit(1)` — killing the build
+  after the checker had obtained 15 real dead verdicts and before they could be
+  written. Now `enforce_job_floor()`, applied at the call site. **When you
+  narrow what a function sees, re-check every guard inside it.**
+- **A network/DNS failure is not evidence a link is dead.** `check_links()`
+  separates them and skips the gate if most checks cannot reach any server.
+  This is what killed the 2026-08-19 run.
+- **A stored `link_status=200` is not proof a link is alive today.** TydeCo's
+  "Sr. Accountant" carried a 200 and answered 410 when asked. That is why the
+  recheck cycle exists, not just the never-verified backlog.
+- **`jobs.workable.com/view/...` 404s on HEAD but serves GET.** The checker
+  falls back; do not regress to HEAD-only.
+- **The link gate filters at build time and writes nothing back.** A job with a
+  dead apply link keeps `is_published=1` and just stops rendering, so **the DB
+  count and the live page count legitimately differ.**
+
+## 5. Discovery reporting
+
+- **The five search phrases are the DISCOVERY ENGINE, and they were silently
+  truncated.** Most companies with listings were found by
+  `scrape_workable_search.py`, not by picking a board. But every query shared
+  one flat `MAX_PAGES = 25` (a 500 ceiling) while the file's own measurement had
+  `"south africa"` at totalSize 1095 — the best query cut to under half, with
+  nothing in any log saying so. Budgets are now per query and each run reports
+  **exhausted naturally vs TRUNCATED by budget**.
+- **Nothing recorded which query found what, so the phrase list was never
+  tunable.** `raw_jobs.discovered_by` now does, set on INSERT only. **It is a
+  COLUMN and must stay one** — `content_hash` covers the payload alone, so a
+  column marks no row changed while putting it in the payload would re-hash
+  ~1,400 rows and re-create the deadlock. It is in `dump_db.py`'s
+  `RAW_HASH_COLS`: **a column that file does not know about does not survive a
+  cold start.**
+- **A rate-limited discovery run used to look exactly like a quiet one.** A
+  failed fetch returned zero rows and said nothing, so "no new companies today"
+  and "the search never answered" were indistinguishable. The report now prints
+  `FETCH FAILED - not a real zero`, and any failed query marks the run
+  `degraded`, which makes `expire_jobs.py` skip the source — **a throttled pass
+  must never be read as "these jobs closed".**
+
+## 6. Build and render — two builders, one URL shape
+
+- **`companies.platform_category` is not a label — it is the switch** at
+  `build_company_page()` that hands a company the full platform template, and it
+  **guarantees the page is built at all**. Prolific found that: tier B, zero
+  jobs, full floor, and the build silently wrote no page — the screenshot was a
+  404 that looked like a short page. **Always open the page you just claimed to
+  have made.** Directory listing is separate: `in_platform_category()` selects
+  on `kind`.
+- **`build_platform_page()` and `build_company_page()` are two builders for one
+  URL shape**, chosen entirely by whether `platform_category` is set. A batch
+  added `BreadcrumbList` and category chips to the floored builder only and
+  shipped **17 of 73** pages with breadcrumbs and **2 of 18** with chips. Both
+  times the build passed and the counts looked plausible. **Every page-level
+  addition must land in both, and the count to check is coverage
+  (`grep -rl X | wc -l` against the page count), never mere presence.** Put
+  markup in a shared helper — `company_crumbs()` and `category_chip_links()` do
+  this; add to those, not to a builder.
+- **"Show nothing/zero honestly" is not one code path, it is at least five.** A
+  zero-job company's card text is generated independently by `ent_card()`,
+  `platform_card()`, `company_card()`, `company_card_featured()` **and**
+  `build_company_page()`'s own pre-floor fallback. Fixing one does nothing for
+  the other four. **Grep for the literal string before claiming a zero-state bug
+  is closed.**
+- **`roles_label()` is the single state machine for a card's roles text** —
+  `sa_accepted` > `intake_open` > `kind`. It exists because six AI-training
+  cards printed a raw "0 roles" under a heading claiming "8 live now", and
+  Prolific, which does not accept South Africans, read as joinable with
+  "Sign-up open". **Add new zero-state wording THERE.**
+- **`page()` escapes the `<title>` and meta description itself.** Passing an
+  already-`esc()`d string double-escapes it — titles rendered "Finance
+  &amp;amp; Controller". For the same reason an HTML entity inside a title comes
+  out as literal text: 60 platform pages read "&mdash;". **Use a real em dash;
+  files are written UTF-8.**
+- **Unicode in DATA can kill an ASCII-only script.** A coconut emoji (U+1F965)
+  in one job title raised `UnicodeEncodeError` from the link gate's own progress
+  print — AFTER 15 dead verdicts were obtained and BEFORE they could be written.
+  The ASCII-only convention covers *our* literals; job titles are not ours.
+  `build_site.py` calls `sys.stdout.reconfigure(errors="replace")` at import.
+- **CSS column count is not card size.** `.cat-grid` at 3 columns read as
+  "smaller" than `.ent-grid` at the same 3 columns, because the card had a
+  heading and one line against a logo, badges, description and footer stat.
+  **Measure rendered height; do not assume parity from matching CSS.**
+
+## 7. Deploy — two repos on different clocks
+
+- **`site-output/` is its own git repo**, deployed by Cloudflare Pages on push
+  to `master`. The pipeline repo only reaches the site when the bot rebuilds.
+- **`site-output/assets/style.css` is hand-maintained AND lives in the site
+  repo.** Edit it directly; it is not regenerated. Pushing only the pipeline
+  repo ships markup with no CSS behind it.
+- **Pushing `style.css` alone can never be visible, however correct it is.**
+  Every page requests `/assets/style.css?v={BUILD_TS}` and `_headers` caches it
+  `immutable` — safe precisely because a rebuild mints a new URL. A CSS-only
+  push leaves every page pointing at the old immutable URL: correct at origin,
+  unstyled in the browser. Confirmed 08-30. Either purge the zone (Cloudflare
+  dashboard -> **the DOMAIN, not the Pages project** -> Caching -> Purge
+  Everything) or wait for the next build. **A `curl` of the bare asset path
+  proves nothing; fetch the exact `?v=` URL the page requests.**
+- **Cloudflare `_redirects` defaults an unqualified rule to 302, not 301.** The
+  status must be explicit or a permanent move tells Google the old URL is still
+  canonical. Every rule the site served was a 302 until 2026-08-21.
+- **Python's `http.server` ignores `_redirects`.** Redirect behaviour is only
+  testable against the deployed site — verify after a push, never before.
+- **saremotejobs.co.za 403s the default Python urllib user-agent.** Use curl or
+  set a browser UA.
+- **A browser UA is not enough to see edge-injected markup.** Cloudflare injects
+  the Web Analytics beacon only when the request carries a real
+  `Accept: text/html,...` header. `curl -A "Mozilla/..."` alone gets a page with
+  NO beacon, which reads exactly like analytics being off. Misread twice on
+  08-25 and reported to Wellington as fact while his dashboard showed live data.
+  **Send `Accept`, and trust the dashboard over a fetch.**
+
+## 8. CI and pipeline mechanics
+
+- **`actions/cache` only saves on a job that FINISHES.** A cancelled run saves
+  nothing, so a timeout is self-perpetuating: cold cache -> full re-normalise ->
+  too slow -> cancelled -> cold cache. That loop ate every run from 08-22 to
+  08-24 and could never converge.
+- **A `raw_jobs` row may be dumped with an empty payload ONLY when
+  `normalised_hash = content_hash`.** A row still pending gets its payload READ,
+  and `json.loads('')` raised out of a worker thread and killed a whole source's
+  pass. Dump settled rows; leave pending ones for the scraper to refill.
+- **`ingest_runs` is not dumped, so a cold start silently disables a guard.**
+  `dump_db.py`'s `CURATED` list omits it, and `pipeline_guard`'s
+  `recent_median_fetch()` reads that table for check 2 of `guard_unpublish()`
+  ("fetch far below this source's median -> refuse to unpublish"). Written
+  `if med and ...`, so an empty table skips it entirely. **After any cache miss
+  the guard that should catch a 100%-unpublish event is off.**
+- **An import inside the module docstring is not an import.**
+  `import pipeline_guard as G` sat mid-sentence in a docstring for three days;
+  every run fetched cleanly then died at `G.mark_seen()` with `NameError`.
+  `run_source()` records a failure and continues, so the pipeline reported
+  healthy while ALX Africa stopped being ingested. **A source that fails every
+  run is invisible unless you read `data/runs.md` or `ingest_runs`.**
+- **Streaming subprocess output takes both halves.** `Popen` + reading the pipe
+  is useless while the child block-buffers, which CPython does whenever stdout
+  is not a terminal. `run()` streams AND passes `PYTHONUNBUFFERED=1`. Without
+  both, a 70-minute stage is silent and a grinding pipeline looks identical to a
+  hung one.
+- **`scripts/dump_db.py` is the only versioned copy of the curated data**
+  (`data/jobs.db` is gitignored binary). It runs as step 4b. It once sat at the
+  repo root and silently stopped working when scripts moved into `scripts/`
+  without re-pointing its path. `--restore` refuses to overwrite an existing DB.
+- **Read the pipeline's behaviour by RUNNING it, not by reading it.** The 08-25
+  audit read clean; one real run found a dead scraper, a self-perpetuating CI
+  timeout, and a guard correctly refusing a zero fetch. None of it was visible
+  statically.
+
+## 9. Evidence and editorial — where Rules 1, 2 and 6 actually get broken
+
+- **Identical evidence repeated across rows is the tell that it was
+  synthesised, not quoted.** 16 Mercor rows shared one `sa_evidence` string no
+  posting contains; 35 of 39 retired platform listings cited `Remote (Global)`,
+  a label our own importer wrote. Both had been live on the site.
+- **A platform may be named as accepting South Africans only if
+  `companies.sa_quote` holds a verbatim published statement.** Hand-written
+  prose bypasses every Rule 1/2 gate the pipeline enforces — that is how two
+  live guides claimed seven platforms with no evidence in the DB, and invented
+  micro1's "$50-$200 per hour" from nothing. **Check any NEW prose against the
+  DB.**
+- **Check a guide's claims against the DB including the ones that sound like
+  boilerplate.** Guide 3 asserted "no legitimate platform on this site charges
+  applicants anything" — contradicted by our own Upwork record ("buy 'Connects'
+  credits, and bid"), sitting directly under the red flag "You pay to get the
+  job". The honest version (a fee to START is the flag; a cut of what you
+  already earned is ordinary) is a better paragraph than the false one.
+- **The site's own footer made a promise the pipeline could not keep.** "Every
+  apply link checked before publishing" shipped on ~1,145 pages while 191 of 998
+  published jobs had never been checked once. **Grep the templates, not just the
+  guides**, when auditing what the site claims.
+
+## 10. Verification discipline — how a report goes wrong
+
+- **A stale local checkout manufactures false diagnoses.** On 2026-09-01
+  `site-output/` sat on a dead branch **10 commits behind `origin/master`** with
+  a `git status` showing ` M assets/style.css` that was **only CRLF vs LF**.
+  Reading state there produced the 08-31 report that the CSS was not live, when
+  production had served it for days. **Check branch and distance first:**
+  `git rev-list --count HEAD..origin/<branch>`. Prove content with hashes, not
+  `git status`: `git show origin/master:path | tr -d '\r' | sha1sum` against the
+  same on the working file settles line-ending noise in one line.
+- **Work that is finished, screenshotted and documented can still be invisible,
+  because nobody ran `git commit`.** `8bf7be7` sat uncommitted from 08-31 to
+  09-01. CI builds from `origin/main`, so uncommitted work is not "not deployed
+  yet" — it is one `git checkout -- .` from gone. **End a session by reading
+  `git status` in BOTH repos** and either committing or deliberately discarding
+  every line it prints.
+- **Count PER COMPANY, not per source, when asked how many jobs a company has.**
+  VirtuHire's 100 published jobs arrive as 32 on `source='virtuhire'` and 68 on
+  `workable_search`; Scalesource and Lionbridge split too. Counting by source on
+  2026-09-01 made VirtuHire look like it had collapsed 93 -> 32 and nearly put a
+  phantom regression into CLAUDE.md. Caught by reading the rendered page against
+  the query.
