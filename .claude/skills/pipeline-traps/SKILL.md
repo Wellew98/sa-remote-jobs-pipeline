@@ -319,6 +319,20 @@ thing to check.
   timeout, and a guard correctly refusing a zero fetch. None of it was visible
   statically.
 
+- **Pushing to the pipeline repo DURING a run makes the run fail at the very
+  last step, after the site has already deployed.** The workflow checks `main`
+  out at the start and pushes `data/curated.sql` + `data/runs.md` back at the
+  end. On 2026-09-01 a human pushed five commits during a 53-minute run and the
+  final push was rejected `! [rejected] main -> main (fetch first)`. **The
+  deceptive part: the SITE was live and correct** — `site-output/` is a
+  different repo with no conflict — so `gh run list` said `failure` while every
+  deployed page was exactly right, and the only real loss was that day's
+  snapshot. Do not roll anything back on the strength of that red mark; read
+  which STEP failed. The step now does `git pull --rebase origin main` first,
+  and the bot only touches `data/*` so it cannot conflict with code or docs.
+  **Still, prefer not to push while a run is in flight** — `gh run list
+  --workflow daily` before you push costs nothing.
+
 ## 9. Evidence and editorial — where Rules 1, 2 and 6 actually get broken
 
 - **Identical evidence repeated across rows is the tell that it was

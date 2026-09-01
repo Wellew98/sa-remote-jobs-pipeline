@@ -132,11 +132,19 @@ jobs:
       # curated.sql is the only versioned copy of the normalised layer, and
       # runs.md is the entire alerting story. Both are committed every run.
       - name: Commit the data snapshot and run log
+        # A bare `git push` here failed on 2026-09-01: the run checked main out
+        # at 07:36, a human pushed to main during the 53-minute run, and the
+        # push was rejected "fetch first". The SITE still deployed (different
+        # repo), so the failure looked like a broken run while the site was
+        # live and correct - and the day's curated.sql was silently lost.
+        # Rebase first. The bot only ever touches data/*, so it cannot conflict
+        # with code or doc commits.
         run: |
           git config user.name  "sa-remote-jobs-bot"
           git config user.email "bot@saremotejobs.co.za"
           git add data/curated.sql data/schema.sql data/runs.md
           git diff --cached --quiet || git commit -m "Data snapshot $(date -u +%F)"
+          git pull --rebase origin main
           git push
 
       # Keeps the last good database recoverable even if the cache is evicted.
