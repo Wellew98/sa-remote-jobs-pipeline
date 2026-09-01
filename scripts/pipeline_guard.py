@@ -8,7 +8,9 @@ shape, a silent auth wall, an endpoint that moved - it unpublishes the entire
 source. Somewhere is 427 jobs, 54% of the site, and its tRPC endpoint is
 undocumented and unauthenticated. It can change shape any day.
 
-Every advisor in Datapipelines.md raised this and the codebase had no guard.
+Every advisor consulted when the pipeline was designed raised this, and the
+codebase had no guard. (That transcript, Datapipelines.md, was retired on
+2026-09-01; the conclusion is the part worth keeping.)
 
 WHAT IT DOES
 guard_unpublish() refuses to act when the fetch looks wrong rather than small:
