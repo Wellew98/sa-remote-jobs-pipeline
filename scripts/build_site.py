@@ -2559,7 +2559,12 @@ def build_platform_category_page(cat_slug, companies, jobs):
 </div></section>{roles_band}"""
     # 4.4: the platform cards are the list.
     ld = itemlist_ld(heading, [(c["name"] or "", f"/companies/{c['slug']}/") for c in members])
-    return page(f"{heading} Hiring South Africans | SA Remote Jobs",
+    # "X Hiring South Africans" carries the same employer/job-seeker ambiguity
+    # that mis-filed /companies/ with Google. "You can join" is the site's own
+    # framing and has no employer reading. Feeds the 8 built category pages
+    # (support-platforms has no members, so no page); /platforms/ is a separate
+    # builder whose title was already job-seeker intent.
+    return page(f"{heading} You Can Join From South Africa | SA Remote Jobs",
                 f"{len(members)} platform{'s' if len(members) != 1 else ''} South Africans can join "
                 f"for this kind of remote work, checked against their own sites.",
                 f"/{cat_slug}/", body, extra=ld)
@@ -2616,6 +2621,94 @@ Pick a category to start.</p>
                 "/platforms/", body)
 
 
+def build_outsourcing_page(companies, jobs):
+    """The one employer-facing page on a job-seeker site.
+
+    Built 2026-08-31 on measured demand, not on a hunch. Search Console
+    24-28 Aug recorded 20 employer queries ("hire remote staff south africa")
+    and DataForSEO then found 17 of those 20 have NO measurable search volume
+    in South Africa or the UK - that traffic was rank-tracking tooling, not
+    buyers. What IS real sits in different vocabulary:
+
+        south africa outsourcing      300/mo   KD 0
+        outsourcing to south africa   300/mo   KD 4
+        bpo south africa              220/mo   KD 3-6
+
+    Hence the URL. See seo/findings/queries.md and
+    seo/results-employer-2026-08-31.csv for the full measurement.
+
+    RULE 6 DISCIPLINE. Every figure here is rendered from a database column -
+    the agency's own description, its live role count. Nothing is asserted
+    about what an agency charges, what a client saves, or what a salary
+    "should" be, because exactly ONE of the twelve agency records carries a
+    client-side price and eleven do not. A comparison table would be eleven
+    fabrications and one fact. Do not add per-company prose here: that is the
+    guides_content.py failure mode, where hand-written copy bypassed every
+    Rule 1/2 gate the pipeline enforces.
+    """
+    agencies = [c for c in companies if (col(c, "kind") or "") == "agency"]
+    counts = {c["slug"]: sum(1 for j in jobs if j["company_slug"] == c["slug"])
+              for c in agencies}
+    # Agencies actually placing people lead; among the rest, the ones we have
+    # researched sit above the ones we have not.
+    agencies.sort(key=lambda c: (-(counts[c["slug"]] or 0),
+                                 not col(c, "platform_category"),
+                                 (c["name"] or "").lower()))
+    placing = sum(1 for c in agencies if counts[c["slug"]])
+    total_roles = sum(counts.values())
+
+    rows = ""
+    for c in agencies:
+        n = counts[c["slug"]]
+        roles = (f'<span class="platform-card__stat">{n} live role{"s" if n != 1 else ""}</span>'
+                 if n else
+                 '<span class="platform-card__stat platform-card__stat--none">'
+                 'no roles listed today</span>')
+        rows += f"""<a href="/companies/{c['slug']}/" class="platform-card">
+<div class="platform-card__head">{logo_img_html(c['slug'], c['name'], 40)}
+<div><h3>{esc(c['name'])}</h3></div></div>
+<p class="platform-card__desc">{esc(excerpt(c['description'] or '', 190))}</p>
+<div class="platform-card__foot">{roles}<span class="platform-card__more">View &rarr;</span></div>
+</a>"""
+
+    body = f"""<section class="section"><div class="container">
+<h1 style="font-size:2.1rem;margin-bottom:8px">Outsourcing to South Africa</h1>
+<p style="color:var(--body);max-width:680px;margin-bottom:18px">This site is a
+directory for South Africans looking for remote work. This page is the same
+information read from the other side: the {len(agencies)} agencies we track that
+place South African staff with companies abroad, and what each one is actually
+doing right now.</p>
+<p style="font-family:var(--font-mono);color:var(--body);margin-bottom:26px">{len(agencies)} agencies
+&middot; {placing} with live roles &middot; {total_roles} open role{'s' if total_roles != 1 else ''}</p>
+<div class="platform-grid">{rows}</div>
+</div></section>
+
+<section class="section section--alt"><div class="container">
+<div class="sec-head"><div class="sec-head__text"><h2>What this page does not tell you</h2>
+<p>Worth saying plainly, because most pages on this subject imply otherwise.</p></div></div>
+<p style="color:var(--body);max-width:680px;margin-bottom:14px">We do not publish
+what these agencies charge. One of the {len(agencies)} states a client-side figure
+anywhere we can quote it, and eleven do not, so any fee table on this page would
+be one fact and eleven guesses. Ask each agency directly.</p>
+<p style="color:var(--body);max-width:680px;margin-bottom:14px">We also do not
+rank them, take a commission on placements, or run an enquiry form. The role
+counts above are what we can verify: postings each agency had open when the site
+last rebuilt.</p>
+<p style="color:var(--body);max-width:680px">What each agency page does carry is
+the evidence we hold on it &mdash; who it places, how people are paid, and the
+quote from its own site that we checked. <a href="/companies/">Browse all
+companies</a>.</p>
+</div></section>"""
+
+    ld = itemlist_ld("Agencies placing South African remote staff",
+                     [(c["name"] or "", f"/companies/{c['slug']}/") for c in agencies])
+    return page("Outsourcing to South Africa | SA Remote Jobs",
+                f"The {len(agencies)} agencies placing South African remote staff with "
+                f"companies abroad, and how many roles each has open now. No fees, "
+                f"no rankings, no enquiry form.",
+                "/outsourcing-to-south-africa/", body, extra=ld)
+
+
 def build_companies_index(companies):
     by_tier = {"A": [], "B": [], "C": []}
     for c in companies:
@@ -2642,15 +2735,26 @@ def build_companies_index(companies):
 </div>"""
 
     body = f"""<section class="section"><div class="container">
-<h1 style="font-size:2rem;margin-bottom:6px">Companies Hiring South Africans</h1>
-<p style="color:var(--body);margin-bottom:28px;max-width:680px">{len(companies)} companies that hire South Africans for remote work, paying in foreign currency. Companies we've individually verified sit up top; everything else is sourced automatically and grouped by what kind of listing it is.</p>
+<h1 style="font-size:2rem;margin-bottom:6px">Who hires South Africans for remote work</h1>
+<p style="color:var(--body);margin-bottom:28px;max-width:680px">{len(companies)} companies you can apply to from South Africa, paying in foreign currency. Companies we've individually verified sit up top; everything else is sourced automatically and grouped by what kind of listing it is.</p>
 {sections_html}
+<p style="color:var(--body);font-size:0.92rem;margin-top:34px;padding-top:18px;border-top:1px solid var(--line)">
+Hiring rather than job-hunting? <a href="/outsourcing-to-south-africa/">Outsourcing to South Africa</a>
+lists the same agencies from the client side.</p>
 </div></section>"""
     # 4.4: the directory as a list of its member pages.
     ld = itemlist_ld("Companies hiring South Africans for remote work",
                      [(c["name"] or "", f"/companies/{c['slug']}/") for c in companies[:100]])
-    return page(f"Companies Hiring Remote Workers in South Africa | SA Remote Jobs",
-                f"Browse {len(companies)} companies that hire South Africans for remote work. Foreign currency pay, remote positions.",
+    # Title is job-seeker intent by measurement, not preference. Search Console
+    # 24-28 Aug: this page took 48 of the site's 53 impressions, and 20 of the
+    # 21 queries behind them were employers wanting to hire South Africans
+    # ("hire remote staff south africa"), 38 of 48 from the UK. The old title,
+    # "Companies Hiring Remote Workers in South Africa", parses both ways and
+    # Google took the employer reading. "Companies that hire" is the
+    # job-seeker phrasing; "apply to" in the description disambiguates it.
+    return page("Companies That Hire South Africans for Remote Work | SA Remote Jobs",
+                f"{len(companies)} companies you can apply to from South Africa. "
+                f"Foreign currency pay, remote only, each checked against its own site.",
                 "/companies/", body, extra=ld)
 
 def build_categories_index(categories):
@@ -3359,6 +3463,18 @@ def main():
 
     os.makedirs(os.path.join(OUT_DIR, "companies"), exist_ok=True)
     pages["companies/index.html"] = build_companies_index(companies)
+
+    # The employer-facing view of the same agencies. Built on measured demand
+    # (see build_outsourcing_page); linked from /companies/ so it is not an
+    # orphan, and given its own sitemap entry because on a domain where 28 of
+    # 92 sampled URLs are still unknown to Google, discovery is the constraint.
+    agency_slugs = [c["slug"] for c in companies if (col(c, "kind") or "") == "agency"]
+    if agency_slugs:
+        os.makedirs(os.path.join(OUT_DIR, "outsourcing-to-south-africa"), exist_ok=True)
+        pages["outsourcing-to-south-africa/index.html"] = build_outsourcing_page(companies, jobs)
+        sitemap_slugs.append(("/outsourcing-to-south-africa/", "0.6",
+                              newest([company_lastmod[s] for s in agency_slugs
+                                      if s in company_lastmod])))
     for comp in companies:
         comp_jobs = [j for j in jobs if j["company_slug"] == comp["slug"]]
         os.makedirs(os.path.join(OUT_DIR, "companies", comp["slug"]), exist_ok=True)
