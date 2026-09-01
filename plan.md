@@ -48,7 +48,7 @@ comment — the thinnest evidence that still cleared Rule 1) ·
 
 | # | Category | Floored | What is blocking the rest |
 |---|---|---:|---|
-| 1 | Agencies & Talent | 9 of 12 | HireSava is page-only. Scalesource, SupportYourApp, Staff Scout **refused on evidence**. |
+| 1 | Agencies & Talent | 9 of 12 | HireSava **deliberately page-only, decided 09-01** — see below. Scalesource, SupportYourApp, Staff Scout **refused on evidence**. |
 | 2 | AI Training | 7 | — |
 | 3 | Testing | 3 | — |
 | 4 | Microtask | 3 | Clickworker: only a generic "136 countries", no SA-specific quote. |
@@ -73,6 +73,20 @@ every time.
 Rev (the one first-party page that would confirm it now 404s — do not cite the
 secondary paraphrase as Rev's own words), GoTranscript, Scribie, Fiverr,
 Proxify, Gun.io, Ethos, Vetto, SupportYourApp, Staff Scout, Scalesource.
+
+**HireSava: decided 2026-09-01, deliberately left page-only — not a research
+gap.** It already has everything the floor needs (verbatim quote, pay note,
+difficulty, evidence URLs, tier A), re-verified live the same day (hiresava.com's
+own footer: "A job board for South African Virtual Assistants"; homepage: "No
+agencies. No middlemen."). The blocker isn't evidence, it's fit: `kind='board'`,
+the only row in the DB with that value — every one of the 9 `agencies` rows is
+`kind='agency'`, and that category's own reader-facing blurb ("They find the
+work for you... paid by the employer, never by you") is the opposite of how
+HireSava works (you apply to listings yourself; pay is whatever the individual
+employer offers). `freelance-marketplaces` doesn't fit either — HireSava
+handles neither the contract nor the payment. Wellington's call: leave it
+page-only rather than force a categorisation. **Do not set
+`platform_category` on HireSava without a new decision from him.**
 
 **Lemon.io: resolved 2026-09-01, excluded.** The direct attempt this section
 used to call for is done. Three first-party statements — their homepage twice,

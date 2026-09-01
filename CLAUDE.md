@@ -218,7 +218,13 @@ by choice this session.
    Deliberately not attempted 2026-09-01.
 2. **Companies still lacking the platform content floor. NOT a traffic play** — 13 of the pre-09-01 floored platforms return no Google Ads data at all (AfterQuery, AmazingTalker, Arc.dev, Braintrust, Contra, Mercor, Micro1, Mindrift, Testbirds, Toptal, Turing, Verbling, Welo Data - every AI-training platform the site leaned on). Floors still earn their keep for a reader already on the site; they do not bring one. Rank this work accordingly. **Lemon.io resolved 2026-09-01** (excluded, confirmed live) — no longer on the research list. Refused on evidence,
    do not re-research without new evidence: Ethos, Vetto, SupportYourApp, Staff
-   Scout, Scalesource. **Never set `platform_category` speculatively.**
+   Scout, Scalesource. **Never set `platform_category` speculatively. HireSava
+   resolved 2026-09-01** — checked every remaining un-floored, non-refused
+   candidate in the DB (there was exactly one) and it doesn't fit any existing
+   category by kind or by definition; Wellington decided page-only, no new
+   category. Detail in plan.md. **This item currently has no open candidates
+   left** — re-check only if a new company enters `companies` with
+   `platform_category IS NULL`.
 3. **Referral codes on all outbound links.** 2 of 37 floored platforms carry one.
 4. **Content findings**, from `seo/findings/content.md`. Demote the
    employer-facing pitch quote (Somewhere's "~$18,000 USD/year") out of
