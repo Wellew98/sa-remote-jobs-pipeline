@@ -75,6 +75,9 @@ priority rather than surfacing something new.
 
 **H-2. Verbatim employer-facing pitch quotes sit at the same prominence as
 jobseeker-facing ones, and this plausibly explains the GSC intent mismatch.**
+**RESOLVED 2026-09-02** - the $18,000/year employer figure is out of Somewhere's
+top-of-page `sa_quote` and now appears only in "What it pays", where the
+candidate-facing $1,000-$2,500/month band leads.
 The Somewhere sample quotes, unhedged and near the top of the page: "You can hire
 amazing full-time remote employees for around $18,000 USD per year in South
 Africa." That is Somewhere's pitch to a hiring company, not to a candidate, and it
@@ -95,6 +98,10 @@ the lead number, not the $18,000/year employer figure.
 
 **M-1. Readability sits above where the stated audience needs it, and the
 evidence-first voice is the reason.**
+**RESOLVED 2026-09-02** - 86 plain-language leads now ship above the dense
+blocks on all 37 floored pages, caveats untouched. 27 of an initial 69 written
+leads were cut where the paragraph below was already one short plain sentence:
+a lead there restates rather than simplifies.
 Computed on the pre-listing prose of both samples (n=2, ~300 words each): Flesch
 Reading Ease 50.5 (Prolific) and 56.6 (Somewhere) — "fairly difficult," roughly a
 US grade 11–12 reading level, average sentence length 21–23 words. General guidance
@@ -118,6 +125,10 @@ answer and the sourced detail to back it.
 
 **M-2. "Checked against" renders as an orphaned heading in the crawlable text on
 both samples — needs a visual check, not asserted as broken.**
+**NOT A BUG, checked 2026-09-02** - the live page renders the heading followed
+by `<ul class="floor-links">` carrying its real source URLs; the extraction
+dropped the list, exactly as this finding suspected. No date is shown, but
+adding one is the GEO finding's scope and is separately queued.
 Extracted text on both pages contains the heading "Checked against" immediately
 followed by unrelated content (Prolific: pay-structure text; Somewhere: a generic
 "Expect a screening or vetting step" line) with no date or verification source

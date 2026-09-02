@@ -373,6 +373,28 @@ thing to check.
   produce a one-line diff. If it doesn't, something regressed and the dump is
   not safe to commit.
 
+- **The stylesheet is NOT in the pipeline repo, so grepping `scripts/` for a
+  CSS class proves nothing.** `site-output/assets/style.css` is hand-maintained
+  in the SITE repo. On 09-02 a grep of `build_site.py` for `.bottom-line`
+  returned 0 and was reported to Wellington as "the markup has no CSS" - the
+  rule was there the whole time, written and uncommitted one directory down in
+  the other repo. **Markup and its CSS live in two repos; check both before
+  calling a feature half-built**, and `git status` in `site-output/` as well as
+  the root (it is routinely behind origin AND dirty with stale build output -
+  1,311 files on 09-02, which is also why a CSS commit should be built against
+  `origin/master`, not that checkout: `git hash-object` + `git read-tree` +
+  `git commit-tree` needs no clean worktree, and a real `git worktree add`
+  fails here anyway on Windows MAX_PATH with job slugs this long).
+
+- **A plain-language lead above an already-plain sentence is padding.** The
+  content audit's M-1 asks for a one-line answer above each dense floor block;
+  written for all 69 pay/money blocks, 27 of them sat above text like "PayPal,
+  Payoneer or Bank Transfer; paid monthly on a 2nd-15th cycle" and just said it
+  again. **The test is the length and density of the paragraph BELOW, not the
+  presence of a block** - the same reason `build_site.py` only gives the entry
+  block a lead when a real `intake_note` exists. Cut on a 160-character
+  threshold, recorded in `backfill_platforms.py` beside the SQL.
+
 - **`fetch_logos.py` silently skips any tier-B company with zero jobs**, so a
   newly added platform page renders initials for ever unless you run it once
   with `--only <slug>`. Bit the 7 newest zero-job platforms (Prolific,
