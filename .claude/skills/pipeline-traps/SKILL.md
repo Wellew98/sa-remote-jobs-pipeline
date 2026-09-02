@@ -335,19 +335,32 @@ thing to check.
   needed - truncate the final assembled string once, not each ingredient
   separately.
 - **`jobs.last_seen_at` looks like a content-change timestamp and is not
-  one.** The sitemap's per-URL `lastmod` reads it, and a code comment calls it
-  "the only honest 'last changed' date a job page has" - but `mark_seen()`
-  stamps it every night a source's scrape still finds the job listed, whether
-  or not anything about the row changed. Since the nightly run reconfirms
-  nearly every published job on nearly every successful run, `last_seen_at`
-  moves to today for nearly all of them nearly every night - the identical
-  practical failure a 2026-08-25 fix (switching lastmod off the build clock)
-  believed it had closed. `jobs` has no column that actually marks when a
-  row's content last differed from what was stored before. A real fix needs
-  one, set by the normaliser only when `content_hash` changes, plus the usual
-  `dump_db.py` column-list update - not attempted as of 09-01, on purpose:
-  lastmod is a signal Google already treats as a hint at best, a poor
-  effort-to-value trade next to the pipeline's write-path risk.
+  one** - and a fix that reads plausibly is not a fix until its OUTPUT is
+  counted. `mark_seen()` stamps `last_seen_at` every night a source's scrape
+  still finds the job listed, whether or not anything about the row changed.
+  The 2026-08-25 fix moved the sitemap's per-URL `lastmod` off the build clock
+  and onto it, left a comment calling it "the only honest 'last changed' date
+  a job page has", and shipped: 1,078 of 1,115 published rows still carried
+  yesterday, and 1,249 of 1,293 sitemap URLs still claimed to have changed
+  last night. **The same bug, one column further along, live for a week.**
+  Fixed 2026-09-02 with `jobs.content_changed_at`, written by
+  `normalise_jobs.py` only when the normalised values actually differ
+  (`content_stamp_for()` against `CONTENT_COLS`) - **not merely because a row
+  was re-processed**, since `fix_ray_ai_source_uid.py` clears
+  `normalised_hash` on purpose and payload jitter can move `content_hash`
+  without changing anything a reader sees. `expire_jobs.py` and the link gate
+  stamp it too, with `retired_at`, so a job LEAVING a page counts as that page
+  changing - the rendered set cannot show a removal, because the removed row
+  is not in it. **`retired_reason` stays NULL on those automatic paths**: it
+  records a human decision and drives `build_redirects()`'s 301 logic.
+  No `dump_db.py` change was needed - `jobs` is in `CURATED` and dumped from
+  `PRAGMA table_info`, so a new column carries across a cold start on its own;
+  `RAW_HASH_COLS` is a hand-list for `raw_jobs` only. **The check that would
+  have caught the 08-25 failure: count the lastmod distribution of the built
+  sitemap, and rebuild twice with no data change and diff.** Both now pass on
+  a restore of the bot's snapshot (187 distinct dates / 1,293 URLs; identical
+  on rebuild). Note the scale, though: GSC validates 6 JobPosting items
+  against 1,105 pages emitting them, so this was correctness, not traffic.
 - **A manual edit to `companies` must be verified against the LIVE snapshot,
   never the local `jobs.db`.** Adding one company row (Lemon.io, 09-01) the
   naive way - edit local `jobs.db`, run `dump_db.py` - would have dumped

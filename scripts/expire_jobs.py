@@ -79,6 +79,7 @@ def main():
         by_source.setdefault(r["source"] or "(none)", []).append(r)
 
     expired = kept = 0
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     print("")
     print("  %-26s %7s  %s" % ("source", "expiring", "oldest last_seen"))
     for source in sorted(by_source):
@@ -91,8 +92,15 @@ def main():
         print("  %-26s %7d  %s" % (source[:26], len(group),
                                    group[0]["last_seen_at"][:10]))
         if not args.dry_run:
-            db.executemany("UPDATE jobs SET is_published = 0 WHERE id = ?",
-                           [(r["id"],) for r in group])
+            # retired_at / content_changed_at: a job coming off the board
+            # changes every page that listed it, and the sitemap's lastmod
+            # cannot see that from the rows it still renders - the row is
+            # gone from them. retired_REASON stays NULL: that column records
+            # a human decision and drives build_site.py's 301 logic, which
+            # an automatic age-out must not enter.
+            db.executemany("""UPDATE jobs SET is_published = 0, retired_at = ?,
+                              content_changed_at = ? WHERE id = ?""",
+                           [(stamp, stamp, r["id"]) for r in group])
         expired += len(group)
 
     if not args.dry_run:

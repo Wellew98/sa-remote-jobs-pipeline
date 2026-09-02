@@ -569,6 +569,55 @@ def _normalise_one(row, db):
     return {"job": job, "error": None, "raw_id": raw_id, "source_uid": source_uid}
 
 
+# Every field that makes up what a reader sees on a job page. A stored row
+# whose normalised values still match all of these did not change, however
+# many times it has been re-processed - and jobs.content_changed_at is only
+# stamped when one of them differs.
+#
+# Trusting the queue instead would not be enough. The pending SELECT filters
+# on `normalised_hash IS NULL OR normalised_hash != content_hash`, so in the
+# steady state a row only reaches the write path because its payload changed -
+# but fix_ray_ai_source_uid.py clears normalised_hash deliberately to make the
+# model re-decide, and any payload jitter that moves content_hash without
+# changing anything visible would otherwise stamp today's date on a page that
+# did not change. That is the exact bug content_changed_at exists to end (a
+# sitemap where 1,228 of 1,275 URLs claimed to have changed last night), so
+# the check is on the values themselves.
+#
+# last_seen_at, slug and the hash columns are deliberately absent: liveness,
+# identity and bookkeeping are not content. is_published is LAST because the
+# comparison substitutes the effective value the UPDATE will really write.
+CONTENT_COLS = [
+    "title", "description", "summary", "specialty",
+    "employment_type", "seniority",
+    "salary_min", "salary_max", "salary_currency", "salary_period",
+    "salary_note",
+    "sa_eligibility", "sa_evidence", "evidence_basis",
+    "workplace_type", "apply_url", "posted_at",
+    "is_published",
+]
+
+
+CONTENT_SELECT = "SELECT id, %s, retired_reason FROM jobs" % ", ".join(CONTENT_COLS)
+
+
+def content_stamp_for(existing, job, stamp):
+    """The value to write to jobs.content_changed_at, or None to leave it.
+
+    `existing` is one row of CONTENT_SELECT: (id, *CONTENT_COLS, retired_reason).
+    Returns `stamp` only when a stored content value differs from the one about
+    to be written - so re-processing a row that did not change (a cleared
+    normalised_hash, payload jitter that moved content_hash without changing
+    anything a reader sees) leaves the date where it is.
+    """
+    # is_published is forced to 0 for a hand-retired row by the CASE in the
+    # UPDATE. Compare the value that will actually be written, or every such
+    # row reads as "changed" on every pass, for ever.
+    effective_pub = 0 if existing[-1] is not None else job["is_published"]
+    new_vals = [job[c] for c in CONTENT_COLS[:-1]] + [effective_pub]
+    return stamp if list(existing[1:-1]) != new_vals else None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", default="virtuhire")
@@ -820,13 +869,18 @@ def main():
                 # database is rebuilt from data/curated.sql - which is exactly
                 # how GitHub Actions cold-starts. Matching on it alone would
                 # duplicate every job on the first cloud run.
+                # The content columns come back with the id so the write
+                # below can tell a real change from a re-processed row.
                 existing = db.execute(
-                    "SELECT id FROM jobs WHERE source=? AND source_uid=?",
+                    CONTENT_SELECT + " WHERE source=? AND source_uid=?",
                     (job["source"], job["source_uid"])).fetchone() or db.execute(
-                    "SELECT id FROM jobs WHERE raw_job_id=?", (job["raw_job_id"],)).fetchone()
+                    CONTENT_SELECT + " WHERE raw_job_id=?", (job["raw_job_id"],)).fetchone()
 
                 if existing:
                     jid = existing[0]
+                    # None leaves the stored date alone (COALESCE below).
+                    content_stamp = content_stamp_for(existing, job,
+                                                      job["last_seen_at"])
                     db.execute("""UPDATE jobs SET
                         title=?, description=?, summary=?, specialty=?,
                         employment_type=?, seniority=?, salary_min=?, salary_max=?,
@@ -834,6 +888,12 @@ def main():
                         sa_eligibility=?, sa_evidence=?, evidence_basis=?,
                         workplace_type=?, apply_url=?,
                         posted_at=?, last_seen_at=?,
+                        -- Only moves when one of CONTENT_COLS differs from
+                        -- what is stored. NULL leaves the existing date in
+                        -- place, which is what makes the sitemap's lastmod a
+                        -- real signal instead of a nightly "everything
+                        -- changed" that Google learns to ignore.
+                        content_changed_at=COALESCE(?, content_changed_at),
                         -- A deliberately retired row must never come back to life.
                         -- This UPDATE used to set is_published straight from the
                         -- freshly-computed value, so a re-scrape republished anything
@@ -849,7 +909,8 @@ def main():
                         job["salary_currency"], job["salary_period"], job["salary_note"],
                         job["sa_eligibility"], job["sa_evidence"], job["evidence_basis"],
                         job["workplace_type"], job["apply_url"],
-                        job["posted_at"], job["last_seen_at"], job["is_published"],
+                        job["posted_at"], job["last_seen_at"], content_stamp,
+                        job["is_published"],
                         job["source"], job["source_uid"], jid))
                     db.execute("DELETE FROM job_skills WHERE job_id=?", (jid,))
                     db.execute("DELETE FROM job_countries WHERE job_id=?", (jid,))
@@ -862,8 +923,8 @@ def main():
                             sa_eligibility, sa_evidence, evidence_basis,
                             workplace_type, apply_url,
                             posted_at, first_seen_at, last_seen_at, is_published,
-                            source, source_uid
-                        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (
+                            source, source_uid, content_changed_at
+                        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (
                             job["raw_job_id"], job["company_id"], job["slug"],
                             job["title"], job["description"], job["summary"], job["specialty"],
                             job["employment_type"], job["seniority"],
@@ -872,7 +933,10 @@ def main():
                             job["sa_eligibility"], job["sa_evidence"], job["evidence_basis"],
                             job["workplace_type"], job["apply_url"],
                             job["posted_at"], job["first_seen_at"], job["last_seen_at"],
-                            job["is_published"], job["source"], job["source_uid"]))
+                            job["is_published"], job["source"], job["source_uid"],
+                            # A new row IS a content change: the page did not
+                            # exist before this run.
+                            job["first_seen_at"]))
                     except sqlite3.IntegrityError:
                         # slug collision despite retry — unique source_uid full
                         collisions += 1
@@ -884,8 +948,8 @@ def main():
                             sa_eligibility, sa_evidence, evidence_basis,
                             workplace_type, apply_url,
                             posted_at, first_seen_at, last_seen_at, is_published,
-                            source, source_uid
-                        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (
+                            source, source_uid, content_changed_at
+                        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (
                             job["raw_job_id"], job["company_id"], full_slug,
                             job["title"], job["description"], job["summary"], job["specialty"],
                             job["employment_type"], job["seniority"],
@@ -894,7 +958,10 @@ def main():
                             job["sa_eligibility"], job["sa_evidence"], job["evidence_basis"],
                             job["workplace_type"], job["apply_url"],
                             job["posted_at"], job["first_seen_at"], job["last_seen_at"],
-                            job["is_published"], job["source"], job["source_uid"]))
+                            job["is_published"], job["source"], job["source_uid"],
+                            # A new row IS a content change: the page did not
+                            # exist before this run.
+                            job["first_seen_at"]))
                     jid = db.execute("SELECT last_insert_rowid()").fetchone()[0]
 
                 for skill in skills:

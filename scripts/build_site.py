@@ -2985,13 +2985,22 @@ def build_guide_page(post):
                 extra=ld, og_type="article")
 
 def build_sitemap(slugs):
-    """slugs is (path, priority, lastmod) - every entry stamped with today's
-    build date until 2026-08-25. Job pages are 839 of ~940 URLs, so that
-    meant 89% of the sitemap claimed to have changed every single night
-    whether or not it had. lastmod is now the real date the underlying
-    content last changed (last_seen_at for a job, the max of that across a
-    company/category's jobs, or a guide's own dateline) - callers compute it,
-    this function only ever writes what it is given."""
+    """slugs is (path, priority, lastmod).
+
+    lastmod is the real date the underlying content last changed - for a job,
+    jobs.content_changed_at, which only moves when the row's normalised values
+    differ from what was stored; for a company/category page, the newest such
+    date among the things it lists, plus when something last left it. Callers
+    compute all of that (see the block above the page build in main); this
+    function only ever writes what it is given.
+
+    It is worth knowing what this replaced, because the first attempt at the
+    fix looked like a fix and was not. Until 2026-08-25 every entry carried
+    the build date - 89% of the sitemap claiming a change every night. The
+    2026-08-25 fix moved it to jobs.last_seen_at, which mark_seen() stamps
+    every night a scraper still sees the posting listed, so 96% of entries
+    still carried today. Only a column that means "the content differed" can
+    do this job."""
     lines = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     for slug, prio, lastmod in slugs:
         lines.append(f'  <url><loc>{SITE["domain"]}{slug}</loc><lastmod>{lastmod}</lastmod><priority>{prio}</priority></url>')
@@ -3176,9 +3185,15 @@ def persist_link_verdicts(db, verdicts):
             db.execute("""UPDATE jobs SET link_status=?, link_checked_at=?,
                           link_dead_streak = 0 WHERE id=?""", (status, stamp, job_id))
             alive += 1
-    cur = db.execute("""UPDATE jobs SET is_published = 0
+    # retired_at / content_changed_at: a job coming off the site changes every
+    # page that listed it, and the per-URL lastmod below cannot see that from
+    # the rows it still renders - the row is gone from them. retired_REASON
+    # stays NULL; that column records a human decision and drives the 301
+    # logic in build_redirects(), which an automatic retirement must not enter.
+    cur = db.execute("""UPDATE jobs SET is_published = 0, retired_at = ?,
+                        content_changed_at = ?
                         WHERE is_published = 1 AND link_dead_streak >= ?""",
-                     (DEAD_STREAK_TO_UNPUBLISH,))
+                     (stamp, stamp, DEAD_STREAK_TO_UNPUBLISH))
     retired = cur.rowcount
     db.commit()
     print("  Link verdicts written: %d alive, %d dead" % (alive, dead))
@@ -3362,6 +3377,21 @@ def main():
     keep_ids = {j["id"] for j in checked_alive} | {j["id"] for j in trusted}
     jobs = enforce_job_floor([j for j in jobs if j["id"] in keep_ids])
 
+    # When a job last came OFF a listing page. The per-URL lastmod below reads
+    # content_changed_at across the jobs a page renders, which by construction
+    # cannot see a removal - the removed row is not in that set any more. These
+    # two maps are the other half of it. Read here because the connection is
+    # about to close, and over ALL retired rows regardless of is_published,
+    # since that is exactly the population the rendered set excludes.
+    retired_by_company = dict(db.execute("""
+        SELECT c.slug, MAX(j.retired_at) FROM jobs j
+        JOIN companies c ON c.id = j.company_id
+        WHERE j.retired_at IS NOT NULL GROUP BY c.slug""").fetchall())
+    retired_by_category = dict(db.execute("""
+        SELECT category, MAX(retired_at) FROM jobs
+        WHERE retired_at IS NOT NULL AND category IS NOT NULL
+        GROUP BY category""").fetchall())
+
     db.close()
 
     # ── Clear output directory (fix stale-file bug) ──
@@ -3415,39 +3445,86 @@ def main():
              "y" if len(populated) == 1 else "ies"))
 
     # ── Per-URL lastmod, from real data instead of the build clock ──
-    # Every URL used to be stamped with today, every single night, so 89% of
-    # the sitemap (839 job pages of ~940 URLs) claimed to have changed on a
-    # night it had not. A job's last_seen_at is the day the scraper last
-    # confirmed it is still live - the only honest "last changed" date a job
-    # page has. A company/category/platform-category page inherits the
-    # newest lastmod among the jobs listed on it, since that is what actually
-    # changed on the page. Hub pages that aggregate the whole board (home,
-    # the index pages, guides) keep the build date - their counts do move
-    # most nights - and /contact/, /about/, /faq/ are hand-written copy with
-    # no tracked edit date, so the build date is what they have always used.
+    # A sitemap that says every URL changed last night, every night, is one
+    # Google learns to ignore. This has now been got wrong twice, so the
+    # history matters:
+    #
+    #   until 2026-08-25  every URL stamped with the build date - 89% of the
+    #                     sitemap claiming a change on a night it had not.
+    #   2026-08-25        switched to jobs.last_seen_at, believing that was
+    #                     "the only honest last-changed date a job page has".
+    #                     It is not a content date at all: mark_seen() stamps
+    #                     it every night a scraper still SEES the posting, so
+    #                     1,078 of 1,115 published rows carried yesterday and
+    #                     1,228 of 1,275 URLs still said "changed last night".
+    #                     The same bug, one column further along.
+    #   2026-09-02        jobs.content_changed_at (this) - written by
+    #                     normalise_jobs.py only when a row's normalised
+    #                     values actually differ from what was stored, and by
+    #                     the two retirement paths when a live job comes down.
+    #
+    # The fallback chain is the honest answer for a row predating the column:
+    # we have no record of it changing, so the date it was posted (or, for the
+    # 539 published rows with no posted_at, the day this site first saw it) is
+    # the most recent change we can actually attest to. Never the build date,
+    # which is the claim that started all this.
+    #
+    # A company/category/platform-category page moves when the newest thing on
+    # it moved - or when something LEFT it, which the rendered set cannot show,
+    # hence retired_by_*. A company with no jobs at all (258 of them: the
+    # hand-researched platform pages) has no job dates to inherit and used to
+    # fall through newest([]) straight back to the build date; it now reports
+    # when its own row was last touched. platform_pulse.py is not in the
+    # nightly pipeline, so those stamps are stable hand edits, not a clock.
+    #
+    # Hub pages (home, the index pages) aggregate everything below them, so
+    # they take the newest date anything they aggregate carries - true when
+    # the board moves, and honest when it does not. /about/ and /faq/ are
+    # hand-written copy with no tracked edit date and still use the build
+    # date: a known, deliberately-scoped-out inaccuracy on 2 URLs.
     build_date = datetime.now().strftime("%Y-%m-%d")
     def job_lastmod(job):
-        return (iso_date(col(job, "last_seen_at"))
+        return (iso_date(col(job, "content_changed_at"))
+                or iso_date(col(job, "posted_at"))
                 or iso_date(col(job, "first_seen_at"))
                 or build_date)
     job_lastmods = {j["id"]: job_lastmod(j) for j in jobs}
     def newest(dates):
-        return max(dates) if dates else build_date
+        # Drops the Nones a missing verified_at/retired_at leaves behind.
+        real = [d for d in dates if d]
+        return max(real) if real else build_date
+    def company_own_lastmod(comp):
+        # When this company's own row was last touched - the date for a page
+        # whose content is the researched floor rather than a job feed.
+        return newest([iso_date(col(comp, "verified_at")),
+                       iso_date(col(comp, "open_roles_checked_at")),
+                       iso_date(col(comp, "updated_at"))])
     company_lastmod = {
         comp["slug"]: newest([job_lastmods[j["id"]] for j in jobs
-                              if j["company_slug"] == comp["slug"]])
+                              if j["company_slug"] == comp["slug"]]
+                             + [iso_date(retired_by_company.get(comp["slug"])),
+                                company_own_lastmod(comp)])
         for comp in companies
     }
     category_lastmod = {
-        slug: newest([job_lastmods[j["id"]] for j in jobs if j["category"] == slug])
+        slug: newest([job_lastmods[j["id"]] for j in jobs if j["category"] == slug]
+                     + [iso_date(retired_by_category.get(slug))])
         for slug in CATEGORY_SLUGS
     }
     company_platform_cat = {c["slug"]: col(c, "platform_category") for c in companies}
+    # A platform-category page lists COMPANIES, not just their jobs - most of
+    # them have no jobs at all - so it takes the newest of its companies own
+    # dates too, selected the same way the page selects them.
     platform_cat_lastmod = {
         cat_slug: newest([job_lastmods[j["id"]] for j in jobs
-                          if company_platform_cat.get(j["company_slug"]) == cat_slug])
+                          if company_platform_cat.get(j["company_slug"]) == cat_slug]
+                         + [company_lastmod[c["slug"]] for c in companies
+                            if in_platform_category(c, cat_slug)])
         for cat_slug in PLATFORM_CATEGORIES
     }
+    # The newest change anywhere on the board, for the hub pages.
+    board_lastmod = newest(list(job_lastmods.values())
+                           + list(company_lastmod.values()))
 
     # Guides, with every {{token}} substituted against this same jobs/
     # companies/cat_dist - computed once, used by home, the guides index and
@@ -3463,8 +3540,15 @@ def main():
     SLICE_INVENTORY.update(category_slice_inventory(jobs))
 
     pages = {}
-    sitemap_slugs = [("/", "1.0", build_date), ("/companies/", "0.9", build_date),
-                     ("/categories/", "0.8", build_date), ("/guides/", "0.8", build_date),
+    # Each hub takes the newest date among the pages it lists, not the build
+    # clock. /about/ and /faq/ are the two exceptions: hand-written copy with
+    # no tracked edit date anywhere in the DB, so they keep what they have
+    # always used. Named in OPEN as a known remaining inaccuracy rather than
+    # quietly left looking correct.
+    sitemap_slugs = [("/", "1.0", board_lastmod),
+                     ("/companies/", "0.9", newest(list(company_lastmod.values()))),
+                     ("/categories/", "0.8", newest(list(category_lastmod.values()))),
+                     ("/guides/", "0.8", newest([iso_date(g["date"]) for g in guide_posts])),
                      ("/about/", "0.6", build_date), ("/faq/", "0.5", build_date)]
     # /contact/ dropped 2026-08-25: 0 in-links from any built page, so it was
     # a sitemap entry inviting a crawl of a page nothing on the site ever

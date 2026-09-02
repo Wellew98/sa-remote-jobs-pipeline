@@ -96,6 +96,32 @@ def main():
     if "retired_at" not in jc:
         do("add jobs.retired_at", "ALTER TABLE jobs ADD COLUMN retired_at TEXT")
 
+    # --- When this row's CONTENT last changed (2026-09-02) -----------------
+    # The sitemap's per-URL lastmod needs a date that only moves when the page
+    # actually changes. It read last_seen_at, which cannot do that job:
+    # mark_seen() stamps last_seen_at every night a scraper still finds the
+    # posting listed, so 1,078 of 1,115 published rows carry yesterday's date
+    # and 1,228 of 1,275 sitemap URLs claimed to have changed last night. That
+    # is the failure the 2026-08-25 "fix" (lastmod off the build clock, onto
+    # last_seen_at) believed it had closed - it swapped one always-today value
+    # for another. last_seen_at is a LIVENESS stamp and expire_jobs.py needs it
+    # to stay one; this is the change log it was mistaken for.
+    #
+    # NULL on every pre-existing row and deliberately NOT backfilled: we have
+    # no record of when those rows last changed, and build_site.py falls back
+    # to posted_at then first_seen_at, which is the honest answer for a row
+    # whose content has never been observed changing. Inventing a date here
+    # would be inventing exactly the signal this column exists to make real.
+    #
+    # normalise_jobs.py writes it, and only when the normalised values differ
+    # from what is already stored - not merely because a row was re-processed.
+    # No dump_db.py change: jobs is in CURATED and dumped from PRAGMA
+    # table_info, so a new column carries across a cold start on its own
+    # (RAW_HASH_COLS is a hand-list for raw_jobs only).
+    if "content_changed_at" not in jc:
+        do("add jobs.content_changed_at",
+           "ALTER TABLE jobs ADD COLUMN content_changed_at TEXT")
+
     if "idx_jobs_source_uid" not in indexes(db):
         do("index jobs(source, source_uid)",
            "CREATE INDEX idx_jobs_source_uid ON jobs(source, source_uid)")
