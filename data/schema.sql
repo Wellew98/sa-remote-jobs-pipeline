@@ -11,7 +11,7 @@ CREATE TABLE "companies" (
   payment_methods TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-, evidence_urls TEXT, blocked INTEGER DEFAULT 0, blocked_reason TEXT, tier TEXT, platform_category TEXT, difficulty TEXT, pay_note TEXT, signup_url TEXT, verified_at TEXT, sa_quote TEXT, open_roles_count INTEGER, open_roles_audience TEXT, open_roles_note TEXT, open_roles_checked_at TEXT, intake_note TEXT, intake_open INTEGER);
+, evidence_urls TEXT, blocked INTEGER DEFAULT 0, blocked_reason TEXT, tier TEXT, platform_category TEXT, difficulty TEXT, pay_note TEXT, signup_url TEXT, verified_at TEXT, sa_quote TEXT, open_roles_count INTEGER, open_roles_audience TEXT, open_roles_note TEXT, open_roles_checked_at TEXT, intake_note TEXT, intake_open INTEGER, pay_bottom_line TEXT, money_bottom_line TEXT);
 CREATE TABLE ingest_runs (
               id INTEGER PRIMARY KEY,
               run_id TEXT NOT NULL,
@@ -57,7 +57,7 @@ CREATE TABLE jobs (
   first_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
   last_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
   is_published INTEGER DEFAULT 0
-, specialty TEXT, hidden_badge INTEGER DEFAULT 0, badge_checked_at TEXT, reviewed_by_human INTEGER DEFAULT 0, reviewed_at TEXT, fx_rate REAL, fx_date TEXT, category TEXT, workplace_type TEXT, source TEXT, source_uid TEXT, evidence_basis TEXT, link_dead_streak INTEGER DEFAULT 0, retired_reason TEXT, retired_at TEXT);
+, specialty TEXT, hidden_badge INTEGER DEFAULT 0, badge_checked_at TEXT, reviewed_by_human INTEGER DEFAULT 0, reviewed_at TEXT, fx_rate REAL, fx_date TEXT, category TEXT, workplace_type TEXT, source TEXT, source_uid TEXT, evidence_basis TEXT, link_dead_streak INTEGER DEFAULT 0, retired_reason TEXT, retired_at TEXT, content_changed_at TEXT);
 CREATE TABLE raw_jobs (
   id INTEGER PRIMARY KEY,
   source TEXT NOT NULL,
