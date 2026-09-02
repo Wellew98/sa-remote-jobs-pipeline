@@ -2054,6 +2054,40 @@ def difficulty_badge_html(difficulty):
     return f'<span class="difficulty-chip difficulty-chip--{key}">{esc(label)}</span>'
 
 
+# content.md M-1: a one-line, grade 7-8 answer above the evidence-dense quote
+# in each floor block, on the 36 floored pages only. Eligibility and entry
+# are derived here, not stored - they come straight from sa_accepted /
+# intake_open / difficulty, the exact fields that already gate the CTA and
+# the empty-roles state on the same page, so there is no new fact to get
+# wrong. Pay and payment-rail prose has no such structure to derive a
+# one-liner from; those come from companies.pay_bottom_line /
+# money_bottom_line instead, written per company against its own pay_note /
+# payment_methods, NULL until a company has one (see migrate_db.py).
+BOTTOM_LINE_DIFFICULTY = {
+    "easy":   "Easy to get in &mdash; most people who apply get through.",
+    "medium": "Takes some effort &mdash; expect a screening step.",
+    "hard":   "Hard to get in &mdash; expect a competitive, multi-step process.",
+}
+
+
+def eligibility_bottom_line_html(name, sa_accepted, intake_open):
+    if sa_accepted == 0:
+        text = f"No &mdash; {name} does not currently accept people living in South Africa."
+    elif intake_open == 0:
+        text = (f"Yes, but not right now &mdash; {name} accepts South Africans, though it "
+                "isn't taking new applications at the moment.")
+    else:
+        text = f"Yes &mdash; South Africans can join {name}."
+    return f'<p class="bottom-line"><strong>Bottom line:</strong> {text}</p>'
+
+
+def difficulty_bottom_line_html(difficulty):
+    text = BOTTOM_LINE_DIFFICULTY.get((difficulty or "").strip().lower())
+    if not text:
+        return ""
+    return f'<p class="bottom-line"><strong>Bottom line:</strong> {text}</p>'
+
+
 CHEVRON_SVG = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" '
                'stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>')
 
@@ -2111,6 +2145,22 @@ def build_platform_page(comp, jobs):
     # four steps, named in their own words, are what a reader can act on.
     diff_note = (col(comp, "intake_note") or "").strip() or diff_note
     diff_label, _ = DIFFICULTY_LABELS.get(difficulty.lower(), ("", ""))
+
+    # content.md M-1: plain-language leads. Eligibility is always mechanical
+    # value-add (the quote below it is the long sourced version). Entry only
+    # gets one when a real intake_note exists - without it, diff_note IS
+    # already the generic one-liner (DIFFICULTY_LABELS' own text), so a
+    # second generic sentence stacked on top would be the exact padding
+    # Wellington flags, not a plain-language lead for something denser below.
+    elig_bl = eligibility_bottom_line_html(name, col(comp, "sa_accepted"),
+                                            col(comp, "intake_open"))
+    entry_bl = difficulty_bottom_line_html(difficulty) if (col(comp, "intake_note") or "").strip() else ""
+    pay_bl_text = (col(comp, "pay_bottom_line") or "").strip()
+    pay_bl = (f'<p class="bottom-line"><strong>Bottom line:</strong> {esc(pay_bl_text)}</p>'
+              if pay_bl_text else "")
+    money_bl_text = (col(comp, "money_bottom_line") or "").strip()
+    money_bl = (f'<p class="bottom-line"><strong>Bottom line:</strong> {esc(money_bl_text)}</p>'
+                if money_bl_text else "")
 
     try:
         urls = json.loads(comp["evidence_urls"] or "[]")
@@ -2260,19 +2310,21 @@ does not mean an empty board there.</p>
 
 <div class="floor-block" id="eligibility">
 <h2>Can a South African join?</h2>
+{elig_bl}
 {sa_quote and f'<blockquote class="floor-quote">{esc(sa_quote)}</blockquote>' or ''}
 {evidence_html and f'<p class="floor-label">Checked against</p><ul class="floor-links">{evidence_html}</ul>' or '<p>Evidence pending verification.</p>'}
 </div>
 
 <div class="floor-block" id="pay">
 <h2>What it pays</h2>
+{pay_bl}
 <p>{esc(pay_note) if pay_note else 'Not published by this company.'}</p>
 {observed}
 </div>
 
-{payment and f'<div class="floor-block" id="money"><h2>How the money reaches you</h2><p>{esc(payment)}</p></div>' or ''}
+{payment and f'<div class="floor-block" id="money"><h2>How the money reaches you</h2>{money_bl}<p>{esc(payment)}</p></div>' or ''}
 
-{diff_note and f'<div class="floor-block" id="entry"><h2>How hard is it to get in?</h2><p>{esc(diff_note)}</p></div>' or ''}
+{diff_note and f'<div class="floor-block" id="entry"><h2>How hard is it to get in?</h2>{entry_bl}<p>{esc(diff_note)}</p></div>' or ''}
 </div>
 
 <aside class="plat-side">

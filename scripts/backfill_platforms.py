@@ -63,10 +63,18 @@ PLATFORMS = [
             "the rest list it alongside the Philippines, Colombia or Argentina."
         ),
         evidence_urls=["https://jobs.lever.co/assist-world", "https://assistworld.com"],
+        pay_bottom_line=(
+            "Not published. Pay is agreed per role, so ask what it is before you "
+            "accept."
+        ),
         pay_note=(
             "Not published. Assist World's own site quotes costs to clients, never contractor "
             "pay, and none of the 94 South African postings we currently list state a figure. "
             "Expect pay to be agreed per role at offer stage - ask before accepting."
+        ),
+        money_bottom_line=(
+            "Assist World employs you and pays you, not the client - but it does not "
+            "say how, in what currency, or how often. Ask before you accept."
         ),
         payment_methods=(
             "Assist World pays you, not the client. Their own posting sets the structure "
@@ -91,13 +99,25 @@ PLATFORMS = [
             "span admin and executive assistance, bookkeeping and finance, sales, marketing, "
             "design and software. It is free to candidates - they are paid by the employer."
         ),
+        # content.md H-2: the employer-facing pitch quote ("you can hire ...
+        # for around $18,000 USD per year") used to be appended here, at the
+        # top of the page, in the same block as the candidate-facing quote.
+        # It is Somewhere's pitch to a HIRING COMPANY, not to a candidate, and
+        # GSC showed ~20 of 22 queries reaching this page were employer-intent
+        # with 38 of 53 impressions from the UK against 8 from South Africa.
+        # The quote is true and stays on the page - it is already in pay_note
+        # below, where the candidate-facing $1,000-$2,500/month band leads and
+        # the $18,000 employer figure is context rather than the headline.
         sa_quote=(
             "\"Somewhere is completely free for candidates. If a company hires you through us, "
-            "we're paid by them - never by you.\" Their South Africa page adds: \"You can hire "
-            "amazing full-time remote employees for around $18,000 USD per year in South Africa.\""
+            "we're paid by them - never by you.\""
         ),
         evidence_urls=["https://www.somewhere.com/candidates",
                        "https://www.somewhere.com/hire-in/south-africa"],
+        pay_bottom_line=(
+            "Most roles pay $1,000-$2,500 a month in USD; a handful pay in Rand "
+            "instead."
+        ),
         pay_note=(
             "Most listings state pay. Across the 210 USD monthly figures on the South African "
             "roles we currently list, the typical band is $1,000-$2,500 per month (10th to 90th "
@@ -105,6 +125,10 @@ PLATFORMS = [
             "South Africa page cites \"around $18,000 USD per year\" as a typical full-time "
             "salary. One outlier sales role quotes far higher and is likely an annual figure "
             "mislabelled as monthly - check the listing itself."
+        ),
+        money_bottom_line=(
+            "The US company that hires you pays you directly, not Somewhere - so the "
+            "exact method depends on your specific employer."
         ),
         payment_methods=(
             "Somewhere does not pay you - the US company that hires you does, so the rail is "
@@ -175,6 +199,10 @@ PLATFORMS = [
             "your verified skills.\" Onboarding then adds a KYC check through Deel and a "
             "background check through KarmaCheck. Nothing is paid until KYC clears."
         ),
+        pay_bottom_line=(
+            "No rate is published. You are paid hourly, per approved task, or a flat "
+            "fee per task - whichever your contract says, so agree it before you sign."
+        ),
         pay_note=(
             "Not published. Micro1 advertises \"competitive compensation for expert knowledge\" "
             "and states no rate anywhere on its expert pages, so we do not quote one — and "
@@ -184,6 +212,10 @@ PLATFORMS = [
             "hourly rate multiplied by a \"Project Payout Multiple\" no matter how long it "
             "actually took; or a flat fee per approved task. Which applies is written into your "
             "contract. Agree the rate before you sign it."
+        ),
+        money_bottom_line=(
+            "You are paid in US dollars, twice a month, through Deel - once its "
+            "identity checks clear."
         ),
         payment_methods=(
             "USD, twice a month, through Deel. Micro1's own FAQ: \"Payments are processed in USD "
@@ -227,6 +259,11 @@ PLATFORMS = [
         ),
         evidence_urls=["https://www.mercor.com/experts",
                        "https://work.mercor.com/explore"],
+        pay_bottom_line=(
+            "Most roles are hourly. Across the roles a South African can actually take, "
+            "the middle of the range is about $72 an hour, though it runs from $14 to "
+            "$250."
+        ),
         pay_note=(
             "Mercor advertises an \"average contracted rate $109/hr\" on its experts page. The "
             "live board is lower than that headline: across the 392 hourly roles we read on "
@@ -236,6 +273,10 @@ PLATFORMS = [
             "pay better, at a median of $84. Their $109 figure may reflect rates actually "
             "agreed rather than advertised, which can run above the posted minimum; we quote "
             "what the listings say. Most roles are hourly, a few are per-task or a one-off fee."
+        ),
+        money_bottom_line=(
+            "You are paid weekly, but Mercor does not publish how the money is sent. "
+            "Ask before you accept a contract."
         ),
         payment_methods=(
             "Weekly. Mercor's experts page states \"Get paid weekly for contributing your "
@@ -285,6 +326,10 @@ PLATFORMS = [
         ),
         evidence_urls=["https://experts.afterquery.com/",
                        "https://www.afterquery.com/"],
+        pay_bottom_line=(
+            "Most expert work pays between $25 and $200 an hour, depending on how "
+            "specialised your field is. There is no single rate - read the role."
+        ),
         pay_note=(
             "Published per role, which is rarer than it should be. Rates on their expert site "
             "on 2026-08-22: Medical MD Expert $120–$200/hr; Finance Expert (Undergraduate / "
@@ -292,6 +337,11 @@ PLATFORMS = [
             "General Expert / Data Annotator $25–$60/hr; and a global content evaluation role "
             "at $15. They state \"$1M+ paid out\" across the platform. The spread is wide "
             "because it tracks the expertise, not the hours — read the individual role."
+        ),
+        money_bottom_line=(
+            "You are paid per task or project. AfterQuery does not say which payment "
+            "services it uses, so ask how the money would reach a South African "
+            "account."
         ),
         payment_methods=(
             "Per task or per project. Their FAQ: \"Experts are paid per task or project based "
@@ -356,6 +406,10 @@ PLATFORMS = [
             "https://participant-help.prolific.com/en/articles/445007-who-can-participate-in-studies-on-proli",
             "https://participant-help.prolific.com/en/articles/445008-what-is-the-sign-up-waitlist",
             "https://www.prolific.com/participants"],
+        pay_bottom_line=(
+            "You are paid per study, not per hour, and each study shows what it pays "
+            "before you accept it. Treat this as extra income, not a salary."
+        ),
         pay_note=(
             "Per study, not per hour, and Prolific publishes no rate card — each study shows "
             "its own reward and estimated time before you accept it. They claim to \"offer "
@@ -364,6 +418,10 @@ PLATFORMS = [
             "is supplementary income rather than a salary: it is paid in small amounts per "
             "completed study, and how much there is depends on how many researchers currently "
             "want your demographic."
+        ),
+        money_bottom_line=(
+            "PayPal only, with a £6 / $6 minimum before you can cash out. Check how "
+            "PayPal would reach your bank in South Africa before counting on it."
         ),
         payment_methods=(
             "PayPal only. You must connect a PayPal account before you can cash out, and "
@@ -417,6 +475,10 @@ PLATFORMS = [
             "https://help.respondent.io/en/articles/5471299-what-countries-can-i-recruit-in-on-respondent",
             "https://www.respondent.io/participants",
         ],
+        pay_bottom_line=(
+            "Most sessions pay $50-250 depending on length and seniority, and senior "
+            "business roles often pay $400 or more."
+        ),
         pay_note=(
             "Their own participant page states it plainly: \"Most sessions pay $50–$250 "
             "depending on length and seniority. Senior B2B roles regularly pay $400+.\" Paid "
@@ -445,6 +507,10 @@ PLATFORMS = [
             "https://www.testbirds.com/en/why-testbirds/testing-with-the-crowd/crowdtesters-in-numbers/",
             "https://nest.testbirds.com/faq/list",
         ],
+        pay_bottom_line=(
+            "Bug tests pay €1-5 per bug you find, and Testbirds says working at a "
+            "normal speed usually earns €10 or more an hour."
+        ),
         pay_note=(
             "Their own FAQ: bug tests pay per unique bug found, \"usually between 1 Euro for "
             "low severity Bugs and 5 Euros for critical Bugs\", with a stated rule of thumb — "
@@ -473,10 +539,17 @@ PLATFORMS = [
             "Kong.\""
         ),
         evidence_urls=["https://waywithwordsjobs.com/"],
+        pay_bottom_line=(
+            "You earn R5.00-R10.71 per audio minute, depending on how fast the work has "
+            "to be turned around. No previous experience is needed."
+        ),
         pay_note=(
             "Their own careers site states a figure directly in Rand: \"Earn between R5.00 - "
             "R10.71 per audio minute based on project turnaround time.\" No prior transcription "
             "experience is required."
+        ),
+        money_bottom_line=(
+            "You are paid monthly, straight into your South African bank account."
         ),
         payment_methods=(
             "Paid monthly, direct to a South African bank account — their own words: \"Our "
@@ -507,6 +580,10 @@ PLATFORMS = [
             "\"Project Coffee\" data-labelling posting."
         ),
         evidence_urls=["https://crowdgen.com/coffee-en-za/"],
+        pay_bottom_line=(
+            "Pay is set per project, not by Appen as a whole. One live role pays $8.50 "
+            "an hour (about R146); an earlier one paid around $5."
+        ),
         pay_note=(
             "Pay is per posting, not platform-wide. Their live \"Project Coffee\" role states: "
             "\"Earn $8.50 USD/hour (about R146) remotely.\" A separately-tagged posting found in "
@@ -538,10 +615,19 @@ PLATFORMS = [
             "cached listing text, not a page we could load ourselves."
         ),
         evidence_urls=["https://jobs.telusdigital.com/search/jobs/in/country/south-africa"],
+        pay_bottom_line=(
+            "Not published. The listing says only that pay follows the contributor "
+            "agreement, with no figure attached."
+        ),
         pay_note=(
             "Not published. The listing states pay follows \"the terms of the contributor "
             "agreement\" with no figure given, and an earlier pass found the same on sibling "
             "SA-tagged roles (Media Search Analyst, Personalized Internet Assessor)."
+        ),
+        money_bottom_line=(
+            "Not confirmed from TELUS's own pages. Contributors describe being paid "
+            "through Hyperwallet into PayPal or a bank account, but that is second-hand "
+            "- check it during onboarding."
         ),
         payment_methods=(
             "Not confirmed from TELUS's own words. Their domain has now blocked a direct "
@@ -576,12 +662,21 @@ PLATFORMS = [
             "https://arc.dev/en-za/hire-developers",
             "https://arc.dev/salaries/software-engineers-in-south-africa",
         ],
+        pay_bottom_line=(
+            "Freelancers set their own rate, and Arc says these run from $15 to over "
+            "$110 an hour. South-African developers on Arc report averaging about "
+            "$68,956 a year."
+        ),
         pay_note=(
             "For freelance placements, their own FAQ: \"you pay an hourly rate set by the "
             "freelancer based on their skills, experience, and location. Rates range from $15 "
             "to $110+.\" That range is global, not South-Africa-specific. Their separate salary "
             "page reports South-Africa-based remote developers on Arc self-reporting an average "
             "of $68,956/year."
+        ),
+        money_bottom_line=(
+            "Arc does not publish how it pays freelancers out. Ask before you take a "
+            "contract."
         ),
         payment_methods=(
             "Not published. Arc's terms confirm only the shape of it: \"Freelancers are paid "
@@ -622,6 +717,11 @@ PLATFORMS = [
             "blog states: \"the average hourly wage for a tutor in South Africa is R140 "
             "per hour.\""
         ),
+        money_bottom_line=(
+            "Superprof cannot pay you in South Africa - the student pays you directly, "
+            "by EFT, cash or whatever you agree. You keep the whole fee, but nothing "
+            "protects you if a student does not pay."
+        ),
         payment_methods=(
             "Not through Superprof, and that cuts both ways. Their own South Africa page is "
             "explicit: \"It is not possible to receive payment via the Superprof platform in "
@@ -658,10 +758,18 @@ PLATFORMS = [
             "https://support.upwork.com/hc/en-us/articles/211067778-Who-s-eligible-to-join-and-use-Upwork",
             "https://support.upwork.com/hc/en-us/articles/15158822865427-South-Africa-VAT-for-freelancers",
         ],
+        pay_bottom_line=(
+            "You set your own rate. Upwork takes a service fee out of your earnings "
+            "before paying you."
+        ),
         pay_note=(
             "Freelancer-set rates - no platform-wide figure. Upwork deducts its own "
             "service fee from earnings before payout; the exact rate depends on your plan "
             "and lifetime billings with each client, not independently confirmed this pass."
+        ),
+        money_bottom_line=(
+            "Upwork lists transfer to a local bank, PayPal and Payoneer - but we could "
+            "not confirm these work for South Africa specifically."
         ),
         payment_methods=(
             "Upwork's own support articles describe \"Direct to Local Bank\" transfers in "
@@ -721,6 +829,10 @@ PLATFORMS = [
             "https://www.rex.zone/contact-us/terms-of-use",
             "https://www.rex.zone/open-opportunities/68cba7d19ab885c7b2b3cf47",
         ],
+        pay_bottom_line=(
+            "Their own postings quote $30-65 an hour, or $80-120 a day, depending on "
+            "the role and your skills."
+        ),
         pay_note=(
             "Their own postings state \"$30 - $65 USD per hour\" (Generalist AI Trainer) "
             "and \"USD $80 - 120/Day, dependent on actual skills and experience\" "
@@ -772,12 +884,20 @@ PLATFORMS = [
             "https://www.usebraintrust.com/terms",
             "https://www.usebraintrust.com/ai-training",
         ],
+        pay_bottom_line=(
+            "AI-training work pays $20-200 an hour depending on the task, and "
+            "Braintrust takes no cut of it."
+        ),
         pay_note=(
             "Published on their own AI-training page: \"$20-200/hr\" overall - RLHF "
             "Rating $25-60, Data Labeling $20-45, Expert Evaluation $60-150, Prompt & "
             "Content Creation $35-80, Red Teaming $50-120, Code Review & Generation "
             "$75-200. Role examples on /join range from English Linguistics $10-30 to "
             "Staff ML Engineer $180-260. \"Keep 100% of your earnings\" - no talent fees."
+        ),
+        money_bottom_line=(
+            "You are paid through Wise or Stripe into a bank account, usually 30 days "
+            "after you invoice."
         ),
         payment_methods=(
             "Per their support article: \"Braintrust sends payments through Wise and "
@@ -818,11 +938,19 @@ PLATFORMS = [
             "https://www.turing.com/jobs/software-developer-jobs-in-south-africa",
             "https://help.turing.com/articles/6582454854-what-if-i-haven-t-received-my-deel-contract-yet",
         ],
+        pay_bottom_line=(
+            "Not published. You propose your own rate when you sign up, and you are "
+            "paid in US dollars."
+        ),
         pay_note=(
             "Not published. Turing states no rate card anywhere public - their own "
             "salary-review blog explicitly does \"not reveal actual Turing salaries\". "
             "Developers propose their own rate during signup and are paid in USD; the "
             "SA pages market \"high-paying\" roles with US companies without figures."
+        ),
+        money_bottom_line=(
+            "Most people are now paid straight into a bank account against invoices; "
+            "some contracts still run through Deel."
         ),
         payment_methods=(
             "Per their knowledge base, most talent is now paid direct to a bank account "
@@ -875,12 +1003,20 @@ PLATFORMS = [
             "depends entirely on which language/task postings are live when you look."
         ),
         evidence_urls=["https://sme.careers/jobs", "https://sme.careers"],
+        pay_bottom_line=(
+            "Pay is set per posting. The two South-Africa-eligible roles quote \"up to\" "
+            "$40 and $15 an hour, so what you actually get depends on the task and your "
+            "qualifications."
+        ),
         pay_note=(
             "Per posting, not platform-wide. The two South-Africa-eligible roles found "
             "2026-08-27 state \"up to $40/hr\" (Mandarin Language Expert) and \"up to "
             "$15/hr\" (Arabic Language Expert) - both USD, both \"up to\" figures with no "
             "published minimum, which is typical of task-based pay here: your actual rate "
             "depends on the task and your qualification level."
+        ),
+        money_bottom_line=(
+            "You are paid weekly, through Deel."
         ),
         payment_methods=(
             "Weekly, through Deel. SME Careers' own site: \"receive reliable weekly "
@@ -918,10 +1054,18 @@ PLATFORMS = [
             "\"South Africa\" as the location, country code ZA."
         ),
         evidence_urls=["https://apply.workable.com/virtuhire/", "https://virtuhire.com/about"],
+        pay_bottom_line=(
+            "Not published. Pay is set per role by the client, so ask before you "
+            "accept."
+        ),
         pay_note=(
             "Not published platform-wide - pay is set per role and not shown on the "
             "board listings we read. VirtuHire's own site markets to employers on cost "
             "savings rather than to candidates on rate; ask before accepting a role."
+        ),
+        money_bottom_line=(
+            "The client pays in its own currency, not a single VirtuHire rate - one "
+            "listing paid £40-50 an hour."
         ),
         payment_methods=None,
         signup_url="https://apply.workable.com/virtuhire/",
@@ -972,6 +1116,10 @@ PLATFORMS = [
             "charge candidates fees to apply.\""
         ),
         evidence_urls=["https://www.cherryassistant.com/jobs", "https://www.cherryassistant.com/roles"],
+        pay_bottom_line=(
+            "Pay is quoted in Rand on every listing and runs from about R7,500 to "
+            "R38,000 a month, depending on the role and your experience."
+        ),
         pay_note=(
             "Published in Rand, per listing. Current examples (2026-08-27): "
             "R15,000-R18,000/mo (Recruitment Interview Specialist), R20,000-R38,000/mo "
@@ -1034,6 +1182,10 @@ PLATFORMS = [
             "https://jobs.workable.com/view/5qfPyxQvNzp3BrpRgA4ivU/remote-tax-preparer-(lacerte-experience%2C-required)-in-south-africa-at-remote-raven",
             "https://jobs.workable.com/view/fweTk8SDSaEAw7FEJFJCUj/remote-acculynx-systems-administrator-in-south-africa-at-remote-raven",
         ],
+        pay_bottom_line=(
+            "Pay is set per client and role. The two current South African roles pay up "
+            "to $12 and $13 an hour, in US dollars."
+        ),
         pay_note=(
             "Set per client and role, not company-wide. The two current South African "
             "postings state \"Compensation up to $12/hour\" (Tax Preparer) and \"Up to "
@@ -1090,10 +1242,18 @@ PLATFORMS = [
         ),
         evidence_urls=["https://globaltize.com/careers",
                        "https://globaltize.com/regions-guide/south-africa/hire-virtual-assistants-in-cape-town"],
+        pay_bottom_line=(
+            "No rate is published. Their site says only that clients pay well above "
+            "local minimum wages, which is marketing, not a rate."
+        ),
         pay_note=(
             "Not published as a figure. Their own regional page states only that "
             "\"clients pay 8x higher than local minimum wages in many countries\" - "
             "marketing language, not a rate card."
+        ),
+        money_bottom_line=(
+            "You are paid in Rand, straight into your South African bank account. There "
+            "is no live job board yet, so sign up and wait."
         ),
         payment_methods=(
             "Client pays in USD; Globaltize converts and pays the South African hire in "
@@ -1134,6 +1294,10 @@ PLATFORMS = [
             "https://help.usertesting.com/hc/en-us/articles/36204984430365-Supported-Countries-for-Participant-Recruitment",
             "https://participant-support.usertesting.com/hc/en-us/articles/38410176419603-Can-I-join-the-UserTesting-Network-from-my-country",
         ],
+        pay_bottom_line=(
+            "There is no fixed rate. Each test shows exactly what it pays before you "
+            "accept it."
+        ),
         pay_note=(
             "Not published as a figure. Their own support article: \"reward amounts for "
             "each test can vary... your dashboard will always let you know exactly how "
@@ -1169,10 +1333,18 @@ PLATFORMS = [
             "https://toloka.ai/legal/eligibility-and-geographic-restrictions",
             "https://mindrift.ai/welcome",
         ],
+        pay_bottom_line=(
+            "There is no platform-wide rate. Every task shows a fixed reward before you "
+            "start it."
+        ),
         pay_note=(
             "Not published as a platform-wide figure. Mindrift's own page: \"Every task "
             "shows a clear, fixed reward before you start, so you always know what you'll "
             "earn\" - varies by task complexity and unlocked specialisation."
+        ),
+        money_bottom_line=(
+            "You are paid twice a month, through Payoneer or Tipalti. Payoneer has a "
+            "$20 minimum withdrawal."
         ),
         payment_methods=(
             "Payoneer or Tipalti, twice monthly. Payoneer specifically: $20 minimum "
@@ -1341,6 +1513,10 @@ PLATFORMS = [
         ),
         evidence_urls=["https://contra.com/hire/graphic-designers-in-gauteng-south-africa"],
         pay_note="Freelancer-set rate; zero commission taken from the freelancer's side.",
+        money_bottom_line=(
+            "You can be paid into a South African bank account through Stripe, or into "
+            "a USDC wallet."
+        ),
         payment_methods=(
             "Bank Account payout for \"Stripe Supported Countries\" (own FAQ) - South "
             "Africa is one of Stripe's supported countries via Stripe's own \"Extended "
@@ -1402,6 +1578,10 @@ PLATFORMS = [
             "and Cape Town. Same evidentiary shape as this site's existing Arc.dev entry."
         ),
         evidence_urls=["https://www.toptal.com/resume/dembe-tshifaro"],
+        pay_bottom_line=(
+            "You set your own hourly rate and Toptal takes no cut of it. There is no "
+            "published figure - it is negotiated individually."
+        ),
         pay_note=(
             "Own FAQ: \"All members of the Toptal network set their own hourly rate\"; "
             "\"Toptal does not take a cut from that.\" No platform-wide figure - it is "
@@ -1526,6 +1706,23 @@ def main():
                 -- must be able to replace unresearched text. Passing None still
                 -- preserves whatever is already there.
                 payment_methods   = COALESCE(NULLIF(?, ''), payment_methods),
+                -- content.md M-1: the plain-language lead above each of these
+                -- two blocks. Supplied value wins, like description; passing
+                -- None leaves whatever is there, so an entry with no lead
+                -- written yet renders exactly as it does today.
+                --
+                -- NOT every block gets one, and the rule is deliberate: a lead
+                -- earns its place only above prose dense enough to need it.
+                -- Where pay_note or payment_methods is already one short plain
+                -- sentence - "PayPal, Payoneer or Bank Transfer; paid monthly
+                -- on a 2nd-15th cycle" - a lead above it just says the same
+                -- thing twice, which is the padding Wellington flags rather
+                -- than a plain-language lead. 27 of an initial 69 were cut on
+                -- that test (source paragraph under 160 characters). Same
+                -- reasoning as the entry block in build_site.py, which only
+                -- gets a lead when a real intake_note exists.
+                pay_bottom_line   = COALESCE(NULLIF(?, ''), pay_bottom_line),
+                money_bottom_line = COALESCE(NULLIF(?, ''), money_bottom_line),
                 evidence_urls     = ?,
                 referral_url      = COALESCE(NULLIF(referral_url, ''), ?),
                 domain            = COALESCE(NULLIF(domain, ''), ?),
@@ -1536,6 +1733,7 @@ def main():
              p["description"], p["sa_quote"], p.get("intake_note"),
              1 if p.get("sa_accepted", 1) else 0,
              1 if p.get("intake_open", 1) else 0, p.get("payment_methods"),
+             p.get("pay_bottom_line"), p.get("money_bottom_line"),
              json.dumps(ev), p["signup_url"], p.get("domain"),
              datetime.now(timezone.utc).isoformat(timespec="seconds"), row[0]))
         updated += 1

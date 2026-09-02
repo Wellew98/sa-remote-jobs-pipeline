@@ -253,6 +253,26 @@ def main():
                 n = db.execute("SELECT COUNT(*) FROM companies").fetchone()[0]
                 print("         rebuilt, %d companies preserved" % n)
 
+    # --- Plain-language pay/money leads (2026-09-01) -----------------------
+    # content.md's M-1: the evidence-first voice that makes the "What it
+    # pays" and "How the money reaches you" blocks trustworthy is also what
+    # makes them dense - Somewhere's own pay_note runs to hedges like "likely
+    # an annual figure mislabelled as monthly - check the listing itself".
+    # "Can a South African join?" and "How hard is it to get in?" don't need
+    # a stored column: their bottom line is derived at build time straight
+    # from sa_accepted/intake_open/difficulty, which is already what gates
+    # what those blocks show, so there is no new fact to get wrong. Pay and
+    # payment-rail text is free-form prose with no such structure to derive
+    # from - it needs an actual compressed sentence, written per company
+    # against its own pay_note/payment_methods, not synthesised from a
+    # template. NULL means "no lead yet"; the block renders exactly as before.
+    if "pay_bottom_line" not in cols(db, "companies"):
+        do("add companies.pay_bottom_line",
+           "ALTER TABLE companies ADD COLUMN pay_bottom_line TEXT")
+    if "money_bottom_line" not in cols(db, "companies"):
+        do("add companies.money_bottom_line",
+           "ALTER TABLE companies ADD COLUMN money_bottom_line TEXT")
+
     # --- A2: the run log --------------------------------------------------
     if "ingest_runs" not in tables(db):
         do("create ingest_runs", """
