@@ -47,7 +47,7 @@ for the page itself.
 
 **The platform-page bet only half-holds.** 86% of Theme E sits in four
 platforms (Cherry Assistant, Somewhere, Upwork, TELUS Digital); the 13
-un-rankable floored platforms (OPEN item 2) earn their keep on-site, not as
+un-rankable floored platforms (OPEN item 1) earn their keep on-site, not as
 a traffic source.
 
 **Two platforms are visibly accelerating** (live-SERP-checked, both rank #1
@@ -68,7 +68,7 @@ rank. **remoterecruitment.co.za holds position 6** there — the operation
 Wellington applied to and found scammy, a live argument for guide 3.
 
 **Winnable and unbuilt — 150+/mo at KD under 30** (33 keywords, 49,000
-combined; rank on last-month, not average — the baseline for OPEN item 5's
+combined; rank on last-month, not average — the baseline for OPEN item 4's
 re-run):
 
 | Keyword | Avg/mo | KD | What exists |
@@ -107,7 +107,7 @@ BreadcrumbList/ItemList) plus **5.1** homepage→category, **5.2** job→guides,
 - **5.3 Company → job-category chips.** 28/117 pages. Somewhere alone spans
   8 categories at 22–115 jobs each.
 - **5.6 Visible breadcrumbs.** JSON-LD coverage is done (numbers in
-  CLAUDE.md item 16); needs CSS in the **site repo**. Rendering isn't
+  CLAUDE.md item 15); needs CSS in the **site repo**. Rendering isn't
   centralised — each page-shape builder repeats its own `breadcrumb_ld()`
   call instead of sharing a helper, the shape that once shipped breadcrumbs
   to only 17/73 pages. Next new page shape should share a helper.
@@ -165,7 +165,7 @@ good 1–6 are. **The fastest realistic traffic is not search.**
 
 ## NOTES ON OPEN ITEMS — the "why" behind the terse ones
 
-**`lastmod` (item 1) — fixed 2026-09-02.** Got wrong twice before that, which
+**`lastmod` — fixed 2026-09-02, folded out of OPEN.** Got wrong twice before that, which
 is the part worth remembering. Until 08-25 every URL carried the build date.
 The 08-25 fix moved it to `jobs.last_seen_at` and looked done — but
 `mark_seen()` stamps that every night a scraper still *sees* a posting listed,
@@ -200,7 +200,7 @@ plain about the value: GSC validates 6 JobPosting items against 1,105 pages
 that emit them, so discovery, not freshness signalling, is what limits this
 site. This was a correctness fix.
 
-**Tier-C long tail / thin-page `noindex` (item 11).** One item, not two. The
+**Tier-C long tail / thin-page `noindex` (item 10).** One item, not two. The
 08-30 audit measured **51 pages** matching `platform_category IS NULL AND
 job_count < 3` — near-empty grids. `noindex` sits on 0/115 live company
 pages; the mechanism already exists at `build_site.py:749` (emits
