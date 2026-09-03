@@ -173,6 +173,18 @@ thing to check.
 - **A network/DNS failure is not evidence a link is dead.** `check_links()`
   separates them and skips the gate if most checks cannot reach any server.
   This is what killed the 2026-08-19 run.
+- **The snapshot's `link_status` is ALWAYS one run behind, so counting
+  never-checked jobs against `curated.sql` over-reports it.** `dump_db.py` runs
+  at `update_pipeline.py:490`; `build_site.py`'s link gate writes its verdicts
+  back at `:512`, *after* the dump. On 09-02 a restore of `origin/main` gave
+  109 published jobs with no link verdict while the same run's own HEALTH line
+  said 62 - and 109 minus the 47 verdicts it wrote is exactly 62. Neither
+  number is wrong; they are measured either side of one write. **Take this
+  figure from the run log** (`gh run view <id> --log | grep "no link verdict"`),
+  not from a query. Related: the health line keys on `link_status IS NULL`, and
+  `link_checked_at` is a different column - check which one a claim was built
+  from before comparing it to a previous figure.
+
 - **A stored `link_status=200` is not proof a link is alive today.** TydeCo's
   "Sr. Accountant" carried a 200 and answered 410 when asked. That is why the
   recheck cycle exists, not just the never-verified backlog.
@@ -373,6 +385,40 @@ thing to check.
   produce a one-line diff. If it doesn't, something regressed and the dump is
   not safe to commit.
 
+- **THREE columns in a row have looked like "when did this change" and been
+  "when did a script last run".** `jobs.last_seen_at` (08-25), then
+  `jobs.content_changed_at` fixed that (09-02) - and the same afternoon, item 8
+  found `companies.verified_at` AND `companies.updated_at` doing it too, both
+  rewritten by `backfill_platforms.py` on every nightly pass. 50 of 1,293
+  sitemap URLs were back on the build date: the 37 platform pages, plus the 13
+  hub pages that aggregate them through `newest()`. **The item-1 fix's own
+  verification could not see it**, because the scratch tree restored a snapshot
+  and never RAN `backfill_platforms.py` - the offending writer was absent from
+  the test. **Before trusting a date column, find its writer and check whether
+  it runs unconditionally; then run it, rebuild, and diff.** The passing test is
+  now: re-run `backfill_platforms.py`, rebuild, sitemap byte-identical.
+  `verified_at` is a hand-written `researched=` date per PLATFORMS entry with a
+  `validate()` gate (it is PUBLISHED on the page, so it is a claim, not
+  bookkeeping); `company_own_lastmod()` takes it by **precedence, not max()** -
+  `max()` would let the clock straight back in, and `updated_at` is still the
+  honest date for the 354 zero-job companies backfill never touches.
+
+- **A researched date must not move when the edit was a deletion.** Somewhere's
+  git-derived date came out 2026-09-02 because the H-2 edit REMOVED a sentence
+  from `sa_quote`. Nothing was re-checked against the source, so the honest date
+  is the previous one (08-24). **Deriving "when did we last verify this" from
+  "when did this field last change" over-reports every editorial pass** - and
+  over-reporting freshness is the exact direction the whole `lastmod` family of
+  bugs errs in.
+
+- **geo.md's proposed wording "[Platform]'s own site" would have been false on
+  10 of 37 pages.** 15 evidence URLs are third-party: Appen cites crowdgen.com,
+  Toloka cites mindrift.ai, TELUS cites a South African jobs aggregator. Shipped
+  as "Checked against these sources on [date]", which is true of all 37 and
+  points at the list directly under it. **Check an audit's suggested copy
+  against the data before shipping it verbatim** - the finding can be right and
+  its wording still wrong.
+
 - **The stylesheet is NOT in the pipeline repo, so grepping `scripts/` for a
   CSS class proves nothing.** `site-output/assets/style.css` is hand-maintained
   in the SITE repo. On 09-02 a grep of `build_site.py` for `.bottom-line`
@@ -478,6 +524,19 @@ thing to check.
   and the bot only touches `data/*` so it cannot conflict with code or docs.
   **Still, prefer not to push while a run is in flight** — `gh run list
   --workflow daily` before you push costs nothing.
+  **And two RUNS must not overlap either - the `--rebase` does not save that
+  case.** 09-02: a dispatched run (14:23-15:19) was still going when the cron
+  fired at 14:58; the cron had checked out `main` before the first run pushed
+  its snapshot, so at 15:53 its rebase hit `CONFLICT (content) in
+  data/curated.sql` and `data/runs.md` and the run went red. Both files are
+  fully regenerated every run (9,507 insertions / 7,619 deletions), so there is
+  nothing for a rebase to merge. Same deceptive shape as the human case - the
+  SITE deployed correctly at 15:53:30, and the only loss was that run's
+  snapshot. **You cannot dodge this by timing the cron:** it is declared
+  `0 11 * * *` but GitHub queues scheduled workflows for hours - real starts
+  29 Aug - 2 Sep were 15:29, 15:09, 17:52, 15:23, 14:58 UTC, a 3-hour spread.
+  `gh run list --workflow daily` for an in-flight run is the only reliable
+  check, and a full run is 45-60 min.
 
 ## 9. Evidence and editorial — where Rules 1, 2 and 6 actually get broken
 

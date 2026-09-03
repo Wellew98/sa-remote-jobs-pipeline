@@ -184,6 +184,20 @@ row was re-processed, since `fix_ray_ai_source_uid.py` clears
 NULL and fall back to `posted_at` → `first_seen_at`: we have no record of them
 changing, and inventing one would be inventing the signal.
 
+**And it was wrong a third time, found 09-02 while shipping item 8.** The job
+URLs were fixed; the 37 platform pages were not, because `company_own_lastmod()`
+max'd `verified_at`/`updated_at` and **both** were clocks — `backfill_platforms.py`
+rewrites them on every nightly pass. That put 50 of 1,293 URLs back on the build
+date (37 platform pages, plus the 13 hubs that aggregate them). It survived the
+item-1 verification because that test restored a snapshot into a scratch tree and
+**never ran the script that does the stamping** — a measurement that could not
+fail. `verified_at` is now hand-written research (`researched=` per PLATFORMS
+entry); `company_own_lastmod()` takes it by *precedence*, not `max()`, so
+`updated_at` still serves the 354 zero-job companies where it is honest (a real
+2026-08-13..08-31 spread) and can never come back for the 37 where it is not. The
+test that would have caught all three failures: **re-run `backfill_platforms.py`
+and rebuild — the sitemap must come back byte-identical.** It does.
+
 Company/category/platform-category pages take the newest date among what they
 list plus that retirement stamp; a company with no jobs (258 of them) reports
 when its own row was last touched instead of falling through to the build
@@ -229,3 +243,4 @@ Wellington on audience/voice/positioning it already answers.
 | 2026-08-31 | Normalise parking (`66fed3d`) — 1,166 of the "1,811" backlog could never drain. `/companies/` retitle and `/outsourcing-to-south-africa/` built. |
 | 2026-09-01 | Housekeeping (CLAUDE.md cut 815→214, this file cut 1,438→~200). `trunc_meta()` fix, entry-level pages relabelled, students guide shipped, five other "unbuilt demand" keywords shelved as one cluster, Lemon.io resolved (excluded), `lastmod` re-confirmed still broken. Verified live as run `33517113733` (link-check retune closed, backlog drained to 0). Evening: `worth_storing()` fix (`9f5cf15`, confirmed on `33530614139`); `BreadcrumbList` shipped (`1695c83`); HireSava closed page-only (`f683075`); content.md H-2/M-1 drafted, **not yet committed** — screenshot still pending. |
 | 2026-09-02 | **`lastmod` fixed** (`jobs.content_changed_at`) — 1,249 of 1,293 URLs on one nightly date → 187 distinct dates, 2 on the build date; confirmed on the live sitemap after run `33604829275`, item folded out of OPEN and the whole queue renumbered. **content.md M-1/H-2/M-2 shipped** — 86 leads across 37 pages, Somewhere's employer pitch quote moved out of the top block, M-2 confirmed a text-extraction artefact rather than a bug. Copy approved by Wellington on a review page before it shipped. |
+| 2026-09-02 | **geo.md finding 2 built and committed** (live on the next rebuild) — "Checked against these sources on [date]" plus `dateModified`, on 37 of 37 floored pages; FAQPage coverage confirmed 37/37 at the same time, which geo.md had flagged as untested. Required making `verified_at` honest first (it was a nightly clock, identical on all 37) and exposed the **third** `lastmod` clock, in `companies.updated_at`. Remaining GEO item: `llms.txt`, deliberately below items 6-7. **Two operational findings the same afternoon:** overlapping runs (`33641721349` dispatched 14:23, cron `33645531618` at 14:58) made the second fail at its snapshot commit — unmergeable conflict in `data/curated.sql`; the site deployed fine, only that snapshot was lost. And the snapshot's `link_status` is always one run stale, because `dump_db.py` precedes `build_site.py`'s link gate. |

@@ -466,6 +466,25 @@ def iso_date(value):
     return m.group(0) if m else None
 
 
+MONTHS = ("January", "February", "March", "April", "May", "June", "July",
+          "August", "September", "October", "November", "December")
+
+
+def long_date(value):
+    """'2026-08-24' -> '24 August 2026', or "" when there is no real date.
+
+    Reads through iso_date(), so a legacy or malformed string renders nothing
+    rather than a guess - this date is published as a verification claim
+    ("Checked against these sources on ..."), and a wrong one is worse than
+    an absent one.
+    """
+    d = iso_date(value)
+    if not d:
+        return ""
+    y, m, day = d.split("-")
+    return "%d %s %s" % (int(day), MONTHS[int(m) - 1], y)
+
+
 # schema.org employmentType is a closed vocabulary; the DB holds free text from
 # a dozen different boards. Anything unmapped omits the field rather than
 # inventing a value.
@@ -2169,6 +2188,27 @@ def build_platform_page(comp, jobs):
     evidence_html = "".join(
         f'<li><a href="{esc(u)}" target="_blank" rel="noopener">{esc(u)}</a></li>' for u in urls)
 
+    # geo.md finding 2: the page's whole value is "this answer was true when we
+    # checked", and nothing on it said when. companies.verified_at now carries
+    # the hand-written research date from backfill_platforms.py (it used to be
+    # stamped with today on every nightly run, which is why this could not be
+    # published before).
+    #
+    # NOT "[Platform]'s own site", which is what geo.md proposed: 15 of the
+    # evidence URLs across 10 platforms are not on the platform's own domain -
+    # Appen cites crowdgen.com, Toloka cites mindrift.ai, TELUS cites a South
+    # African jobs aggregator. "These sources" is true of all 37 and points at
+    # the list directly below it.
+    # <time datetime> as well as the prose: this is the one date on the page an
+    # answer engine most wants machine-readable, and .floor-label is uppercase
+    # mono - fine for "CHECKED AGAINST", shouty across a whole sentence - so the
+    # date renders normal-case via .floor-label time in the site repo's CSS.
+    checked_iso = iso_date(col(comp, "verified_at"))
+    checked_on = long_date(col(comp, "verified_at"))
+    checked_label = (
+        f'Checked against these sources on <time datetime="{checked_iso}">{checked_on}</time>'
+        if checked_on else "Checked against")
+
     entry, rest = sort_entry_first(jobs)
 
     # Observed pay, only where a researched note has not already said it
@@ -2312,7 +2352,7 @@ does not mean an empty board there.</p>
 <h2>Can a South African join?</h2>
 {elig_bl}
 {sa_quote and f'<blockquote class="floor-quote">{esc(sa_quote)}</blockquote>' or ''}
-{evidence_html and f'<p class="floor-label">Checked against</p><ul class="floor-links">{evidence_html}</ul>' or '<p>Evidence pending verification.</p>'}
+{evidence_html and f'<p class="floor-label">{checked_label}</p><ul class="floor-links">{evidence_html}</ul>' or '<p>Evidence pending verification.</p>'}
 </div>
 
 <div class="floor-block" id="pay">
@@ -2366,7 +2406,11 @@ does not mean an empty board there.</p>
         faq.append(("How do you get paid by " + (comp["name"] or "") + "?", payment))
     if diff_note:
         faq.append(("How hard is it to get into " + (comp["name"] or "") + "?", diff_note))
-    faq_ld = ld_script({
+    # dateModified carries the same date the visible line shows, from the same
+    # variable - an answer engine weighting recency on a time-sensitive
+    # eligibility claim reads this, and it must not be able to disagree with
+    # what the reader sees. Omitted entirely when there is no real date.
+    faq_payload = {
         "@context": "https://schema.org",
         "@type": "FAQPage",
         "mainEntity": [
@@ -2374,7 +2418,10 @@ does not mean an empty board there.</p>
              "acceptedAnswer": {"@type": "Answer", "text": a}}
             for q, a in faq
         ],
-    })
+    }
+    if iso_date(col(comp, "verified_at")):
+        faq_payload["dateModified"] = iso_date(col(comp, "verified_at"))
+    faq_ld = ld_script(faq_payload)
 
     return page(f"{comp['name']} — Remote Jobs for South Africans | SA Remote Jobs",
                 meta, f"/companies/{slug}/", body,
@@ -3546,11 +3593,27 @@ def main():
         real = [d for d in dates if d]
         return max(real) if real else build_date
     def company_own_lastmod(comp):
-        # When this company's own row was last touched - the date for a page
-        # whose content is the researched floor rather than a job feed.
-        return newest([iso_date(col(comp, "verified_at")),
-                       iso_date(col(comp, "open_roles_checked_at")),
-                       iso_date(col(comp, "updated_at"))])
+        # When this company's own researched content was last checked - the
+        # date for a page whose content is the floor rather than a job feed.
+        #
+        # THIS USED TO max() OVER updated_at AND WAS THE lastmod BUG ONE TABLE
+        # OVER: backfill_platforms.py stamps updated_at with datetime.now() on
+        # every nightly pass, so all 37 platform pages claimed the build date
+        # and the 13 hubs that aggregate them inherited it - 50 of 1,293 URLs.
+        # It escaped the item-1 verification because that test restored a
+        # snapshot into a scratch tree and never RAN the stamping script.
+        #
+        # PRECEDENCE, NOT max(). updated_at is still honest for the 354
+        # zero-job companies backfill never touches (measured on the snapshot:
+        # a real 2026-08-13..08-31 spread) and is the only date they have. It
+        # lies only on the 37 rows backfill rewrites - which are exactly the
+        # rows that now carry a hand-written verified_at. So verified_at wins
+        # outright where it exists; max() would take the clock straight back.
+        # open_roles_checked_at is NULL on all 37 today, kept because it is
+        # the right column the day something starts writing it.
+        return (iso_date(col(comp, "verified_at"))
+                or iso_date(col(comp, "open_roles_checked_at"))
+                or iso_date(col(comp, "updated_at")))
     company_lastmod = {
         comp["slug"]: newest([job_lastmods[j["id"]] for j in jobs
                               if j["company_slug"] == comp["slug"]]

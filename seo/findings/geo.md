@@ -140,7 +140,27 @@ Tools, Facebook groups) — those move the traffic number; llms.txt does not.
    **Severity: Medium. Effort: Low — truncate on a word boundary and append "…", or
    hand-cap the source string to ≤155 characters before it's ever written to these three tags.**
 
-2. **No visible freshness or authorship signal on the platform pages themselves.** Direct
+2. **No visible freshness or authorship signal on the platform pages themselves.**
+**RESOLVED 2026-09-02**, on 37 of 37 floored pages: an eligibility-block line
+reading `Checked against these sources on <time datetime="2026-08-22">22 August
+2026</time>`, plus `dateModified` on the FAQPage JSON-LD, built from the same
+variable so the two can never disagree (checked: 0 mismatches across 37).
+Three corrections to this finding as written:
+  - The date this proposed reusing did not exist. `companies.verified_at` was
+    stamped with *today* by `backfill_platforms.py` on every nightly run, so all
+    37 rows always carried one identical date - publishing it would have claimed
+    a re-verification of all 37 platforms every night. It is now a hand-written
+    `researched=` date per PLATFORMS entry, gated by `validate()` and seeded from
+    the file's git history (7 real dates spanning 20 Aug - 1 Sep).
+    `open_roles_checked_at`, the other field named here, is NULL on all 37 and
+    has no writer at all.
+  - The suggested wording "[Platform]'s own site" would be false on 10 of the 37:
+    15 evidence URLs are third-party (Appen cites crowdgen.com, Toloka cites
+    mindrift.ai, TELUS cites a South African jobs aggregator). "These sources" is
+    true of all 37.
+  - Fixing the same clock in `companies.updated_at` removed 50 of 1,293 sitemap
+    URLs from the build date - a regression this audit did not look for.
+ Direct
    grep of the rendered HTML for `dateModified`, `datePublished`, byline/author markup, or a
    visible "last verified" sentence returned nothing structured — only the bare word
    "verified" appearing once in body copy, not tied to a date. For a page whose entire value
@@ -168,6 +188,12 @@ Tools, Facebook groups) — those move the traffic number; llms.txt does not.
    rather than needing a model to summarize a longer block itself.
    **Severity: Low. Effort: Medium** (36 pages, editorial pass, must preserve the sourced
    quotes verbatim per Rule 1 — this is a trim/reorder task, not a rewrite of claims).
+
+**ANSWERED 2026-09-02, by the coverage grep this paragraph asks for:** 37 of 37
+floored pages emit FAQPage, and exactly 37 of 117 built company pages do - the
+count matches the floored count, so coverage is uniform and the pre-floor
+builder is correctly emitting none. All 37 parse as valid JSON-LD and all 37
+now carry `dateModified`.
 
 **Not evaluated this pass, flagged as untested:** whether the FAQPage schema and question
 headings are present on all 36 floored platform pages or only some — I confirmed Prolific

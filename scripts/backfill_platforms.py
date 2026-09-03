@@ -1,6 +1,7 @@
 """
 backfill_platforms.py - populates the platform-directory fields on `companies`:
-platform_category, difficulty, pay_note, signup_url, verified_at (plus
+platform_category, difficulty, pay_note, signup_url, verified_at (from each
+entry's hand-written `researched` date, never from the clock; plus
 description / payment_methods / evidence_urls where researched).
 
 Same closed-list pattern as backfill_tier.py: an explicit slug list, idempotent,
@@ -46,6 +47,7 @@ CATEGORY_FREELANCE = "freelance-marketplaces"
 PLATFORMS = [
     dict(
         slug="assist-world", name="Assist World",
+        researched="2026-08-24",
         platform_category=CATEGORY_AGENCIES,
         domain="assistworld.com",
         difficulty="medium",
@@ -89,6 +91,11 @@ PLATFORMS = [
     ),
     dict(
         slug="somewhere", name="Somewhere",
+        # 2026-08-24, not 2026-09-02. The 09-02 edit REMOVED the employer-facing
+        # second sentence from sa_quote (content.md H-2); it re-checked nothing.
+        # Deleting text is not re-verification, and dating it today would
+        # overstate freshness in exactly the direction this column used to lie.
+        researched="2026-08-24",
         platform_category=CATEGORY_AGENCIES,
         domain="somewhere.com",
         difficulty="medium",
@@ -166,6 +173,7 @@ PLATFORMS = [
     # stands on the platform's own words instead.
     dict(
         slug="micro1", name="Micro1",
+        researched="2026-08-22",
         platform_category=CATEGORY_AI_TRAINING,
         domain="micro1.ai",
         difficulty="medium",
@@ -229,6 +237,7 @@ PLATFORMS = [
     ),
     dict(
         slug="mercor", name="Mercor",
+        researched="2026-08-22",
         platform_category=CATEGORY_AI_TRAINING,
         domain="mercor.com",
         # Wellington's call, 2026-08-22, and the listings bear it out: the open
@@ -300,6 +309,7 @@ PLATFORMS = [
     ),
     dict(
         slug="afterquery", name="AfterQuery",
+        researched="2026-08-22",
         platform_category=CATEGORY_AI_TRAINING,
         domain="afterquery.com",
         # Credential checks, an interview and an assessment - but no AI
@@ -365,6 +375,7 @@ PLATFORMS = [
     ),
     dict(
         slug="prolific", name="Prolific",
+        researched="2026-08-22",
         platform_category=CATEGORY_AI_TRAINING,
         domain="prolific.com",
         # Not hard because the work is hard - the tasks are surveys and
@@ -456,6 +467,7 @@ PLATFORMS = [
     # UPDATE). Everything else in this list leaves kind/tier alone.
     dict(
         slug="respondent", name="Respondent",
+        researched="2026-08-24",
         platform_category=CATEGORY_TESTING,
         domain="respondent.io", kind="platform", tier="B",
         difficulty="medium",
@@ -492,6 +504,7 @@ PLATFORMS = [
     ),
     dict(
         slug="testbirds", name="Testbirds",
+        researched="2026-08-24",
         platform_category=CATEGORY_TESTING,
         domain="testbirds.com", kind="platform", tier="B",
         difficulty="easy",
@@ -525,6 +538,7 @@ PLATFORMS = [
     ),
     dict(
         slug="way-with-words", name="Way With Words",
+        researched="2026-08-24",
         platform_category=CATEGORY_TRANSCRIPTION,
         domain="waywithwords.net", kind="platform", tier="B",
         difficulty="hard",
@@ -567,6 +581,7 @@ PLATFORMS = [
     ),
     dict(
         slug="appen", name="Appen",
+        researched="2026-08-24",
         platform_category=CATEGORY_MICROTASK,
         domain="crowdgen.com", kind="platform", tier="B",
         difficulty="easy",
@@ -598,6 +613,7 @@ PLATFORMS = [
     ),
     dict(
         slug="telus-digital", name="TELUS Digital",
+        researched="2026-08-24",
         platform_category=CATEGORY_MICROTASK,
         domain="telusdigital.com", kind="platform", tier="B",
         difficulty="medium",
@@ -643,6 +659,7 @@ PLATFORMS = [
     ),
     dict(
         slug="arc-dev", name="Arc.dev",
+        researched="2026-08-24",
         platform_category=CATEGORY_DEVELOPER,
         domain="arc.dev", kind="platform", tier="B",
         difficulty="medium",
@@ -693,6 +710,7 @@ PLATFORMS = [
     ),
     dict(
         slug="superprof", name="Superprof",
+        researched="2026-08-24",
         platform_category=CATEGORY_TUTORING,
         domain="superprof.co.za", kind="platform", tier="B",
         difficulty="easy",
@@ -738,6 +756,7 @@ PLATFORMS = [
     ),
     dict(
         slug="upwork", name="Upwork",
+        researched="2026-08-24",
         platform_category=CATEGORY_FREELANCE,
         domain="upwork.com", kind="platform", tier="B",
         difficulty="medium",
@@ -801,6 +820,7 @@ PLATFORMS = [
     # fact that SA is never named by name is stated rather than papered over.
     dict(
         slug="remoexperts", name="RemoExperts",
+        researched="2026-08-27",
         platform_category=CATEGORY_AI_TRAINING,
         domain="rex.zone", kind="platform", tier="B",
         difficulty="medium",
@@ -858,6 +878,7 @@ PLATFORMS = [
     # only; South Africa is not among them.
     dict(
         slug="braintrust", name="Braintrust",
+        researched="2026-08-26",
         platform_category=CATEGORY_AI_TRAINING,
         domain="usebraintrust.com", kind="platform", tier="B",
         difficulty="medium",
@@ -915,6 +936,7 @@ PLATFORMS = [
     # inventing a range.
     dict(
         slug="turing", name="Turing",
+        researched="2026-08-26",
         platform_category=CATEGORY_DEVELOPER,
         domain="turing.com", kind="platform", tier="B",
         difficulty="hard",
@@ -978,6 +1000,7 @@ PLATFORMS = [
     # postings did NOT include South Africa - hence "hard", not an open door.
     dict(
         slug="sme-careers", name="SME Careers",
+        researched="2026-08-28",
         platform_category=CATEGORY_AI_TRAINING,
         domain="sme.careers", kind="platform", tier="B",
         difficulty="hard",
@@ -1036,6 +1059,7 @@ PLATFORMS = [
     # below, which is why it is NOT in this batch).
     dict(
         slug="virtuhire", name="VirtuHire",
+        researched="2026-08-28",
         platform_category=CATEGORY_AGENCIES,
         domain="virtuhire.com", kind="agency", tier="A",
         difficulty="medium",
@@ -1072,6 +1096,7 @@ PLATFORMS = [
     ),
     dict(
         slug="hire-hangar", name="Hire Hangar",
+        researched="2026-08-28",
         platform_category=CATEGORY_AGENCIES,
         domain="hirehangar.com", kind="agency", tier="A",
         difficulty="medium",
@@ -1097,6 +1122,7 @@ PLATFORMS = [
     ),
     dict(
         slug="cherry-assistant", name="Cherry Assistant",
+        researched="2026-08-28",
         platform_category=CATEGORY_AGENCIES,
         domain="cherryassistant.com", kind="agency", tier="A",
         difficulty="easy",
@@ -1134,6 +1160,7 @@ PLATFORMS = [
     ),
     dict(
         slug="hire-overseas", name="Hire Overseas",
+        researched="2026-08-28",
         platform_category=CATEGORY_AGENCIES,
         domain="hireoverseas.com", kind="agency", tier="A",
         difficulty="medium",
@@ -1155,6 +1182,7 @@ PLATFORMS = [
     ),
     dict(
         slug="remote-raven", name="Remote Raven",
+        researched="2026-08-28",
         platform_category=CATEGORY_AGENCIES,
         domain="hireremoteraven.com", kind="agency", tier="C",
         difficulty="medium",
@@ -1199,6 +1227,7 @@ PLATFORMS = [
     ),
     dict(
         slug="ray-ai", name="RAY AI",
+        researched="2026-08-28",
         platform_category=CATEGORY_AGENCIES,
         domain="getray.ai", kind="agency", tier="A",
         difficulty="medium",
@@ -1225,6 +1254,7 @@ PLATFORMS = [
     ),
     dict(
         slug="globaltize", name="Globaltize",
+        researched="2026-08-28",
         platform_category=CATEGORY_AGENCIES,
         domain="globaltize.com", kind="agency", tier="A",
         difficulty="medium",
@@ -1270,6 +1300,7 @@ PLATFORMS = [
     # session record, not repeated here. None of these had a company row yet.
     dict(
         slug="usertesting", name="UserTesting",
+        researched="2026-08-28",
         platform_category=CATEGORY_TESTING,
         domain="usertesting.com", kind="platform", tier="B",
         difficulty="easy",
@@ -1308,6 +1339,7 @@ PLATFORMS = [
     ),
     dict(
         slug="toloka", name="Toloka (now Mindrift)",
+        researched="2026-08-28",
         platform_category=CATEGORY_MICROTASK,
         domain="toloka.ai", kind="platform", tier="B",
         difficulty="easy",
@@ -1355,6 +1387,7 @@ PLATFORMS = [
     ),
     dict(
         slug="transcribeme", name="TranscribeMe",
+        researched="2026-08-28",
         platform_category=CATEGORY_TRANSCRIPTION,
         domain="transcribeme.com", kind="platform", tier="B",
         difficulty="easy",
@@ -1379,6 +1412,7 @@ PLATFORMS = [
     ),
     dict(
         slug="preply", name="Preply",
+        researched="2026-08-28",
         platform_category=CATEGORY_TUTORING,
         domain="preply.com", kind="platform", tier="B",
         difficulty="easy",
@@ -1402,6 +1436,7 @@ PLATFORMS = [
     ),
     dict(
         slug="italki", name="italki",
+        researched="2026-08-28",
         platform_category=CATEGORY_TUTORING,
         domain="italki.com", kind="platform", tier="B",
         difficulty="easy",
@@ -1423,6 +1458,7 @@ PLATFORMS = [
     ),
     dict(
         slug="cambly", name="Cambly",
+        researched="2026-08-28",
         platform_category=CATEGORY_TUTORING,
         domain="cambly.com", kind="platform", tier="B",
         difficulty="easy",
@@ -1448,6 +1484,7 @@ PLATFORMS = [
     ),
     dict(
         slug="amazingtalker", name="AmazingTalker",
+        researched="2026-08-28",
         platform_category=CATEGORY_TUTORING,
         domain="amazingtalker.com", kind="platform", tier="B",
         difficulty="medium",
@@ -1476,6 +1513,7 @@ PLATFORMS = [
     ),
     dict(
         slug="verbling", name="Verbling",
+        researched="2026-08-28",
         platform_category=CATEGORY_TUTORING,
         domain="verbling.com", kind="platform", tier="B",
         difficulty="medium",
@@ -1496,6 +1534,7 @@ PLATFORMS = [
     ),
     dict(
         slug="contra", name="Contra",
+        researched="2026-08-28",
         platform_category=CATEGORY_FREELANCE,
         domain="contra.com", kind="platform", tier="B",
         difficulty="medium",
@@ -1527,6 +1566,7 @@ PLATFORMS = [
     ),
     dict(
         slug="malt", name="Malt",
+        researched="2026-08-28",
         platform_category=CATEGORY_FREELANCE,
         domain="malt.com", kind="platform", tier="B",
         difficulty="medium",
@@ -1562,6 +1602,7 @@ PLATFORMS = [
     ),
     dict(
         slug="toptal", name="Toptal",
+        researched="2026-08-28",
         platform_category=CATEGORY_DEVELOPER,
         domain="toptal.com", kind="platform", tier="B",
         difficulty="hard",
@@ -1607,6 +1648,21 @@ def validate():
             problems.append(f"{p['slug']}: bad difficulty {p.get('difficulty')!r}")
         if not (p.get("evidence_urls") or []):
             problems.append(f"{p['slug']}: no evidence_urls - RULE 1 needs a source URL")
+        # `researched` is published on the page ("Checked against these sources
+        # on <date>"), so it is a claim, not bookkeeping - it gets the same hard
+        # gate as the quote it dates. A missing one used to be invisible because
+        # verified_at was stamped with today's date on every run.
+        r = (p.get("researched") or "").strip()
+        if not r:
+            problems.append(f"{p['slug']}: no researched date - the page publishes it")
+        else:
+            try:
+                d = datetime.strptime(r, "%Y-%m-%d").date()
+            except ValueError:
+                problems.append(f"{p['slug']}: researched {r!r} is not YYYY-MM-DD")
+            else:
+                if d > datetime.now(timezone.utc).date():
+                    problems.append(f"{p['slug']}: researched {r} is in the future")
     return problems
 
 
@@ -1629,7 +1685,12 @@ def main():
         print(f"FAIL: companies table is missing {missing}. Run the schema migration first.")
         sys.exit(1)
 
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    # `now` is deliberately NOT used for verified_at any more. This script runs
+    # on every nightly pipeline pass, so stamping today on all 36 rows made
+    # verified_at a "when did backfill last run" clock, identical across every
+    # platform and always yesterday-or-today - the jobs.last_seen_at mistake,
+    # one table over, and this one is PUBLISHED on the page. The honest date is
+    # per entry, hand-written beside the research it dates: p["researched"].
     now_iso = datetime.now(timezone.utc).isoformat(timespec="seconds")
     updated = inserted = 0
     for p in PLATFORMS:
@@ -1684,6 +1745,11 @@ def main():
                 difficulty        = ?,
                 pay_note          = ?,
                 signup_url        = ?,
+                -- The date the entry above was last checked against its
+                -- sources, written by hand beside that research - NOT a
+                -- timestamp of this run. build_site.py publishes it verbatim
+                -- as "Checked against these sources on <date>", so a generated
+                -- value here is a false claim on the page. validate() gates it.
                 verified_at       = ?,
                 description       = COALESCE(NULLIF(?, ''), description),
                 sa_quote          = ?,
@@ -1729,7 +1795,8 @@ def main():
                 updated_at        = ?
             WHERE id = ?""",
             (p.get("kind"), p.get("tier"),
-             p["platform_category"], p["difficulty"], p["pay_note"], p["signup_url"], now,
+             p["platform_category"], p["difficulty"], p["pay_note"], p["signup_url"],
+             p["researched"],
              p["description"], p["sa_quote"], p.get("intake_note"),
              1 if p.get("sa_accepted", 1) else 0,
              1 if p.get("intake_open", 1) else 0, p.get("payment_methods"),
