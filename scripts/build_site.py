@@ -577,6 +577,47 @@ def itemlist_ld(name, items):
     })
 
 
+def faq_block(faqs, heading=None, level=2):
+    """(visible_html, faqpage_jsonld) from ONE list of (question, answer).
+
+    One list feeds both renderings. Questions and answers are plain text:
+    esc()'d into the page and passed verbatim into the JSON-LD, so the rich
+    result and the visible page can never disagree. A second hand-written
+    copy for the schema is the shape that lets prose drift away from the data
+    it claims to describe.
+
+    ("", "") for an empty list - a post with no FAQ emits no empty heading and
+    no FAQPage claiming zero questions."""
+    faqs = list(faqs or [])
+    if not faqs:
+        return "", ""
+    hq = "h%d" % level
+    hh = "h%d" % (level - 1)
+    parts = []
+    if heading:
+        # Its own class, not just a tag level: the heading has to outrank
+        # the questions visually whether it sits above h2s (/faq/) or h3s
+        # (a guide), and tag-level sizing alone rendered it smaller than
+        # the questions underneath it.
+        parts.append('<%s class="faq-block__title">%s</%s>'
+                     % (hh, esc(heading), hh))
+    for q, a in faqs:
+        parts.append("<%s>%s</%s>" % (hq, esc(q), hq))
+        parts.append("<p>%s</p>" % esc(a))
+    html = '<div class="faq-block">' + "".join(parts) + '</div>'
+    ld = ld_script({
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+            {"@type": "Question", "name": q,
+             "acceptedAnswer": {"@type": "Answer", "text": a}}
+            for q, a in faqs
+        ],
+    })
+    return html, ld
+
+
+
 def company_crumbs(comp):
     """Breadcrumb (name, path) pairs for ANY company page - floored or not.
 
@@ -1455,8 +1496,7 @@ def build_home(jobs, companies, categories, guide_posts):
 <span class="eyebrow">Checked against primary sources</span>
 <h1>Remote work that actually takes South Africans</h1>
 <p>Platforms and agencies checked one by one against their own sites &mdash; who they take, what they pay, and how the money reaches you.</p>
-<div class="hero__cta"><a href="{PLATFORM_BROWSE[0]}" class="btn btn--primary btn--lg">Start with the {verified_count} verified platforms &rarr;</a>
-<a href="/about/" class="btn btn--ghost btn--lg">How this works</a></div>
+<div class="hero__cta"><a href="{PLATFORM_BROWSE[0]}" class="btn btn--primary btn--lg">Start with the {verified_count} verified platforms &rarr;</a></div>
 </div>
 <div class="hero__record"><h2>On the record today</h2>
 <div class="rec-row rec-row--verified"><span>Verified platforms</span><strong>{verified_count}</strong></div>
@@ -1595,6 +1635,46 @@ def format_posting(text):
         para.append(line)
     flush_items(); flush_para()
     return "".join(out)
+
+
+def guide_lastmod(post):
+    """The honest lastmod for a guide URL: when it was last checked, else
+    when it was published.
+
+    Until 2026-09-06 this was the publish date and nothing else, so editing a
+    body moved no date anywhere and a crawler had no reason to come back.
+    Precedence, never max() and never the build clock - the same rule
+    company_own_lastmod() follows, for the same reason."""
+    return iso_date(post.get("updated")) or iso_date(post["date"])
+
+
+GUIDE_LINKS_MAX = 3
+
+
+def related_guides_for(guide_posts, platform_category, limit=GUIDE_LINKS_MAX):
+    """Up to `limit` guides for a job page, most specific first.
+
+    The selection used to be every guide with topic == "general", unbounded.
+    That was three links against four posts and read fine; against a finished
+    guides section it is twenty-odd links stapled to the bottom of all ~1,100
+    job pages, which is a worse page for a reader and a diluted internal-link
+    signal for a crawler. A guide written for this company's own platform
+    kind comes first, then the general ones, newest first within each because
+    get_posts() already sorts that way - so the choice is deterministic and
+    the same job page does not reshuffle its links between builds."""
+    cat = (platform_category or "").strip()
+    ordered = ([g for g in guide_posts if cat and g.get("topic") == cat]
+               + [g for g in guide_posts if g.get("topic") == "general"])
+    out, seen = [], set()
+    for g in ordered:
+        if g["slug"] in seen:
+            continue
+        seen.add(g["slug"])
+        out.append(g)
+        if len(out) >= limit:
+            break
+    return out
+
 
 
 def build_job_page(j, siblings=(), guide_posts=()):
@@ -1757,9 +1837,7 @@ Employers change eligibility without notice &mdash; the employer&rsquo;s page is
     # every job page; a company's own platform_category additionally surfaces
     # the guide written for that platform kind (so far just ai-training).
     company_platform_category = col(j, "company_platform_category") or ""
-    related_guides = [g for g in guide_posts
-                      if g.get("topic") == "general"
-                      or (company_platform_category and g.get("topic") == company_platform_category)]
+    related_guides = related_guides_for(guide_posts, company_platform_category)
     guides_html = ""
     if related_guides:
         items = "".join(f'<li><a href="/guides/{g["slug"]}/">{esc(g["title"])}</a></li>'
@@ -2941,6 +3019,166 @@ def build_about():
 </div></div></section>"""
     return page("About SA Remote Jobs", "SA Remote Jobs connects South Africans with verified remote work paying foreign currency. No paywall, no sign-up.", "/about/", body)
 
+# The visible FAQ and its FAQPage schema are generated from THIS ONE list.
+# Answers are plain text, never HTML: they are esc()'d into the page and
+# passed verbatim into the JSON-LD, so the two can never disagree. Keeping a
+# second hand-written copy for the schema is the shape that let a guide's
+# prose drift away from the data it claimed to describe.
+#
+# Every answer here is checked against what the pipeline actually does. Note
+# in particular that this page does NOT repeat the /about/ claim that every
+# apply link is checked before publishing - the link gate is budgeted and
+# cannot promise that, which is why the footer was reworded in August.
+SITE_FAQ = [
+    ("What is SA Remote Jobs?",
+     "A directory of platforms and companies a South African can join to get "
+     "remote work paid in foreign currency. Each platform has its own page "
+     "explaining who it accepts, what it pays and how you get paid — whether "
+     "or not it has roles open today."),
+    ("Does it cost anything?",
+     "No. There is no paywall, no account to create and no mailing list. You "
+     "can use every page on this site without giving us anything."),
+    ("Do I apply through this site?",
+     "No. Every apply button sends you to the employer's or platform's own "
+     "page, and you apply there. We never handle your CV, your details or "
+     "your application."),
+    ("How do you decide a platform accepts South Africans?",
+     "A platform is only listed as accepting South Africans when we can point "
+     "to a published statement saying so, quoted word for word from the "
+     "source. We do not guess from a job title, and we do not infer it from "
+     "the word “remote” — most global boards say “remote” and mean the US or "
+     "EU. Platform pages show the sources we checked and the date we checked "
+     "them."),
+    ("Do all these jobs pay in foreign currency?",
+     "Most do, and that is the point of the site. Some pay in rands, and we "
+     "list those too when the work is genuinely remote and open to South "
+     "Africans — a good rand-paying remote job is still a good job. Each page "
+     "tells you which it is."),
+    ("How often is this updated?",
+     "The site rebuilds every night. New listings are picked up, apply links "
+     "are re-checked, and dead ones are retired. Anything we have not seen on "
+     "its source for %d days comes down automatically." % JOB_MAX_AGE_DAYS),
+    ("Why does a platform page show no open roles?",
+     "Because platform pages are not job ads. Most of these platforms let you "
+     "sign up and build a profile whenever you like, then match you to work "
+     "as it comes in. The page tells you how to join and what to expect; open "
+     "roles, where they exist, are a bonus on top."),
+    ("Do you vet the employers?",
+     "No, and we would rather say so plainly. What we verify is narrower: "
+     "that a source published something saying South Africans are eligible, "
+     "and that the apply link was working. We do not audit companies, confirm "
+     "they pay on time, or guarantee that a listing is still open. Do your "
+     "own checks before handing over documents or starting work."),
+    ("How do you make money?",
+     "Some outbound links carry a referral code, which may earn us a "
+     "commission if you sign up. It costs you nothing and never changes what "
+     "we list or how we rank it — a platform cannot pay to appear here, and we "
+     "do not take a cut of anything you earn."),
+    ("Something is wrong — a dead link, or a platform that no longer takes "
+     "South Africans.",
+     "Tell us at hello@saremotejobs.co.za and we will fix or remove it. "
+     "Corrections from people who actually applied are the most useful thing "
+     "we get."),
+]
+
+
+def build_faq():
+    # The same renderer the guides use, so the site has ONE FAQPage
+    # implementation rather than two that can drift apart.
+    blocks, ld = faq_block(SITE_FAQ, level=2)
+    body = ('<section class="section"><div class="container">'
+            '<div class="prose" style="max-width:800px">'
+            '<h1 style="font-size:2rem">Frequently asked questions</h1>'
+            '%s</div></div></section>' % blocks)
+    return page(
+        "FAQ | SA Remote Jobs",
+        "How SA Remote Jobs verifies which platforms accept South Africans, "
+        "what it costs (nothing), and how listings are kept current.",
+        "/faq/", body, extra=ld)
+
+
+def build_terms():
+    body = """<section class="section"><div class="container"><div class="prose" style="max-width:800px">
+<h1 style="font-size:2rem">Terms &amp; Conditions</h1>
+<p class="job-fineprint">Last updated 6 September 2026</p>
+<p>By using saremotejobs.co.za you agree to what follows. If you do not, please do not use the site.</p>
+<h2 style="font-size:1.15rem">What this site is</h2>
+<p>SA Remote Jobs is a directory. We collect and organise publicly available information about platforms and companies that hire remotely and accept South Africans. We are not an employer, a recruiter, an agency or your representative, and we are not party to any agreement you enter into with a platform or employer.</p>
+<h2 style="font-size:1.15rem">Free to use</h2>
+<p>The site is free for job seekers, provided as-is, with no guarantee that it will be available or uninterrupted. We may change, add or remove any part of it at any time.</p>
+<h2 style="font-size:1.15rem">Accuracy</h2>
+<p>We work from what platforms and employers publish, and we quote their eligibility statements rather than paraphrase them. Even so, information goes out of date: a platform can close to South Africans, change its rates, or take a role down without telling anyone. We do not warrant that anything here is current, complete or correct, and you should confirm the details on the platform's own site before relying on them.</p>
+<h2 style="font-size:1.15rem">No guarantee of work</h2>
+<p>Nothing here is an offer of employment or a promise that you will be accepted, hired or paid. Listing a platform is not an endorsement of it.</p>
+<h2 style="font-size:1.15rem">Referral links</h2>
+<p>Some outbound links carry a referral code that may earn us a commission if you sign up. This costs you nothing, and it does not influence what we list, what we say about it, or the order things appear in. Payment cannot buy a listing on this site.</p>
+<h2 style="font-size:1.15rem">Using our content</h2>
+<p>The writing, research, structure and design of this site belong to us. You are welcome to link to any page. You may not copy the site or scrape it wholesale to rebuild it elsewhere. Job details and company information originate with the employers and platforms concerned and belong to them.</p>
+<h2 style="font-size:1.15rem">Acceptable use</h2>
+<p>Do not attempt to disrupt the site, break into it, or hammer it with automated requests.</p>
+<h2 style="font-size:1.15rem">Liability</h2>
+<p>To the extent the law allows, we are not liable for any loss arising from your use of this site or from your dealings with any platform or employer found through it &mdash; including lost income, unpaid work, or information you choose to give a third party.</p>
+<h2 style="font-size:1.15rem">Governing law</h2>
+<p>These terms are governed by the laws of the Republic of South Africa.</p>
+<h2 style="font-size:1.15rem">Contact</h2>
+<p><a href="mailto:hello@saremotejobs.co.za">hello@saremotejobs.co.za</a></p>
+</div></div></section>"""
+    return page(
+        "Terms & Conditions | SA Remote Jobs",
+        "The terms covering use of SA Remote Jobs: what the directory is, what "
+        "it does not promise, and how referral links work.",
+        "/terms/", body)
+
+
+def build_disclaimer():
+    body = """<section class="section"><div class="container"><div class="prose" style="max-width:800px">
+<h1 style="font-size:2rem">Disclaimer</h1>
+<p class="job-fineprint">Last updated 6 September 2026</p>
+<h2 style="font-size:1.15rem">We do not vet employers</h2>
+<p>We verify a narrow thing: that a platform or employer has published a statement indicating South Africans are eligible, and that the apply link worked when we last checked it. We do not investigate whether a company treats people well, pays on time, or is what it claims to be. Listing here is not a character reference.</p>
+<h2 style="font-size:1.15rem">Check before you commit</h2>
+<p>Before sending identity documents, signing anything, or starting unpaid work, look the company up independently. Search its name alongside words like &ldquo;review&rdquo; and &ldquo;scam&rdquo;, find out where it is registered, and see whether anyone else has worked for it.</p>
+<h2 style="font-size:1.15rem">Money going the wrong way</h2>
+<p>Be careful with anyone who wants money from you before you have earned any. A fee to be considered, to be &ldquo;verified&rdquo;, to receive training you did not ask for, or to release wages you have already worked for is the clearest warning sign there is.</p>
+<p>A platform taking a percentage of what you have already been paid is a different thing and is entirely ordinary &mdash; that is how most freelance marketplaces work. Some legitimate platforms also sell credits to bid on work. The distinction that matters is whether money leaves your pocket before any work has come in.</p>
+<h2 style="font-size:1.15rem">Pay figures</h2>
+<p>Rates shown here are what the platform or employer published at the time we recorded them. They are not offers, they are frequently ranges, and actual pay depends on the work, your experience and the client. Currency conversions move daily. Treat every figure as an indication, not a promise.</p>
+<h2 style="font-size:1.15rem">Eligibility can change</h2>
+<p>A platform open to South Africans today can close tomorrow, often without an announcement. Our platform pages show the date we last checked and the sources we checked against, so you can see how fresh that finding is and confirm it yourself.</p>
+<h2 style="font-size:1.15rem">Not professional advice</h2>
+<p>Nothing on this site is legal, financial, tax or immigration advice. Working for a foreign company from South Africa has tax and regulatory implications, and how you are classified &mdash; employee, contractor, freelancer &mdash; affects them. Speak to a qualified professional about your own situation.</p>
+<h2 style="font-size:1.15rem">Referral links</h2>
+<p>Some outbound links carry a referral code that may earn us a commission at no cost to you. It does not affect what we list or what we say about it.</p>
+<h2 style="font-size:1.15rem">Report a problem</h2>
+<p>If something here is wrong, or a platform has treated you badly, tell us at <a href="mailto:hello@saremotejobs.co.za">hello@saremotejobs.co.za</a>. We would rather remove a listing than leave a bad one up.</p>
+</div></div></section>"""
+    return page(
+        "Disclaimer | SA Remote Jobs",
+        "What SA Remote Jobs does and does not verify, how to spot a job scam, "
+        "and why pay figures here are indications rather than offers.",
+        "/disclaimer/", body)
+
+
+def build_contact():
+    body = """<section class="section"><div class="container"><div class="prose" style="max-width:800px">
+<h1 style="font-size:2rem">Contact</h1>
+<p>One address reaches us, and a person reads it: <a href="mailto:hello@saremotejobs.co.za">hello@saremotejobs.co.za</a></p>
+<h2 style="font-size:1.15rem">Reporting a problem with a listing</h2>
+<p>This is the most useful mail we get. If an apply link is dead, a platform has stopped accepting South Africans, or something we have written about a platform is wrong, tell us and we will fix or remove it. If you applied yourself and it went badly, say so &mdash; we would rather pull a listing than leave a bad one up.</p>
+<h2 style="font-size:1.15rem">Employers and platforms</h2>
+<p>If you hire South Africans remotely and are not listed here, write to us with a link to the page on your own site that states who is eligible. We publish eligibility only when we can quote a published statement, so that page is the thing we need.</p>
+<h2 style="font-size:1.15rem">Corrections and data requests</h2>
+<p>Requests to see, correct or delete personal information go to the same address. See our <a href="/privacy/">Privacy Policy</a> for what we hold, which is very little.</p>
+<h2 style="font-size:1.15rem">What we cannot do</h2>
+<p>We are a directory, not a recruiter. We cannot pass your CV to an employer, put in a word for you, check on an application, or tell you why one was rejected &mdash; we have no relationship with the companies listed and no access to their systems. Applications are made on their sites and handled entirely by them.</p>
+</div></div></section>"""
+    return page(
+        "Contact | SA Remote Jobs",
+        "How to reach SA Remote Jobs: report a dead link or a platform that "
+        "has closed to South Africans, or ask about your data.",
+        "/contact/", body)
+
+
 def build_static(slug, title, content):
     body = f'<section class="section"><div class="container"><div class="prose" style="max-width:800px">{content}</div></div></section>'
     return page(f"{title} | SA Remote Jobs", f"{title} — SA Remote Jobs", f"/{slug}/", body)
@@ -3001,6 +3239,56 @@ def compute_guide_tokens(jobs, companies, cat_dist):
         tokens["zar_mo_min"] = "{:,.0f}".format(min(zar_mo))
         tokens["zar_mo_max"] = "{:,.0f}".format(max(zar_mo))
         tokens["zar_mo_median"] = "{:,.0f}".format(pctile(zar_mo, 0.5))
+
+    # ── Wave 1 money-cluster tokens ──────────────────────────────────────
+    # Which currency the board actually pays in. Rand pay is allowed here and
+    # the site says so; these let a guide state the split instead of implying
+    # everything is dollars.
+    by_cur = {}
+    for j in with_pay:
+        by_cur[j["salary_currency"]] = by_cur.get(j["salary_currency"], 0) + 1
+    tokens["pay_usd_count"] = str(by_cur.get("USD", 0))
+    tokens["pay_zar_count"] = str(by_cur.get("ZAR", 0))
+    tokens["pay_other_count"] = str(
+        sum(n for c, n in by_cur.items() if c not in ("USD", "ZAR")))
+
+    # The researched platform set: a company is only counted here if it holds
+    # a verbatim published eligibility quote, which is the same bar Rule 1
+    # sets for naming one in prose. Counting every row in `companies` would
+    # quietly include the ~300 that were never researched at all.
+    researched = [c for c in companies if (col(c, "sa_quote") or "").strip()]
+    tokens["platforms_researched"] = str(len(researched))
+    with_rails = [c for c in researched
+                  if (col(c, "payment_methods") or "").strip()]
+    tokens["platforms_with_payment_methods"] = str(len(with_rails))
+
+    def _rail(*words):
+        # Whole-word matching, done by tokenising rather than with a word-boundary 
+        # regex: "wise" must not match "otherwise" or "likewise", and a
+        # payment-rail count that quietly counts prose is exactly the kind of
+        # number that reads plausible and is wrong. Written without escapes
+        # on purpose - the first version of this line shipped a literal
+        # backspace byte where a word-boundary escape was intended and silently counted zero.
+        n = 0
+        for c in with_rails:
+            text = (col(c, "payment_methods") or "").lower()
+            padded = " " + " ".join(re.findall("[a-z0-9]+", text)) + " "
+            if any((" " + w + " ") in padded for w in words):
+                n += 1
+        return str(n)
+
+    tokens["platforms_paypal"] = _rail("paypal")
+    tokens["platforms_payoneer"] = _rail("payoneer")
+    tokens["platforms_wise"] = _rail("wise")
+    # Deel is deliberately counted alongside the rails but described
+    # in the guide as something else: it is a contracting and payroll
+    # layer, not a way money moves. Counting it here and explaining
+    # the difference in prose beats leaving a reader to assume the
+    # platform "pays through Deel" the way it pays through PayPal.
+    tokens["platforms_deel"] = _rail("deel")
+    tokens["platforms_bank_transfer"] = _rail("bank transfer", "bank deposit",
+                                              "direct deposit", "eft")
+
     return tokens
 
 
@@ -3022,49 +3310,162 @@ def render_guide_tokens(text, tokens):
 
 
 def guide_posts_rendered(jobs, companies, cat_dist):
-    """The one place a guide's title/excerpt/body is read for rendering.
+    """The one place a guide's title/excerpt/body/FAQ is read for rendering.
     Every call site (home, the guides index, an individual guide page) goes
     through this, so there is no path left that can render a guide without
-    its tokens substituted."""
+    its tokens substituted - FAQ answers included, since an answer quoting a
+    board-wide count has exactly the same way of going stale as the body."""
     tokens = compute_guide_tokens(jobs, companies, cat_dist)
-    return [dict(p, title=render_guide_tokens(p["title"], tokens),
-                 excerpt=render_guide_tokens(p["excerpt"], tokens),
-                 body=render_guide_tokens(p["body"], tokens))
-            for p in guides_content.get_posts()]
+    def rendered(p):
+        return dict(
+            p,
+            title=render_guide_tokens(p["title"], tokens),
+            excerpt=render_guide_tokens(p["excerpt"], tokens),
+            body=render_guide_tokens(p["body"], tokens),
+            faqs=[(render_guide_tokens(q, tokens),
+                   render_guide_tokens(ans, tokens))
+                  for q, ans in (p.get("faqs") or [])],
+        )
+    return [rendered(p) for p in guides_content.get_posts()]
+
+
+GUIDE_HREF_RE = re.compile(r'href="(/[^"#?]*)', re.I)
+
+
+def validate_guide_refs(guide_posts, companies, pages):
+    """Two gates on hand-written guide prose, run against the built output.
+
+    Guide bodies are raw HTML strings, so every internal link in one is typed
+    by hand and nothing re-checks it afterwards. This is also the one place
+    the pipeline's evidence rules do not reach: Rule 1 is enforced by the
+    normaliser for job rows, but a sentence in a guide bypasses all of it.
+    That is not hypothetical - two live guides once named seven platforms
+    with no eligibility evidence in the database at all, and invented a
+    "$50-$200 per hour" range for micro1 whose 26 rows carry no pay figure.
+
+    Gate 1: every internal link resolves to a page this build actually wrote.
+    Gate 2: every /companies/<slug>/ a guide links to holds a verbatim
+            sa_quote - the same bar Rule 1 sets for naming a platform in
+            prose. A company with no quote is one nobody researched, and a
+            guide pointing a reader at it is making a claim the site cannot
+            back.
+
+    Fails the build. A broken guide link is cheap to fix now and invisible
+    once it is live."""
+    built = set()
+    for path in pages:
+        if path.endswith("/index.html"):
+            built.add("/" + path[:-len("index.html")])
+        elif path == "404.html":
+            built.add("/404.html")
+    quotes = {c["slug"]: (col(c, "sa_quote") or "").strip() for c in companies}
+
+    problems = []
+    for post in guide_posts:
+        where = "/guides/%s/" % post["slug"]
+        for href in GUIDE_HREF_RE.findall(post["body"]):
+            target = href if href.endswith("/") else href + "/"
+            if target not in built:
+                problems.append(
+                    "%s links to %s, which this build does not write."
+                    % (where, href))
+                continue
+            m = re.match(r"^/companies/([^/]+)/$", target)
+            if m:
+                slug = m.group(1)
+                if not quotes.get(slug):
+                    problems.append(
+                        "%s links to /companies/%s/, which holds no verbatim "
+                        "sa_quote. Rule 1: if you cannot quote it, do not "
+                        "point a reader at it as though we checked it."
+                        % (where, slug))
+    if problems:
+        raise SystemExit(
+            "Guide reference check failed:\n  - " + "\n  - ".join(problems))
+    return True
+
 
 
 def build_guides_index(posts):
-    cards = ''.join(f"""<a href="/guides/{p['slug']}/" class="guide-card">
-<div class="guide-card__date">{p['date']}</div>
+    def card(p):
+        return f"""<a href="/guides/{p['slug']}/" class="guide-card">
+<div class="guide-card__date">{long_date(p['date']) or esc(p['date'])}</div>
 <h3 class="guide-card__title">{esc(p['title'])}</h3>
 <p class="guide-card__excerpt">{esc(p['excerpt'])}</p>
 <div class="guide-card__more">Read &rarr;</div>
-</a>""" for p in posts)
+</a>"""
+
+    # Grouped by section, in guides_content.SECTION_ORDER. One flat grid of
+    # newest-first cards stops working well before this section is finished -
+    # at twenty-odd posts the fourth-oldest is simply never seen. Sections are
+    # editorial and deliberately NOT the same field as "topic", which has to
+    # keep matching a companies.platform_category value for job-page linking.
+    groups = []
+    for section in guides_content.SECTION_ORDER:
+        in_section = [p for p in posts if p.get("section") == section]
+        if in_section:
+            groups.append((section, in_section))
+    # A post whose section is unknown cannot happen (validate() rejects it),
+    # but if one ever did, showing it beats silently dropping it.
+    placed = {p["slug"] for _s, ps in groups for p in ps}
+    orphans = [p for p in posts if p["slug"] not in placed]
+    if orphans:
+        groups.append(("More guides", orphans))
+
+    if len(groups) > 1:
+        sections_html = "".join(
+            '<h2 class="guide-section__title">%s</h2><div class="guide-grid">%s</div>'
+            % (esc(name), "".join(card(p) for p in ps))
+            for name, ps in groups)
+    else:
+        sections_html = '<div class="guide-grid">%s</div>' % "".join(
+            card(p) for _n, ps in groups for p in ps)
+
     body = f"""<section class="section"><div class="container">
 <h1 style="font-size:2rem;margin-bottom:6px">Guides</h1>
-<p style="color:var(--body);margin-bottom:28px">How remote work actually works for South Africans — eligibility, pay and platforms, verified.</p>
-<div class="guide-grid">{cards}</div>
+<p style="color:var(--body);margin-bottom:28px">How remote work actually works for South Africans &mdash; eligibility, pay and platforms, verified.</p>
+{sections_html}
 </div></section>"""
+    # 4.4 + 4.3: the index emitted no JSON-LD of any kind until 2026-09-06.
+    # The ItemList items are the very cards rendered above, in the same order.
+    ld = itemlist_ld("Guides", [(p["title"], "/guides/%s/" % p["slug"])
+                                for _n, ps in groups for p in ps])
+    ld += breadcrumb_ld([("Home", "/"), ("Guides", "/guides/")])
     return page("Guides — Remote Work for South Africans | SA Remote Jobs",
                 "Practical guides on remote work for South Africans: which platforms accept SA applicants, what pay is real, and how it works.",
-                "/guides/", body)
+                "/guides/", body, extra=ld)
 
 def build_guide_page(post):
+    faq_html, faq_ld = faq_block(post.get("faqs") or [],
+                                 heading="Common questions", level=3)
+
+    # Published, and separately when a human last checked the post against
+    # its sources. "updated" is optional and hand-written; it is NOT derived
+    # from a file mtime, a git date or the build clock. Three date columns in
+    # this codebase have already shipped as "when a script last ran" while
+    # claiming to mean "when this last changed", so an absent updated date
+    # renders nothing and emits no dateModified rather than guessing.
+    published = long_date(post["date"])
+    updated = long_date(post.get("updated"))
+    dateline = "Published %s" % published if published else ""
+    if updated and updated != published:
+        dateline += " &middot; checked again on %s" % updated
+
     body = f"""<section class="section"><div class="container" style="max-width:800px">
 <p style="margin-bottom:8px"><a href="/guides/" style="color:var(--brand);font-size:0.9rem">&larr; All guides</a></p>
 <h1 style="font-size:2rem;margin-bottom:4px">{esc(post['title'])}</h1>
-<p style="color:#94a3b8;font-size:0.9rem;margin-bottom:24px">{post['date']}</p>
-<div class="prose" style="max-width:100%">{post['body']}</div>
+<p class="job-fineprint" style="margin-bottom:24px">{dateline}</p>
+<div class="prose" style="max-width:100%">{post['body']}{faq_html}</div>
 </div></section>"""
     # NOT esc()'d: page() escapes the title itself. The esc() that used to be
     # here double-escaped, and would have rendered the first guide title
     # containing an "&" as "&amp;amp;" in the tab and the share card.
-    ld = ld_script({
+    blog = {
         "@context": "https://schema.org",
         "@type": "BlogPosting",
         "headline": post["title"],
         "description": post["excerpt"],
-        "datePublished": post["date"],
+        "datePublished": iso_date(post["date"]),
         "url": SITE["domain"] + "/guides/%s/" % post["slug"],
         "author": {"@type": "Organization", "name": SITE["name"],
                    "url": SITE["domain"]},
@@ -3072,14 +3473,22 @@ def build_guide_page(post):
                       "url": SITE["domain"],
                       "logo": {"@type": "ImageObject",
                                "url": SITE["domain"] + "/assets/icon-512.png"}},
-    })
+    }
+    if iso_date(post.get("updated")):
+        blog["dateModified"] = iso_date(post["updated"])
+    ld = ld_script(blog)
+    ld += faq_ld
     # 4.3: mirrors the page's own "All guides" link above. Added 09-01 - a
     # live coverage grep found all 4 guide pages emitting no BreadcrumbList
     # at all, a page type never wired up rather than a partial-coverage bug.
     ld += breadcrumb_ld([("Home", "/"), ("Guides", "/guides/"),
                          (post["title"], "/guides/%s/" % post["slug"])])
+    # trunc_meta, not the raw excerpt: all four live guides were shipping
+    # descriptions of 171-237 characters into a ~155 character window, so
+    # Google truncated every one of them mid-sentence. The helper existed for
+    # exactly this and this call site simply never used it.
     return page(f"{post['title']} | SA Remote Jobs Guides",
-                post['excerpt'],
+                trunc_meta(post['excerpt']),
                 f"/guides/{post['slug']}/", body,
                 extra=ld, og_type="article")
 
@@ -3240,7 +3649,12 @@ def evidence_excerpt(evidence, limit=600):
     text = re.sub(r"\s+", " ", (evidence or "").strip())
     if len(text) <= limit:
         return text
-    m = re.search(r"south\s+africa", text, re.I) or re.search(r"africa", text, re.I)
+    m = (re.search(r"south\s+africa", text, re.I)
+         # \b, written so it survives editing: this line shipped a
+         # literal backspace byte here, so the africa fallback never
+         # matched and long evidence fell through to blunt truncation -
+         # the exact thing this function exists to prevent.
+         or re.search(r"\bafrica\b", text, re.I))
     if not m:
         return text[:limit].rsplit(" ", 1)[0] + " ..."
     half = limit // 2
@@ -3656,15 +4070,24 @@ def main():
 
     pages = {}
     # Each hub takes the newest date among the pages it lists, not the build
-    # clock. /about/ and /faq/ are the two exceptions: hand-written copy with
-    # no tracked edit date anywhere in the DB, so they keep what they have
-    # always used. Named in OPEN as a known remaining inaccuracy rather than
-    # quietly left looking correct.
+    # clock. Hand-written pages have no tracked edit date anywhere in the DB, so
+    # they carry the date their copy was last edited, typed by hand below and
+    # changed when the copy changes. /about/ is the one still on the build clock:
+    # nobody recorded when its text was last touched, and back-dating it from a
+    # git blame would over-report freshness the same way deriving verified_at
+    # from "when did this field last change" did. It stays named in OPEN.
+    static_edited = "2026-09-06"  # FAQ, contact, terms, disclaimer written today
     sitemap_slugs = [("/", "1.0", board_lastmod),
                      ("/companies/", "0.9", newest(list(company_lastmod.values()))),
                      ("/categories/", "0.8", newest(list(category_lastmod.values()))),
-                     ("/guides/", "0.8", newest([iso_date(g["date"]) for g in guide_posts])),
-                     ("/about/", "0.6", build_date), ("/faq/", "0.5", build_date)]
+                     # updated-or-date: a guide re-checked against its sources has
+                     # genuinely changed, and its publish date alone can never say so.
+                     ("/guides/", "0.8", newest([guide_lastmod(g) for g in guide_posts])),
+                     ("/about/", "0.6", build_date),
+                     ("/faq/", "0.5", static_edited),
+                     ("/contact/", "0.4", static_edited),
+                     ("/terms/", "0.3", static_edited),
+                     ("/disclaimer/", "0.3", static_edited)]
     # /contact/ dropped 2026-08-25: 0 in-links from any built page, so it was
     # a sitemap entry inviting a crawl of a page nothing on the site ever
     # points at. It still builds and still serves - just not advertised as
@@ -3766,16 +4189,32 @@ def main():
     for post in guide_posts:
         os.makedirs(os.path.join(OUT_DIR, "guides", post["slug"]), exist_ok=True)
         pages[f"guides/{post['slug']}/index.html"] = build_guide_page(post)
-        sitemap_slugs.append((f"/guides/{post['slug']}/", "0.7", iso_date(post["date"]) or build_date))
+        sitemap_slugs.append((f"/guides/{post['slug']}/", "0.7", guide_lastmod(post) or build_date))
 
-    # Static pages
-    for s, t in [("about","About"),("faq","FAQ"),("contact","Contact"),
-                  ("privacy","Privacy Policy"),("terms","Terms & Conditions"),("disclaimer","Disclaimer")]:
+    # Static pages. Until 2026-09-06 every one of these was built from a single
+    # placeholder string - an <h1> and "Contact us at ..." - so /faq/, /contact/,
+    # /privacy/, /terms/ and /disclaimer/ all shipped the same eight words of
+    # body copy. Only /about/ was overwritten with real content afterwards, which
+    # is why the bug survived: the one page anyone opened to check looked fine.
+    # Bing Webmaster Tools found it, not us.
+    for s in ("about", "faq", "contact", "privacy", "terms", "disclaimer"):
         os.makedirs(os.path.join(OUT_DIR, s), exist_ok=True)
-        pages[f"{s}/index.html"] = build_static(s, t, f"<h1>{t}</h1><p>Contact us at <a href=\"mailto:hello@saremotejobs.co.za\">hello@saremotejobs.co.za</a></p>")
 
-    # About page (more detailed)
     pages["about/index.html"] = build_about()
+    pages["faq/index.html"] = build_faq()
+    pages["contact/index.html"] = build_contact()
+    pages["terms/index.html"] = build_terms()
+    pages["disclaimer/index.html"] = build_disclaimer()
+
+    # /privacy/ is the one page still on the placeholder. A POPIA policy has to
+    # name a responsible party and an Information Officer, and inventing either
+    # would be a published false claim about who is accountable for the data -
+    # squarely Rule 3. Copy is drafted and waiting on those two names; it is NOT
+    # in the sitemap until it says something.
+    pages["privacy/index.html"] = build_static(
+        "privacy", "Privacy Policy",
+        "<h1>Privacy Policy</h1><p>Contact us at "
+        "<a href=\"mailto:hello@saremotejobs.co.za\">hello@saremotejobs.co.za</a></p>")
 
     # Sitemap
     pages["sitemap.xml"] = build_sitemap(sitemap_slugs)
@@ -3798,6 +4237,11 @@ def main():
     # 404
     pages["404.html"] = page("Page Not Found | SA Remote Jobs", "Page not found", "/404.html",
         '<section class="section" style="text-align:center"><div class="container"><h1>404</h1><p>Page not found.</p><a href="/" class="btn btn--primary">Go Home</a></div></section>')
+
+    # Hand-written guide prose is the one place the pipeline's evidence
+    # gates do not reach. Check it against what this build actually wrote,
+    # before anything is written to disk.
+    validate_guide_refs(guide_posts, companies, pages)
 
     # Write all pages
     for path, content in pages.items():
