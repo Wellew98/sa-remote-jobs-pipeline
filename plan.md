@@ -92,6 +92,69 @@ there, which is why it was worth building, and it's already shipped.
 
 ---
 
+## FIRST REAL QUERY DATA — Bing Webmaster Tools, 01-14 Sep 2026
+
+Phase 0's last item, closed 09-14. Verified and reporting. This is the only
+live query data the site has: DataForSEO found zero ranked keywords on 08-31
+and GSC's own query report is still thin, so until item 4's October re-run
+this is the baseline.
+
+**Headline.** 14 clicks, **~1,157 impressions**, 1.21% CTR. (Bing displays
+"1.2K"; 14 / 0.0121 = 1,157 recovers it exactly.) 26 keyword rows, of which
+the export shows 25 — the 26th sorts below 1 impression and is immaterial.
+
+**801 impressions are attributed to a keyword. The split is the finding:**
+
+| Query type | Impressions | Clicks | Share |
+|---|---:|---:|---:|
+| Somewhere brand | 582 | 5 | 73% |
+| Cherry Assistant brand | 189 | 4 | 24% |
+| Other platform brands (toloka, virtuhire, hiresava) | 4 | 0 | 0.5% |
+| Own brand (`saremotejobs.co.za`, `sa remote jobs`) | 11 | 3 | 1.4% |
+| **Non-brand / question queries** | **15** | **2** | **1.9%** |
+
+**97% of Bing visibility is two other companies' brand names.** Category
+demand — the 50,380 searches/month measured above — produced nothing. The
+site is visible as a satellite of Somewhere and Cherry Assistant and
+essentially nothing else. That is consistent with the 08-31 zero, not a
+contradiction of it.
+
+**Bare brand is dead weight and is NOT a CTR problem.** `cherry assistant`
+153 impressions at position 7.92, zero clicks. `somewhere` 95 at 4.88, zero.
+`somewhere remote jobs` **396 impressions at position 3.30 and 0.51% CTR** —
+position 3 should return 30-40 clicks and returned 2. Both pages already
+title as "<name> — Remote Jobs for South Africans", which matches the query
+well, so there is no title fix available: the searcher wants somewhere.com,
+and somewhere.com outranks us. **Spend nothing here.**
+
+**Brand + a job-seeking modifier is what converts**, on the same template:
+`cherry assistant remote jobs` position 2.71 / **11.43%**; `sa remote jobs`
+66.67%; `somewhere recruitment` 50%; `saremotejobs.co.za` 12.5%. Do not
+change the title format — it is already doing this.
+
+**The 1.9% non-brand slice is tiny and ranks extremely well**, which is the
+guide-4 signal (item 8): "where to work remotely for a 20 year old living in
+sa" **position 1.00**; "which company that pays them you that hires remote
+south africans..." position 2.75 on 8 impressions; "companies that specialise
+in placing south african talent in remote job" position 5.00 at 100% CTR;
+"agancies that hire south africans for remote jobs" (sic) position 2.00.
+Conversational, question-shaped, top-5 with no backlinks. These are real
+queries from real people and beat any keyword tool as topic evidence.
+
+**Open: ~355 impressions (31%) are attributed to no keyword at all.** Bing's
+own banner says keyword and page data is Web-only and "not applicable to Chat
+and other verticals", so some of that is Copilot — but Bing also anonymises
+rare queries, and this screenshot cannot separate the two. **Do not claim it
+is all Copilot.** The AI Performance tab (unopened, carries a NEW badge) is
+the direct readout and would also settle whether the geo.md work is being
+consumed.
+
+**Caveats.** Two weeks, 14 clicks — nothing here justifies restructuring
+anything. Bing carries low single-digit search share in South Africa, so
+treat this as a free preview of query *shapes*, not a traffic number.
+
+---
+
 ## THE ROADMAP
 
 ### Shipped — do not redo
@@ -107,7 +170,7 @@ BreadcrumbList/ItemList) plus **5.1** homepage→category, **5.2** job→guides,
 - **5.3 Company → job-category chips.** 28/117 pages. Somewhere alone spans
   8 categories at 22–115 jobs each.
 - **5.6 Visible breadcrumbs.** JSON-LD coverage is done (numbers in
-  CLAUDE.md item 15); needs CSS in the **site repo**. Rendering isn't
+  CLAUDE.md's Phase 5.6/5.7 item); needs CSS in the **site repo**. Rendering isn't
   centralised — each page-shape builder repeats its own `breadcrumb_ld()`
   call instead of sharing a helper, the shape that once shipped breadcrumbs
   to only 17/73 pages. Next new page shape should share a helper.
@@ -184,7 +247,7 @@ row was re-processed, since `fix_ray_ai_source_uid.py` clears
 NULL and fall back to `posted_at` → `first_seen_at`: we have no record of them
 changing, and inventing one would be inventing the signal.
 
-**And it was wrong a third time, found 09-02 while shipping item 8.** The job
+**And it was wrong a third time, found 09-02 while shipping the geo.md dated-verification line.** The job
 URLs were fixed; the 37 platform pages were not, because `company_own_lastmod()`
 max'd `verified_at`/`updated_at` and **both** were clocks — `backfill_platforms.py`
 rewrites them on every nightly pass. That put 50 of 1,293 URLs back on the build
@@ -214,12 +277,24 @@ plain about the value: GSC validates 6 JobPosting items against 1,105 pages
 that emit them, so discovery, not freshness signalling, is what limits this
 site. This was a correctness fix.
 
-**Tier-C long tail / thin-page `noindex` (item 10).** One item, not two. The
-08-30 audit measured **51 pages** matching `platform_category IS NULL AND
-job_count < 3` — near-empty grids. `noindex` sits on 0/115 live company
-pages; the mechanism already exists at `build_site.py:749` (emits
-`noindex,nofollow` elsewhere) — reuse it with `follow`. Count coverage
-against the 51, never presence.
+**Tier-C long tail / thin-page `noindex` (item 9). BUILT 09-14, ON
+`claude/keen-lamport-p1mapw`, NOT MERGED — CI builds `main`.** The 08-30
+audit measured 51 pages matching `platform_category IS NULL AND job_count <
+3`; against the 09-13 snapshot it is **47 of 123**. `thin_company_page()` is
+the only place the rule lives and both callers read it: the builder emits
+`noindex,follow`, the sitemap loop drops the URL. **That second half is the
+part the audit did not mention and the part that would have hurt** —
+`build_site.py` adds every company page to the sitemap unconditionally, so
+the tag alone submits 47 URLs to Google carrying "do not index me", a
+"Submitted URL marked noindex" error block. The absorbed-category branch of
+the same loop already states the rule: listing a URL you have told Google to
+ignore is a crawl error. Gate reads the RENDERED job list, not
+`companies.job_count` — that column counts non-remote rows too; they agree
+today and are not the same query. **No hysteresis, measured not assumed:** 5
+of 555 companies crossed the line between the 09-08 and 09-13 snapshots and
+every crossing was real turnover (tydeco 5->2, huble 2->4), not jitter. If it
+ever needs damping, widening the count to include jobs retired in the last
+~30 days needs no new column. Count coverage, never presence.
 
 **Open questions.** Does CF Web Analytics report every distinct `/go/` path
 or truncate (unanswered since 08-25 — determines if outbound-click data is
@@ -243,4 +318,5 @@ Wellington on audience/voice/positioning it already answers.
 | 2026-08-31 | Normalise parking (`66fed3d`) — 1,166 of the "1,811" backlog could never drain. `/companies/` retitle and `/outsourcing-to-south-africa/` built. |
 | 2026-09-01 | Housekeeping (CLAUDE.md cut 815→214, this file cut 1,438→~200). `trunc_meta()` fix, entry-level pages relabelled, students guide shipped, five other "unbuilt demand" keywords shelved as one cluster, Lemon.io resolved (excluded), `lastmod` re-confirmed still broken. Verified live as run `33517113733` (link-check retune closed, backlog drained to 0). Evening: `worth_storing()` fix (`9f5cf15`, confirmed on `33530614139`); `BreadcrumbList` shipped (`1695c83`); HireSava closed page-only (`f683075`); content.md H-2/M-1 drafted, **not yet committed** — screenshot still pending. |
 | 2026-09-02 | **`lastmod` fixed** (`jobs.content_changed_at`) — 1,249 of 1,293 URLs on one nightly date → 187 distinct dates, 2 on the build date; confirmed on the live sitemap after run `33604829275`, item folded out of OPEN and the whole queue renumbered. **content.md M-1/H-2/M-2 shipped** — 86 leads across 37 pages, Somewhere's employer pitch quote moved out of the top block, M-2 confirmed a text-extraction artefact rather than a bug. Copy approved by Wellington on a review page before it shipped. |
-| 2026-09-02 | **geo.md finding 2 built and committed** (live on the next rebuild) — "Checked against these sources on [date]" plus `dateModified`, on 37 of 37 floored pages; FAQPage coverage confirmed 37/37 at the same time, which geo.md had flagged as untested. Required making `verified_at` honest first (it was a nightly clock, identical on all 37) and exposed the **third** `lastmod` clock, in `companies.updated_at`. Remaining GEO item: `llms.txt`, deliberately below items 6-7. **Two operational findings the same afternoon:** overlapping runs (`33641721349` dispatched 14:23, cron `33645531618` at 14:58) made the second fail at its snapshot commit — unmergeable conflict in `data/curated.sql`; the site deployed fine, only that snapshot was lost. And the snapshot's `link_status` is always one run stale, because `dump_db.py` precedes `build_site.py`'s link gate. |
+| 2026-09-02 | **geo.md finding 2 built and committed** (live on the next rebuild) — "Checked against these sources on [date]" plus `dateModified`, on 37 of 37 floored pages; FAQPage coverage confirmed 37/37 at the same time, which geo.md had flagged as untested. Required making `verified_at` honest first (it was a nightly clock, identical on all 37) and exposed the **third** `lastmod` clock, in `companies.updated_at`. Remaining GEO item: `llms.txt`, deliberately below Bing and Facebook groups. **Two operational findings the same afternoon:** overlapping runs (`33641721349` dispatched 14:23, cron `33645531618` at 14:58) made the second fail at its snapshot commit — unmergeable conflict in `data/curated.sql`; the site deployed fine, only that snapshot was lost. And the snapshot's `link_status` is always one run stale, because `dump_db.py` precedes `build_site.py`'s link gate. |
+| 2026-09-14 | **Phase 0 closed — Bing Webmaster Tools verified and reporting**, and it says 97% of the site's search visibility is Somewhere and Cherry Assistant brand queries, with non-brand demand at 1.9% of attributed impressions. Bare brand does not convert at any position (396 impressions at position 3.30, 0.51% CTR) and is not fixable; brand + job-seeking modifier converts at 11-66% on the existing title format. 31% of impressions attributed to no keyword — AI Performance tab unopened. **Thin-page `noindex` built** (47 of 123 company pages, `noindex,follow` + removed from the sitemap, one helper feeding both) on `claude/keen-lamport-p1mapw`, awaiting merge. STATE table refreshed off the 09-13 snapshot — it had been 12 days stale at 1,144 published jobs against a real 1,290. |

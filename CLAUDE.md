@@ -43,21 +43,32 @@
 
 ---
 
-## STATE — headline only (2026-09-02, CI run `33641721349`)
+## STATE — headline only (snapshot 2026-09-13; the three run-log rows are still from CI run `33641721349`, 09-02)
 
 **Read state from the bot's snapshot** (`git show origin/main:data/curated.sql`), **never the local `jobs.db`, which is always behind — and never build from the local DB and push.** Full detail and history in `plan.md`.
 
 | | |
 |---|---:|
-| Published jobs / companies with listings | **1,144 / 84** |
-| Company records (300 with no jobs at all — platform pages) | **510** |
-| This run's time against a 120-min cap | **56m6s** |
-| Normalise backlog (drainable) | **0** |
+| Published jobs / companies with listings | **1,290 / 91** |
+| Company records (515 with no jobs at all — platform pages) | **606** |
+| This run's time against a 120-min cap | **56m6s** (run log) |
+| Normalise backlog (drainable) | **0** (run log — a query here ALWAYS says 0) |
 | Published jobs with no link verdict | **62** (run log) |
 | Published jobs with no category | **19** |
 | Companies with the platform content floor | **37** |
+| Company pages built / of those, thin (item 9) | **123 / 47** |
+| Bing: impressions / clicks, 01-14 Sep | **~1,157 / 14** |
 
 - **Repos.** `sa-remote-jobs` (public) = `site-output/` → Cloudflare on push to `master`. `sa-remote-jobs-pipeline` (**private**) = code + `data/curated.sql` — private because that dump is the whole curated database.
+- **Bing is the only live query data the site has, and 97% of it is borrowed.** Of the 801
+  impressions Bing attributes to a keyword, 582 are Somewhere-brand and 189 Cherry
+  Assistant-brand; **non-brand queries are 15 impressions, 1.9%**. Category demand is absent,
+  not ranking badly. Bare brand converts at ~0 (`cherry assistant` 153 impressions at position
+  7.92, no clicks; `somewhere remote jobs` 396 at position **3.30**, 0.51% CTR — the searcher
+  wants somewhere.com and it outranks us, so there is nothing to fix there). **Brand + a
+  job-seeking modifier is the pattern that converts**: `cherry assistant remote jobs` 11.43%,
+  `sa remote jobs` 66.67%. The existing title format already does this — do not change it.
+  Full breakdown in `plan.md`.
 - **The snapshot's `link_status` is ALWAYS one run stale**, because `dump_db.py` runs at `update_pipeline.py:490` and `build_site.py`'s link gate writes its verdicts back at `:512` — *after* the dump. Querying the restored snapshot gives **109**; the run's own HEALTH line gives **62**, and 109 − 47 verdicts-written = 62 exactly. **Take this number from the run log, never from a query against `curated.sql`.**
 
 ---
@@ -109,14 +120,13 @@ Wellington's steer (2026-08-30, standing): **traffic acquisition ahead of housek
 3. **Content findings** (`seo/findings/content.md`) — **M-1, H-2 and M-2 shipped 09-02, Wellington approved the copy.** 86 plain-language leads across 37 pages (37 eligibility + 7 entry derived at build time; 24 pay + 18 money written in `backfill_platforms.py`); Somewhere's employer-facing "~$18,000 USD/year" pitch quote moved out of the top-of-page block into "What it pays". M-2 was **not a bug** — "Checked against" renders its real source links, the audit's text extraction dropped them. **Only M-3 is left, and it stays low priority:** paginate/lazy-load Somewhere's 430-card job grid (431 KB page) past the first 20-30 roles.
 4. **Re-run the ranked-keyword baseline in early October.** DataForSEO Labs found **zero** keywords ranking in South Africa on 2026-08-31, site about a week old — expected, not a verdict, but the number everything else is measured against.
 5. **Re-inspect the six pages indexing was requested on**, ~1 week after 09-01. Four confirmed; hire-hangar and hire-overseas went to Wellington and are **unconfirmed**.
-6. **WELLINGTON: Bing Webmaster Tools**, ~15 min. Last open Phase 0 item, and the most direct lever on Cherry Assistant/Somewhere's ranking gap (evidence: plan.md) — both pages are well-optimised already but rank on backlink authority alone.
-7. **WELLINGTON: Facebook groups** — the fastest realistic traffic on a young domain with no backlinks.
-8. **GEO findings** (`seo/findings/geo.md`) — **the dated verification line and `dateModified` are committed, verified on a build against the bot's own snapshot at 37 of 37 floored pages, and go live on the next nightly rebuild** (confirm on a real page then). It needed a data fix first: `verified_at` was stamped with *today* by `backfill_platforms.py` on every nightly run, so all 37 rows always read the same date — unpublishable. It is now a hand-written `researched` date per PLATFORMS entry, gated by `validate()`, seeded from git history (7 real dates, 20 Aug – 1 Sep). **The same clock was in the sitemap via `companies.updated_at`** and put 50 of 1,293 URLs back on the build date — the bug item 1 was meant to have killed, invisible to its own test because that test never ran `backfill_platforms.py`. Fixed, back to 2 (`/about/`, `/faq/`). Wording is "Checked against these sources on [date]", **not** geo.md's "[Platform]'s own site" — 15 evidence URLs across 10 platforms are third-party (Appen cites crowdgen.com, Toloka cites mindrift.ai). **Left open: `llms.txt`/`llms-full.txt`** — cheap insurance, no evidence any AI product consumes it, and it must not jump the queue ahead of items 6-7, which actually move impressions.
-9. **Guide 4.** Topics ranked in plan.md 6.8. **Check new prose against the DB** — two of guide 3's claims were false on review.
-10. **Tier-C long tail.** `noindex` on 0 of 115 live company pages; the audit measured **51** qualifying and the mechanism already exists at `build_site.py:749`. Detail in plan.md.
-11. **`backfill_platforms.py` merges rather than replaces `evidence_urls`**, so a source URL that dies after being cited is never retired automatically (found on Remote Raven, hand-fixed there only) — the site can end up citing evidence that no longer exists.
-12. **Sitemap findings** (`seo/findings/sitemap.md`): split `/sitemap.xml` into a `sitemapindex` so GSC can separate the 158 durable URLs from 1,057 churning job pages (diagnostic, not a proven indexing fix, so it sits below the traffic items); drop/fix `<priority>` (Google ignores it, job/company pages wrongly share one value); re-run the 67-URL live health check that failed at the transport layer 08-30.
-13. **Older card styles** on `/companies/`, `/agencies/`, the guides.
-14. **`update_pipeline.py` never commits the code repo**, so `data/curated.sql` regenerates each run and sits uncommitted. Wellington hasn't decided whether an unattended job should push to his repo.
-15. **Phase 5.6 visible breadcrumbs (CSS) and 5.7 "similar roles."** JSON-LD coverage is done; remaining work detailed in plan.md Phase 5.
-16. **Small:** 92 orphan jobs; 8 of 1,116 published jobs get no `JobPosting` markup (description under 300 chars — correct); rasterised icons have opaque white corners (**`apple-touch-icon.png` must STAY opaque**); one published row still on the legacy source `lever.co/lionbridge` that should have aged out by 01 September; `/about/` and `/faq/` are the only 2 sitemap URLs still stamped with the build date (hand-written copy, no tracked edit date anywhere in the DB).
+6. **WELLINGTON: Facebook groups** — the fastest realistic traffic on a young domain with no backlinks.
+7. **GEO findings** (`seo/findings/geo.md`) — **the dated verification line and `dateModified` are committed, verified on a build against the bot's own snapshot at 37 of 37 floored pages, and go live on the next nightly rebuild** (confirm on a real page then). It needed a data fix first: `verified_at` was stamped with *today* by `backfill_platforms.py` on every nightly run, so all 37 rows always read the same date — unpublishable. It is now a hand-written `researched` date per PLATFORMS entry, gated by `validate()`, seeded from git history (7 real dates, 20 Aug – 1 Sep). **The same clock was in the sitemap via `companies.updated_at`** and put 50 of 1,293 URLs back on the build date — the bug item 1 was meant to have killed, invisible to its own test because that test never ran `backfill_platforms.py`. Fixed, back to 2 (`/about/`, `/faq/`). Wording is "Checked against these sources on [date]", **not** geo.md's "[Platform]'s own site" — 15 evidence URLs across 10 platforms are third-party (Appen cites crowdgen.com, Toloka cites mindrift.ai). **Left open: `llms.txt`/`llms-full.txt`** — cheap insurance, no evidence any AI product consumes it, and it must not jump the queue ahead of item 6 (Facebook groups), which actually moves impressions.
+8. **Guide 4.** Topics ranked in plan.md 6.8. **Check new prose against the DB** — two of guide 3's claims were false on review.
+9. **Tier-C long tail — WRITTEN, PUSHED, NOT MERGED.** `thin_company_page()` gives the **47** company pages with no floor and under 3 rendered roles `noindex,follow` AND drops them from the sitemap — one helper, both callers, because a noindex page left in the sitemap is a "Submitted URL marked noindex" error in GSC. On branch `claude/keen-lamport-p1mapw`; **CI builds `main`, so it ships only once merged.** Verified on a build against the bot's snapshot: 47 tagged, 0 floored pages caught, 0 overlap with the sitemap, company URLs 124 -> 77, all 47 still built and linked, 1,290 job URLs untouched, rebuild byte-identical. No hysteresis — 5 of 555 companies crossed the line in 5 days and every crossing was real turnover. Detail in plan.md.
+10. **`backfill_platforms.py` merges rather than replaces `evidence_urls`**, so a source URL that dies after being cited is never retired automatically (found on Remote Raven, hand-fixed there only) — the site can end up citing evidence that no longer exists.
+11. **Sitemap findings** (`seo/findings/sitemap.md`): split `/sitemap.xml` into a `sitemapindex` so GSC can separate the 158 durable URLs from 1,057 churning job pages (diagnostic, not a proven indexing fix, so it sits below the traffic items); drop/fix `<priority>` (Google ignores it, job/company pages wrongly share one value); re-run the 67-URL live health check that failed at the transport layer 08-30.
+12. **Older card styles** on `/companies/`, `/agencies/`, the guides.
+13. **`update_pipeline.py` never commits the code repo**, so `data/curated.sql` regenerates each run and sits uncommitted. Wellington hasn't decided whether an unattended job should push to his repo.
+14. **Phase 5.6 visible breadcrumbs (CSS) and 5.7 "similar roles."** JSON-LD coverage is done; remaining work detailed in plan.md Phase 5.
+15. **Small:** 92 orphan jobs; 8 of 1,116 published jobs get no `JobPosting` markup (description under 300 chars — correct); rasterised icons have opaque white corners (**`apple-touch-icon.png` must STAY opaque**); one published row still on the legacy source `lever.co/lionbridge` that should have aged out by 01 September; `/about/` and `/faq/` are the only 2 sitemap URLs still stamped with the build date (hand-written copy, no tracked edit date anywhere in the DB).

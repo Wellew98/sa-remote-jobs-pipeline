@@ -69,7 +69,8 @@ unset AND published job count < 3. Reversible per-company the moment either
 condition flips. Follow (not `nofollow`) so link equity still reaches the individual
 job/apply links, which are the only thing on these pages with standalone user value.
 Do not delete or hard-consolidate — real, rule-compliant job postings live there and
-some may be landed on directly. This is CLAUDE.md's own open item #10 ("noindex on 0
+some may be landed on directly. This is CLAUDE.md's own thin-page `noindex` item, BUILT 09-14 on branch
+`claude/keen-lamport-p1mapw` and awaiting merge ("noindex on 0
 of 115 live company pages — not started"); this audit corroborates it and raises its
 priority rather than surfacing something new.
 
@@ -166,7 +167,8 @@ consolidate). See H-1. The pages have earned zero clicks against 53 impressions
 sitewide, contribute templated near-duplicate shells at a moment the domain has no
 crawl-budget or reputation surplus to spend, and the fix (`noindex, follow` gated on
 `platform_category IS NULL AND job_count < 3`) is cheap, reversible, and already
-identified as open work (CLAUDE.md item #10).
+identified as open work (CLAUDE.md's thin-page `noindex` item; built 09-14,
+awaiting merge).
 
 **2. Is the 36-page floored content differentiated enough to rank?** On the two
 pages measured, yes — genuinely, not just adequately. `content_quality.py` scored

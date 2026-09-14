@@ -96,7 +96,7 @@ that will.** The actual levers for that number are (a) brand-mention signals tha
 currently near-zero for this domain (no evidence found in this pass of a Wikipedia entry,
 Reddit presence, or YouTube mentions — all high-correlation signals per the brief's own
 table), and (b) the site being three days into having any search-console data at all. Do not
-let llms.txt work displace items 6-9 in `plan.md` (Search Console reading, Bing Webmaster
+let llms.txt work displace the traffic items in `plan.md` (Search Console reading, Bing Webmaster
 Tools, Facebook groups) — those move the traffic number; llms.txt does not.
 
 **Severity: Low.** Effort: Low (est. one script, reuses existing DB fields).
