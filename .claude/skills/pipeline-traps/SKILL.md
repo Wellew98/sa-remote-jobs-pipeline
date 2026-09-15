@@ -475,6 +475,25 @@ thing to check.
   08-25 and reported to Wellington as fact while his dashboard showed live data.
   **Send `Accept`, and trust the dashboard over a fetch.**
 
+- **"Changed pages" is not a thing git can tell you here, because every page
+  changes every night.** Each page carries site-wide counters in its nav and
+  footer, so a rebuild rewrites the whole site: the 09-12/13/14 nightly commits
+  modified 1,439 / 1,460 / 1,455 files and ADDED 46 / 0 / 14.
+  `ping_indexnow.py` therefore reads `git diff --name-status` and takes only
+  `A` and `R`, never `M` — submitting the modified set would push ~1,450 URLs
+  to IndexNow nightly and call it new content. **If you ever want a real
+  "what changed" set, it is `jobs.content_changed_at`, not the git diff.**
+- **A 202 from IndexNow does not mean the submission was accepted.** Measured
+  2026-09-15 by posting a URL *before* the key file existed: the endpoint
+  answered `202 accepted, key validation pending`, not the documented 403. Key
+  validation happens later, at crawl time, and a submission whose key file was
+  missing is discarded silently — successful in our log, dead at their end.
+  That is why `ping_indexnow.py` polls `/<key>.txt` until it serves the key
+  before it posts, and why the key file is written by `build_site.py` every
+  build rather than committed once by hand. **IndexNow reaches Bing, Yandex,
+  Seznam and Naver. It does NOT reach Google** — nothing in that file moves
+  anything in the search engine that matters most here.
+
 ## 8. CI and pipeline mechanics
 
 - **`actions/cache` only saves on a job that FINISHES.** A cancelled run saves
