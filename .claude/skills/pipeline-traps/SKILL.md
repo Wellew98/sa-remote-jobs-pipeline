@@ -596,6 +596,24 @@ thing to check.
   yet" — it is one `git checkout -- .` from gone. **End a session by reading
   `git status` in BOTH repos** and either committing or deliberately discarding
   every line it prints.
+- **`site:` scoped to a SINGLE EXACT URL always returns zero. Path-scoped
+  `site:` is the one that works.** 2026-09-15, on a page GSC states is
+  indexed and which `site:saremotejobs.co.za/guides/` lists by name,
+  `site:saremotejobs.co.za/guides/what-remote-work-pays-south-africa/`
+  returned zero organic results both before and after indexing. Three
+  "independent" checks that morning were really one flaky instrument plus one
+  sound one. **Never read a single-URL `site:` as an index check** - use the
+  path-scoped form, and treat GSC URL Inspection as the authority.
+- **One authoritative reading does not overturn an earlier measurement - the
+  world may have moved in between.** The same morning, a GSC "URL is on
+  Google" prompted an immediate retraction of the finding that the guides
+  were unindexed. Wellington pushed back, and he was right: he had submitted
+  the URLs through URL Inspection in the hours between the two measurements,
+  and the identical `site:/guides/` query went 0 -> 4 across that gap. The
+  finding was sound and the fix had landed. **Before conceding a measurement
+  was wrong, check whether something changed between the two readings** -
+  over-correcting destroys a true result and buries the reason it was true.
+
 - **Count PER COMPANY, not per source, when asked how many jobs a company has.**
   VirtuHire's 100 published jobs arrive as 32 on `source='virtuhire'` and 68 on
   `workable_search`; Scalesource and Lionbridge split too. Counting by source on
