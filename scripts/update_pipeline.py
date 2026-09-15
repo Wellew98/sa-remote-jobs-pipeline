@@ -209,6 +209,13 @@ def ping_indexnow():
     ping_indexnow.py for why it polls before posting. Google ignores IndexNow
     entirely, so this changes nothing there.
 
+    THIS PATH IS LOCAL RUNS ONLY. The nightly workflow invokes this file with
+    --skip-push and does its own pushing, so nothing under that flag runs in
+    CI; daily.yml calls scripts/ping_indexnow.py as its own step after
+    "Publish the site". Wiring it only here would have read correctly and
+    never once fired on the machine that matters. If you move this call,
+    move that step too.
+
     Never gated. The site is already live and correct by the time this runs;
     a search engine not hearing about it is a warning, not a failed run.
     """
