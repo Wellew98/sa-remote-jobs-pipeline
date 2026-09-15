@@ -12,6 +12,9 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 from urllib.parse import urlparse
 import guides_content
+# The key this build publishes and the key ping_indexnow.py submits have to be
+# the same string or every submission is refused. One constant, imported.
+from ping_indexnow import INDEXNOW_KEY
 
 # Windows console is cp1252 (see CLAUDE.md). Our own print literals are
 # ASCII-only by convention, but JOB TITLES are data we do not control. On
@@ -4233,6 +4236,17 @@ def main():
     # and hand crawlers a pile of thin redirect pages.
     pages["robots.txt"] = (f"User-agent: *\nAllow: /\nDisallow: /go/\n"
                            f"Sitemap: {SITE['domain']}/sitemap.xml\n")
+
+    # IndexNow key file. The protocol requires the key to be fetchable at
+    # /<key>.txt with the key as its whole body; ping_indexnow.py checks this
+    # URL before it submits anything, because a submission made while the key
+    # is missing comes back 202 and is discarded later, at crawl time, with
+    # nothing in our log to say so. Written every build rather than by hand:
+    # the clear-output step above deletes .html/.xml/_redirects/_headers/
+    # robots.txt and would spare a stray .txt, but "survives because nobody
+    # listed it" is not a guarantee, and a key file that quietly disappears
+    # takes the submissions with it.
+    pages[f"{INDEXNOW_KEY}.txt"] = INDEXNOW_KEY
 
     # 404
     pages["404.html"] = page("Page Not Found | SA Remote Jobs", "Page not found", "/404.html",

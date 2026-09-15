@@ -201,6 +201,29 @@ def run(cmd, cwd=SCRIPTS):
 FAILED_SOURCES = {}
 
 
+def ping_indexnow():
+    """Tell Bing (and Yandex/Seznam/Naver) about the pages this run ADDED.
+
+    Called only after a successful push, because the key file IndexNow
+    validates against is served by Cloudflare Pages from that push - see
+    ping_indexnow.py for why it polls before posting. Google ignores IndexNow
+    entirely, so this changes nothing there.
+
+    THIS PATH IS LOCAL RUNS ONLY. The nightly workflow invokes this file with
+    --skip-push and does its own pushing, so nothing under that flag runs in
+    CI; daily.yml calls scripts/ping_indexnow.py as its own step after
+    "Publish the site". Wiring it only here would have read correctly and
+    never once fired on the machine that matters. If you move this call,
+    move that step too.
+
+    Never gated. The site is already live and correct by the time this runs;
+    a search engine not hearing about it is a warning, not a failed run.
+    """
+    if not run(f"{sys.executable} ping_indexnow.py"):
+        print("WARNING: IndexNow submission failed - the site is deployed, "
+              "only the notification did not go out")
+
+
 def run_source(name, source, cmd):
     """Run one source's step. Records failure, never aborts the pipeline."""
     if not run(cmd):
@@ -338,6 +361,7 @@ def main():
             if not pushed:
                 print("git push failed - site built locally but not deployed")
                 sys.exit(2)
+            ping_indexnow()
         print("")
         print("=== BUILD-ONLY COMPLETE ===")
         return
@@ -522,6 +546,7 @@ def main():
         if not pushed:
             print("git push failed — site built locally but not deployed")
             sys.exit(2)
+        ping_indexnow()
 
     print("\n=== PIPELINE COMPLETE ===")
 
