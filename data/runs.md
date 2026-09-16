@@ -3,6 +3,28 @@
 Newest first, last 30 runs. Written by `update_pipeline.py`.
 `degraded` means a guard refused to act on a fetch that looked broken - see `pipeline_guard.py`.
 
+## 2026-09-16T15:19:33Z   **1 degraded**
+
+| source | fetched | stored | unchanged | unpublished | status |
+|---|---:|---:|---:|---:|---|
+| assist_world | 135 | 0 | 128 | 0 | ok |
+| cherry_assistant | 19 | 2 | 17 | 0 | ok |
+| greenhouse_5ca | 15 | 0 | 5 | 0 | ok |
+| greenhouse_alxafrica | 15 | 0 | 12 | 0 | ok |
+| greenhouse_infuse | 390 | 0 | 7 | 0 | ok |
+| hire_hangar | 106 | 0 | 84 | 0 | ok |
+| hire_overseas | 369 | 0 | 70 | 0 | ok |
+| lever_lionbridge | 43 | 0 | 1 | 0 | ok |
+| ray_ai | 3 | 0 | 3 | 0 | ok |
+| scalesource | 171 | 2 | 41 | 0 | ok |
+| somewhere | 0 | 0 | 0 | 0 | degraded |
+| virtuhire | 104 | 2 | 102 | 0 | ok |
+| welo_data | 542 | 0 | 3 | 0 | ok |
+| workable_search | 1992 | 56 | 939 | 0 | ok |
+| workable_search_bycompany | 866 | 29 | 784 | 0 | ok |
+
+- **somewhere**: fetch returned 0 rows; refused to unpublish 436 live job(s)
+
 ## 2026-09-15T15:26:59Z
 
 | source | fetched | stored | unchanged | unpublished | status |
