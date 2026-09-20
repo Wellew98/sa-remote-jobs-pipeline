@@ -159,6 +159,30 @@ def analytics_tag():
             f"data-cf-beacon='{json.dumps({'token': CF_ANALYTICS_TOKEN})}'></script>")
 
 
+# Google Analytics 4 (added 2026-09-20). Runs alongside Cloudflare Web
+# Analytics, not instead of it: CF is cookieless pageviews, GA4 adds sources,
+# engagement, Search Console linking and custom events - chiefly apply_click on
+# /go/, which CF cannot record (it has no event API). The measurement ID is
+# public by design (it ships in every page), so it lives here rather than in
+# .env: CI builds the site and has no .env. GA4_MEASUREMENT_ID="" in the
+# environment switches it off. GA4 sets cookies, so /privacy/ discloses it -
+# change one and you must change the other.
+GA4_MEASUREMENT_ID = os.environ.get("GA4_MEASUREMENT_ID", "G-3SBLEGRF9W").strip()
+
+
+def ga4_tag(send_page_view=True):
+    """gtag.js snippet for <head>. /go/ passes send_page_view=False so an apply
+    click is counted once, as apply_click, not also as a pageview of a
+    redirect page nobody reads."""
+    if not GA4_MEASUREMENT_ID:
+        return ""
+    cfg = "" if send_page_view else ", {send_page_view: false}"
+    mid = json.dumps(GA4_MEASUREMENT_ID)
+    return (f'<script async src="https://www.googletagmanager.com/gtag/js?id={GA4_MEASUREMENT_ID}"></script>'
+            "<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}"
+            f"gtag('js',new Date());gtag('config',{mid}{cfg});</script>")
+
+
 # ── helpers ──
 def esc(s):
     if s is None: return ''
@@ -279,7 +303,7 @@ def page(title, desc, canonical_path, body, extra="", og_image=None,
 {social}{icons}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800;900&family=Source+Sans+3:wght@300;400;500;600&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/style.css?v={BUILD_TS}">{extra}</head><body>{nav(canonical_path)}{body}{footer()}<script src="/assets/main.js?v={BUILD_TS}"></script>{analytics_tag()}</body></html>"""
+<link rel="stylesheet" href="/assets/style.css?v={BUILD_TS}">{extra}{ga4_tag()}</head><body>{nav(canonical_path)}{body}{footer()}<script src="/assets/main.js?v={BUILD_TS}"></script>{analytics_tag()}</body></html>"""
 
 
 def load_logo_map():
@@ -814,6 +838,7 @@ def job_ld_json(j):
 # possible at all. These pages are noindex and Disallow'd in robots.txt, and
 # they are never added to the sitemap.
 GO_DELAY_MS = 600  # long enough for the deferred beacon to fire before we leave
+GO_MAX_MS = 1500   # hard cap on the wait for GA4's apply_click to be sent
 
 
 def build_go_page(j):
@@ -823,10 +848,17 @@ def build_go_page(j):
     company = esc(j["company_name"])
     href = esc(target)
     js_target = json.dumps(target)
+    # json.dumps does not escape "</", so a title containing "</script>" would
+    # close the tag early. Escape "<" for every value placed inside <script>.
+    js_target = js_target.replace("<", "\\u003c")
+    js_slug = json.dumps(j["slug"] or "").replace("<", "\\u003c")
+    js_company = json.dumps(j["company_name"] or "").replace("<", "\\u003c")
+    js_title = json.dumps(clean_title(j["title"]) or "").replace("<", "\\u003c")
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <meta name="robots" content="noindex,nofollow">
 <title>Opening {company} &mdash; SA Remote Jobs</title>
+{ga4_tag(send_page_view=False)}
 <noscript><meta http-equiv="refresh" content="0;url={href}"></noscript>
 <style>
 body{{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
@@ -844,7 +876,19 @@ border-top-color:#533afd;border-radius:50%;animation:s 0.7s linear infinite}}
 <p>{title}</p>
 <p style="font-size:0.85rem">Not moving? <a href="{href}" rel="noopener nofollow">Open the application page</a>.</p>
 </div>
-<script>setTimeout(function(){{location.replace({js_target});}},{GO_DELAY_MS});</script>
+<script>(function(){{
+var t0=Date.now(),gone=false;
+function go(){{if(gone)return;gone=true;location.replace({js_target});}}
+// Leave once GA4 confirms the hit, but never before GO_DELAY_MS (the CF beacon
+// needs it) and never later than GO_MAX_MS (a blocked or slow gtag.js must not
+// strand the visitor here).
+function sent(){{setTimeout(go,Math.max(0,{GO_DELAY_MS}-(Date.now()-t0)));}}
+if(typeof gtag==="function"){{gtag("event","apply_click",{{
+job_slug:{js_slug},company_name:{js_company},job_title:{js_title},
+link_url:{js_target},transport_type:"beacon",event_callback:sent,event_timeout:{GO_MAX_MS}}});}}
+else{{sent();}}
+setTimeout(go,{GO_MAX_MS});
+}})();</script>
 {analytics_tag()}
 </body></html>"""
 
@@ -3182,6 +3226,45 @@ def build_contact():
         "/contact/", body)
 
 
+def build_privacy():
+    # Every claim here is checked against what the site actually does: no
+    # accounts, no forms, no CV uploads, no browser storage in main.js. If
+    # that changes - or GA4_MEASUREMENT_ID / CF_ANALYTICS_TOKEN / the Google
+    # Fonts link change - this page must change with it.
+    body = """<section class="section"><div class="container"><div class="prose" style="max-width:800px">
+<h1 style="font-size:2rem">Privacy Policy</h1>
+<p class="job-fineprint">Last updated 20 September 2026</p>
+<h2 style="font-size:1.15rem">Who is responsible</h2>
+<p>SA Remote Jobs (saremotejobs.co.za) is run by Wellington Phiri, who is the responsible party for personal information processed through this site under the Protection of Personal Information Act, 2013 (POPIA), and its Information Officer. Contact: <a href="mailto:hello@saremotejobs.co.za">hello@saremotejobs.co.za</a>.</p>
+<h2 style="font-size:1.15rem">What we do not collect</h2>
+<p>There are no accounts, sign-ups, application forms or CV uploads on this site. When you apply for a job or join a platform, you do it on that company&rsquo;s own site, under its own privacy policy &mdash; we never see what you send them.</p>
+<h2 style="font-size:1.15rem">Visitor analytics</h2>
+<p>We use two analytics services to understand how the site is used: which pages are read, how people arrive, and which listings get clicked.</p>
+<ul>
+<li><strong>Google Analytics 4</strong> (Google LLC). It sets first-party cookies (named <code>_ga</code> and <code>_ga_&hellip;</code>) that recognise a returning browser, and records the pages you view, the site that referred you, your device and browser type, and an approximate location derived from your IP address. When you click an &ldquo;Apply&rdquo; button, we record which listing and which company you were sent to. Google states that Google Analytics 4 does not log or store IP addresses. We keep this data for up to 14 months and do not use it for advertising.</li>
+<li><strong>Cloudflare Web Analytics</strong> (Cloudflare, Inc.). It counts page views without cookies and without identifying individual visitors.</li>
+</ul>
+<p>You can block or delete cookies in your browser settings, or install Google&rsquo;s <a href="https://tools.google.com/dlpage/gaoptout" rel="noopener">Analytics opt-out add-on</a>. The site works the same either way.</p>
+<h2 style="font-size:1.15rem">Hosting and fonts</h2>
+<p>The site is served by Cloudflare, which processes your IP address to deliver pages and protect the site from abuse. Fonts are loaded from Google Fonts, so your browser sends its IP address to Google when a page loads.</p>
+<h2 style="font-size:1.15rem">If you email us</h2>
+<p>We keep your email address and message only for as long as we need to answer you or act on what you reported, and we do not add you to any mailing list.</p>
+<h2 style="font-size:1.15rem">Information leaving South Africa</h2>
+<p>Google and Cloudflare process data on servers outside South Africa. We rely on their published data-protection terms for that processing.</p>
+<h2 style="font-size:1.15rem">Your rights</h2>
+<p>You may ask what personal information we hold about you, and ask us to correct or delete it, by writing to <a href="mailto:hello@saremotejobs.co.za">hello@saremotejobs.co.za</a>. If you are not satisfied with our response, you can complain to the <a href="https://inforegulator.org.za/" rel="noopener">Information Regulator</a>.</p>
+<h2 style="font-size:1.15rem">Other sites</h2>
+<p>Listings link to employers and platforms we do not control. Their privacy practices are their own; read their policies before you share anything with them.</p>
+<h2 style="font-size:1.15rem">Changes</h2>
+<p>If what we collect changes, this page changes with it and the date at the top moves.</p>
+</div></div></section>"""
+    return page(
+        "Privacy Policy | SA Remote Jobs",
+        "What SA Remote Jobs collects (very little), the analytics it uses, "
+        "and how to ask about or delete your information under POPIA.",
+        "/privacy/", body)
+
+
 def build_static(slug, title, content):
     body = f'<section class="section"><div class="container"><div class="prose" style="max-width:800px">{content}</div></div></section>'
     return page(f"{title} | SA Remote Jobs", f"{title} — SA Remote Jobs", f"/{slug}/", body)
@@ -4209,15 +4292,10 @@ def main():
     pages["terms/index.html"] = build_terms()
     pages["disclaimer/index.html"] = build_disclaimer()
 
-    # /privacy/ is the one page still on the placeholder. A POPIA policy has to
-    # name a responsible party and an Information Officer, and inventing either
-    # would be a published false claim about who is accountable for the data -
-    # squarely Rule 3. Copy is drafted and waiting on those two names; it is NOT
-    # in the sitemap until it says something.
-    pages["privacy/index.html"] = build_static(
-        "privacy", "Privacy Policy",
-        "<h1>Privacy Policy</h1><p>Contact us at "
-        "<a href=\"mailto:hello@saremotejobs.co.za\">hello@saremotejobs.co.za</a></p>")
+    # Responsible party and Information Officer named by Wellington 2026-09-20
+    # (both him). Written when GA4 went in: GA4 sets cookies, so the policy has
+    # to say so. Still NOT in the sitemap - a judgement call, add it if wanted.
+    pages["privacy/index.html"] = build_privacy()
 
     # Sitemap
     pages["sitemap.xml"] = build_sitemap(sitemap_slugs)
