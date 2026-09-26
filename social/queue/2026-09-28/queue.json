@@ -1,0 +1,344 @@
+{
+  "week": "2026-09-28",
+  "generated": "2026-09-26T13:46:44",
+  "first_week": true,
+  "skipped": {
+    "seniority": 49,
+    "pay": 3,
+    "sourcing_unit": 70,
+    "off_board": 14,
+    "recent": 0,
+    "somewhere_unverified": 0,
+    "foreign_language": 13,
+    "low_hourly": 1
+  },
+  "group_setup": {
+    "name": "SA Remote Jobs - Work From Home Jobs for South Africans",
+    "privacy": "Public (so posts show up in Facebook search)",
+    "link_to_page": "On Facebook, open the SA Remote Jobs Page and create the group from there (Page > Groups > Create group), so it shows on the Page and you can post as the Page.",
+    "description": "Remote jobs open to people living in South Africa, shared one job per post with the pay and the link to the real advert. Admin, customer support, sales, marketing, design and more. Run by saremotejobs.co.za, a free site that checks each job is actually open to South Africans. We never charge anything, and nobody here will ask you for money.",
+    "questions": [
+      "What kind of remote work are you looking for?",
+      "Do you have a laptop and stable internet? (Yes / No / Working on it)",
+      "Do you agree to the group rules? (No MLM, crypto or paid 'opportunities')"
+    ],
+    "rules": [
+      [
+        "No MLM or 'comment INFO' posts",
+        "No network marketing, 'DM me for an opportunity' or email-harvesting posts."
+      ],
+      [
+        "No crypto, forex or investment offers",
+        ""
+      ],
+      [
+        "No job that charges a fee",
+        "Any post asking members to pay to apply, train or start is removed."
+      ],
+      [
+        "One job per post",
+        "Name the real company or agency and link its own advert."
+      ],
+      [
+        "Be kind",
+        "Everyone here is trying to get started."
+      ]
+    ]
+  },
+  "posts": [
+    {
+      "type": "welcome",
+      "group": "own",
+      "text": "Welcome to SA Remote Jobs 👋\n\nThis group shares remote jobs that are open to people living in South Africa, one job per post, with the pay and a link to the employer's own advert.\n\nGroup rules:\n1. No MLM, \"comment INFO\" or \"DM me for an opportunity\" posts\n2. No crypto, forex or investment offers\n3. No job that charges a fee to apply, train or start\n4. One job per post, with the real company or agency named\n5. Be kind. Everyone here is trying to get started\n\nPin-worthy: we never charge anything, and nobody from this group will ever ask you for money.",
+      "first_comment": null,
+      "card": {
+        "kind": "welcome",
+        "title": "Welcome to SA Remote Jobs"
+      },
+      "job_slugs": [],
+      "id": "2026-09-28-01",
+      "day": "2026-09-28",
+      "time": "07:00",
+      "group_name": "SA Remote Jobs (our group)",
+      "card_file": "cards/2026-09-28-01.png"
+    },
+    {
+      "type": "job",
+      "group": "own",
+      "text": "Can you work from home as a Business Development Representative (BDR) for $1,200–$1,400 a month? 👇\n\n📌 Business Development Representative (BDR)\n🏢 Hiring through Somewhere (recruitment agency)\n💰 $1,200–$1,400 a month (pay quoted in US dollars)\n💬 Pay note: Base Salary: $1,200–$1,400 USD/month + commission incentives\n📍 Remote, open to people living in South Africa\n🕘 Hours on the advert: \"Full-time | U.S. Central Time (CST) overlap required\"\n📝 Full-time\n🎓 Entry level\n\nNo fees to apply. If anyone asks you to pay to get a job, it's a scam.\n\nLink in comments 👇",
+      "first_comment": "Full details + the employer's own apply link: https://saremotejobs.co.za/jobs/business-development-representative-bdr-somewhere-178716/?utm_source=facebook&utm_medium=own_group&utm_campaign=own&utm_content=job-2026-09-28",
+      "card": {
+        "kind": "job",
+        "title": "Business Development Representative",
+        "pay": "$1,200–$1,400 a month"
+      },
+      "job_slugs": [
+        "business-development-representative-bdr-somewhere-178716"
+      ],
+      "facts": {
+        "company": "Somewhere",
+        "pay": "$1,200–$1,400 a month",
+        "seniority": "Entry",
+        "hours_quote": "Full-time | U.S. Central Time (CST) overlap required",
+        "pay_note": "Base Salary: $1,200–$1,400 USD/month + commission incentives",
+        "requirements_quoted": [],
+        "apply_url": "https://recruitcrm.io/apply/17871637430440075024upw",
+        "apply_status_now": 200,
+        "first_seen": "2026-08-22"
+      },
+      "id": "2026-09-28-02",
+      "day": "2026-09-28",
+      "time": "07:30",
+      "group_name": "SA Remote Jobs (our group)",
+      "card_file": "cards/2026-09-28-02.png"
+    },
+    {
+      "type": "intro",
+      "group": "own",
+      "text": "Introduce yourself 👇\n\nComment with:\n- The work you're looking for (admin, support, sales, design...)\n- Your experience, even if it's none yet\n- Your setup: laptop? stable internet? headset?\n\nIt helps us post jobs that fit this group, and helps you get noticed.",
+      "first_comment": null,
+      "card": {
+        "kind": "intro",
+        "title": "Introduce yourself 👋"
+      },
+      "job_slugs": [],
+      "id": "2026-09-28-03",
+      "day": "2026-09-28",
+      "time": "18:00",
+      "group_name": "SA Remote Jobs (our group)",
+      "card_file": "cards/2026-09-28-03.png"
+    },
+    {
+      "type": "job",
+      "group": "own",
+      "text": "Can you work from home as an Appointment Setter (Payaca or AirCall Exp) for R20,000–R25,000 a month? 👇\n\n📌 Appointment Setter (Payaca or AirCall Exp)\n🏢 Company: D2B\n💰 R20,000–R25,000 a month (pay quoted in rand)\n📍 Remote, open to people living in South Africa\n🕘 Hours on the advert: \"UK Hours (Monday-Friday)\"\n📝 Full-time\n🎓 Entry level\n\nThe advert asks for:\n- Language Proficiency: Native or near-native (fluent) English language skills with an exceptionally clear, professional, and engaging telephone manner\n- Industry Experience: Prior experience in telesales, telemarketing, customer service, or phone-based sales qualification is essential\n- Regional Availability: Ability to work standard UK business hours (9:00 AM – 5:00 PM GMT/BST) from a quiet, dedicated home office in South Africa or…\n\nNo fees to apply. If anyone asks you to pay to get a job, it's a scam.\n\nLink in comments 👇",
+      "first_comment": "Full details + the employer's own apply link: https://saremotejobs.co.za/jobs/appointment-setter-payaca-or-aircall-exp-remote-d2b-7db520/?utm_source=facebook&utm_medium=own_group&utm_campaign=own&utm_content=job-2026-09-29",
+      "card": {
+        "kind": "job",
+        "title": "Appointment Setter",
+        "pay": "R20,000–R25,000 a month"
+      },
+      "job_slugs": [
+        "appointment-setter-payaca-or-aircall-exp-remote-d2b-7db520"
+      ],
+      "facts": {
+        "company": "D2B",
+        "pay": "R20,000–R25,000 a month",
+        "seniority": "Entry",
+        "hours_quote": "UK Hours (Monday-Friday)",
+        "pay_note": null,
+        "requirements_quoted": [
+          "Language Proficiency: Native or near-native (fluent) English language skills with an exceptionally clear, professional, and engaging telephone manner",
+          "Industry Experience: Prior experience in telesales, telemarketing, customer service, or phone-based sales qualification is essential",
+          "Regional Availability: Ability to work standard UK business hours (9:00 AM – 5:00 PM GMT/BST) from a quiet, dedicated home office in South Africa or…"
+        ],
+        "apply_url": "https://jobs.workable.com/view/gwk3bTMhJCbFtbWgJJWUoU/appointment-setter-(payaca-or-aircall-exp)---remote-in-south-africa-at-d2b",
+        "apply_status_now": 200,
+        "first_seen": "2026-08-13"
+      },
+      "id": "2026-09-29-04",
+      "day": "2026-09-29",
+      "time": "07:30",
+      "group_name": "SA Remote Jobs (our group)",
+      "card_file": "cards/2026-09-29-04.png"
+    },
+    {
+      "type": "question",
+      "group": "own",
+      "text": "Help us post the right jobs 👇\nWhat kind of remote work are you looking for?\n\nA) Admin / virtual assistant\nB) Customer support (chat, email, calls)\nC) Sales / appointment setting\nD) Something else, tell us what\n\nComment below.",
+      "first_comment": null,
+      "card": {
+        "kind": "question",
+        "title": "What kind of remote work are you looking for?"
+      },
+      "job_slugs": [],
+      "id": "2026-09-29-05",
+      "day": "2026-09-29",
+      "time": "19:00",
+      "group_name": "SA Remote Jobs (our group)",
+      "card_file": "cards/2026-09-29-05.png"
+    },
+    {
+      "type": "job",
+      "group": "own",
+      "text": "Can you work from home as an SDR /Appointment Setter for $1,000–$1,500 a month? 👇\n\n📌 SDR /Appointment Setter\n🏢 Hiring through Somewhere (recruitment agency)\n💰 $1,000–$1,500 a month (pay quoted in US dollars)\n💬 Pay note: Plus commission\n📍 Remote, open to people living in South Africa\n🕘 Hours on the advert: \"9:00 AM – 5:00 PM Eastern Time (EST/EDT) (40 hours/week)\" = 15:00–23:00 SA time\n📝 Full-time\n🎓 Entry level\n\nThe advert asks for:\n- Language Mastery: Flawless written and spoken English, paired with excellent phone communication skills and a naturally warm, professional demeanor\n- Administrative Rigor: Sharp, uncompromising attention to detail and strong day-to-day organizational habits\n- Tech Literacy: High comfort level working inside database spreadsheets (Microsoft Excel / Google Sheets), digital CRM platforms, and online research…\n\nNo fees to apply. If anyone asks you to pay to get a job, it's a scam.\n\nLink in comments 👇",
+      "first_comment": "Full details + the employer's own apply link: https://saremotejobs.co.za/jobs/sdr-appointment-setter-sa-60995752253-somewhere-178111/?utm_source=facebook&utm_medium=own_group&utm_campaign=own&utm_content=job-2026-09-30",
+      "card": {
+        "kind": "job",
+        "title": "SDR /Appointment Setter",
+        "pay": "$1,000–$1,500 a month"
+      },
+      "job_slugs": [
+        "sdr-appointment-setter-sa-60995752253-somewhere-178111"
+      ],
+      "facts": {
+        "company": "Somewhere",
+        "pay": "$1,000–$1,500 a month",
+        "seniority": "Entry",
+        "hours_quote": "9:00 AM – 5:00 PM Eastern Time (EST/EDT) (40 hours/week)",
+        "pay_note": "Plus commission",
+        "requirements_quoted": [
+          "Language Mastery: Flawless written and spoken English, paired with excellent phone communication skills and a naturally warm, professional demeanor",
+          "Administrative Rigor: Sharp, uncompromising attention to detail and strong day-to-day organizational habits",
+          "Tech Literacy: High comfort level working inside database spreadsheets (Microsoft Excel / Google Sheets), digital CRM platforms, and online research…"
+        ],
+        "apply_url": "https://recruitcrm.io/apply/17811182618140072484Vse",
+        "apply_status_now": 200,
+        "first_seen": "2026-08-20"
+      },
+      "id": "2026-09-30-06",
+      "day": "2026-09-30",
+      "time": "07:30",
+      "group_name": "SA Remote Jobs (our group)",
+      "card_file": "cards/2026-09-30-06.png"
+    },
+    {
+      "type": "job",
+      "group": "own",
+      "text": "Can you work from home as an Online English Teacher - Young Learners for $6.50 an hour? 👇\n\n📌 Online English Teacher - Young Learners\n🏢 Company: The Really Great Teacher Company\n💰 $6.50 an hour (pay quoted in US dollars)\n💬 Pay note: US$6.50 per hour, paid in USD\n📍 Remote, open to people living in South Africa\n📝 Part-time\n🎓 Entry level\n\nNo fees to apply. If anyone asks you to pay to get a job, it's a scam.\n\nLink in comments 👇",
+      "first_comment": "Full details + the employer's own apply link: https://saremotejobs.co.za/jobs/online-english-teacher-young-learners-remote-south-africa-the-really-great-teacher-company-20dc44/?utm_source=facebook&utm_medium=own_group&utm_campaign=own&utm_content=job-2026-10-01",
+      "card": {
+        "kind": "job",
+        "title": "Online English Teacher",
+        "pay": "$6.50 an hour"
+      },
+      "job_slugs": [
+        "online-english-teacher-young-learners-remote-south-africa-the-really-great-teacher-company-20dc44"
+      ],
+      "facts": {
+        "company": "The Really Great Teacher Company",
+        "pay": "$6.50 an hour",
+        "seniority": "Entry",
+        "hours_quote": null,
+        "pay_note": "US$6.50 per hour, paid in USD",
+        "requirements_quoted": [],
+        "apply_url": "https://jobs.workable.com/view/54mfEogcsMRCFo7P74i5xz/online-english-teacher---young-learners-%7C-remote-%7C-south-africa-in-cape-town-at-the-really-great-teacher-company",
+        "apply_status_now": 200,
+        "first_seen": "2026-08-13"
+      },
+      "id": "2026-10-01-07",
+      "day": "2026-10-01",
+      "time": "07:30",
+      "group_name": "SA Remote Jobs (our group)",
+      "card_file": "cards/2026-10-01-07.png"
+    },
+    {
+      "type": "scam",
+      "group": "own",
+      "text": "Before you apply for any \"remote job\" this week, 3 quick checks 👇\n\n1. You never pay to get a job. No \"registration fee\", \"training fee\" or \"starter kit\".\n2. Google the company name + \"careers\". The job should be on their own website or a real hiring site (Greenhouse, Lever, Workable, LinkedIn).\n3. A real company doesn't interview you only on WhatsApp or Telegram.\n\nSave this, and share it with someone who's job hunting 🙏",
+      "first_comment": null,
+      "card": {
+        "kind": "scam",
+        "title": "3 checks before you apply for any remote job"
+      },
+      "job_slugs": [],
+      "id": "2026-10-01-08",
+      "day": "2026-10-01",
+      "time": "19:00",
+      "group_name": "SA Remote Jobs (our group)",
+      "card_file": "cards/2026-10-01-08.png"
+    },
+    {
+      "type": "roundup",
+      "group": "own",
+      "text": "5 remote jobs open to South Africans this week 👇\n\n1. Admin Assistant: $1,500–$1,900 a month\n2. Customer Success Coordinator: $1,000–$1,500 a month\n3. Sales Development Representative (SDR) - B2B Tech / ERP Background: $500 a month\n4. Mental Health Admin Assistant (Virtual): R6,000–R9,000 a month\n5. Finance Executive - Remote South Africa: R20,000–R28,000 a month\n\nAll remote, all open to people in South Africa. No fees to apply. If anyone asks you to pay to get a job, it's a scam.\n\nLinks in comments 👇",
+      "first_comment": "Links (full details + each employer's own apply link):\n1. https://saremotejobs.co.za/jobs/admin-assistant-60256628876-somewhere-177879/?utm_source=facebook&utm_medium=own_group&utm_campaign=own&utm_content=roundup-2026-10-02\n2. https://saremotejobs.co.za/jobs/customer-success-coordinator-cherry-assistant-custom/?utm_source=facebook&utm_medium=own_group&utm_campaign=own&utm_content=roundup-2026-10-02\n3. https://saremotejobs.co.za/jobs/sales-development-representative-sdr-b2b-tech-erp-background-division50-faf433/?utm_source=facebook&utm_medium=own_group&utm_campaign=own&utm_content=roundup-2026-10-02\n4. https://saremotejobs.co.za/jobs/mental-health-admin-assistant-virtual-cherry-assistant-mental/?utm_source=facebook&utm_medium=own_group&utm_campaign=own&utm_content=roundup-2026-10-02\n5. https://saremotejobs.co.za/jobs/finance-executive-remote-south-africa-optimal-group-c7d4ac/?utm_source=facebook&utm_medium=own_group&utm_campaign=own&utm_content=roundup-2026-10-02",
+      "card": {
+        "kind": "roundup",
+        "title": "5 remote jobs open to South Africans this week"
+      },
+      "job_slugs": [
+        "admin-assistant-60256628876-somewhere-177879",
+        "customer-success-coordinator-cherry-assistant-custom",
+        "sales-development-representative-sdr-b2b-tech-erp-background-division50-faf433",
+        "mental-health-admin-assistant-virtual-cherry-assistant-mental",
+        "finance-executive-remote-south-africa-optimal-group-c7d4ac"
+      ],
+      "id": "2026-10-02-09",
+      "day": "2026-10-02",
+      "time": "12:00",
+      "group_name": "SA Remote Jobs (our group)",
+      "card_file": "cards/2026-10-02-09.png"
+    },
+    {
+      "type": "job",
+      "group": "own",
+      "text": "Can you work from home as a Sales Dev Representative for $1,300–$1,800 a month? 👇\n\n📌 Sales Dev Representative\n🏢 Hiring through Somewhere (recruitment agency)\n💰 $1,300–$1,800 a month (pay quoted in US dollars)\n📍 Remote, open to people living in South Africa\n🕘 Hours on the advert: \"Flexible / aligned with US Eastern Time (EST) business hours\"\n📝 Full-time\n🎓 Entry level\n\nNo fees to apply. If anyone asks you to pay to get a job, it's a scam.\n\nLink in comments 👇",
+      "first_comment": "Full details + the employer's own apply link: https://saremotejobs.co.za/jobs/sales-dev-representative-60670720610-somewhere-177990/?utm_source=facebook&utm_medium=own_group&utm_campaign=own&utm_content=job-2026-10-03",
+      "card": {
+        "kind": "job",
+        "title": "Sales Dev Representative",
+        "pay": "$1,300–$1,800 a month"
+      },
+      "job_slugs": [
+        "sales-dev-representative-60670720610-somewhere-177990"
+      ],
+      "facts": {
+        "company": "Somewhere",
+        "pay": "$1,300–$1,800 a month",
+        "seniority": "Entry",
+        "hours_quote": "Flexible / aligned with US Eastern Time (EST) business hours",
+        "pay_note": null,
+        "requirements_quoted": [],
+        "apply_url": "https://recruitcrm.io/apply/17799082083660062909Ojg",
+        "apply_status_now": 200,
+        "first_seen": "2026-08-20"
+      },
+      "id": "2026-10-03-10",
+      "day": "2026-10-03",
+      "time": "07:30",
+      "group_name": "SA Remote Jobs (our group)",
+      "card_file": "cards/2026-10-03-10.png"
+    },
+    {
+      "type": "question",
+      "group": "own",
+      "text": "For everyone still looking 👇\nIf you've worked remotely before: what's ONE tip you'd give someone applying for their first remote job?\n\nCV, interviews, equipment, time zones, anything. Drop it in the comments so others can learn.",
+      "first_comment": null,
+      "card": {
+        "kind": "question",
+        "title": "Your best tip for a first remote job?"
+      },
+      "job_slugs": [],
+      "id": "2026-10-03-11",
+      "day": "2026-10-03",
+      "time": "19:00",
+      "group_name": "SA Remote Jobs (our group)",
+      "card_file": "cards/2026-10-03-11.png"
+    },
+    {
+      "type": "job",
+      "group": "own",
+      "text": "Can you work from home as a Remote English Teacher Position in Cape Town (Guaranteed Hours) for $6 an hour? 👇\n\n📌 Remote English Teacher Position in Cape Town (Guaranteed Hours)\n🏢 Company: The Really Great Teacher Company\n💰 $6 an hour (pay quoted in US dollars)\n💬 Pay note: Base rate of $6 USD per hour\n📍 Remote, open to people living in South Africa\n📝 Contract\n🎓 Entry level\n\nThe advert asks for:\n- Bachelor's degree (any field)\n- Accredited TEFL/TESOL/CELTA certification (120+ hours)\n- 6 months teaching or tutoring experience\n\nNo fees to apply. If anyone asks you to pay to get a job, it's a scam.\n\nLink in comments 👇",
+      "first_comment": "Full details + the employer's own apply link: https://saremotejobs.co.za/jobs/remote-english-teacher-position-in-cape-town-guaranteed-hours-the-really-great-teacher-company-171c8f/?utm_source=facebook&utm_medium=own_group&utm_campaign=own&utm_content=job-2026-10-04",
+      "card": {
+        "kind": "job",
+        "title": "Remote English Teacher Position in Cape Town",
+        "pay": "$6 an hour"
+      },
+      "job_slugs": [
+        "remote-english-teacher-position-in-cape-town-guaranteed-hours-the-really-great-teacher-company-171c8f"
+      ],
+      "facts": {
+        "company": "The Really Great Teacher Company",
+        "pay": "$6 an hour",
+        "seniority": "Entry",
+        "hours_quote": null,
+        "pay_note": "Base rate of $6 USD per hour",
+        "requirements_quoted": [
+          "Bachelor's degree (any field)",
+          "Accredited TEFL/TESOL/CELTA certification (120+ hours)",
+          "6 months teaching or tutoring experience"
+        ],
+        "apply_url": "https://jobs.workable.com/view/3Rwz4eBcKstRgJ1S1oP4Bu/remote-english-teacher-position-in-cape-town-(guaranteed-hours)-in-johannesburg-at-the-really-great-teacher-company",
+        "apply_status_now": 200,
+        "first_seen": "2026-08-13"
+      },
+      "id": "2026-10-04-12",
+      "day": "2026-10-04",
+      "time": "07:30",
+      "group_name": "SA Remote Jobs (our group)",
+      "card_file": "cards/2026-10-04-12.png"
+    }
+  ]
+}
