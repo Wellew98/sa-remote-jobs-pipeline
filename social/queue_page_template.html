@@ -1,4 +1,4 @@
-<title>SA Remote Jobs Facebook Queue</title>
+<title>SA Remote Jobs Social Queue</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=IBM+Plex+Mono:wght@500&family=Source+Sans+3:wght@400;600;700&display=swap">
@@ -7,7 +7,7 @@
   --bg:#f7f6fb;--surface:#ffffff;--ink:#14122b;--muted:#5d5a78;--line:#e4e1f0;
   --brand:#5b3df5;--brand-ink:#4527d6;--brand-soft:#efebff;--deep:#191140;
   --done:#1f6e4f;--done-soft:#e7f5ee;--warn:#8a5312;--warn-soft:#fdf3e5;
-  --code:#f3f1fa;
+  --code:#f3f1fa;--ig:#a3265f;--ig-soft:#fbe8f0;
   --display:'Archivo',system-ui,-apple-system,sans-serif;
   --body:'Source Sans 3',system-ui,-apple-system,sans-serif;
   --mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Consolas,monospace;
@@ -15,12 +15,13 @@
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   color-scheme:dark;--bg:#0f0c24;--surface:#17133a;--ink:#eeecfb;--muted:#a7a2c9;--line:#2c2656;
   --brand:#8f7bff;--brand-ink:#b4a7ff;--brand-soft:#241d55;--deep:#0b0820;
-  --done:#6fcfa4;--done-soft:#123325;--warn:#f0b56a;--warn-soft:#3a2810;--code:#120f2e;}}
+  --done:#6fcfa4;--done-soft:#123325;--warn:#f0b56a;--warn-soft:#3a2810;--code:#120f2e;--ig:#f28ab8;--ig-soft:#3a1428;}}
 :root[data-theme="dark"]{
   color-scheme:dark;--bg:#0f0c24;--surface:#17133a;--ink:#eeecfb;--muted:#a7a2c9;--line:#2c2656;
   --brand:#8f7bff;--brand-ink:#b4a7ff;--brand-soft:#241d55;--deep:#0b0820;
-  --done:#6fcfa4;--done-soft:#123325;--warn:#f0b56a;--warn-soft:#3a2810;--code:#120f2e;}
+  --done:#6fcfa4;--done-soft:#123325;--warn:#f0b56a;--warn-soft:#3a2810;--code:#120f2e;--ig:#f28ab8;--ig-soft:#3a1428;}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5;margin:0;padding:0 16px}
 .wrap{max-width:980px;margin:0 auto;padding-block:32px 64px;display:flex;flex-direction:column;gap:28px}
 h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.15}
@@ -50,12 +51,18 @@ ol.steps{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:6px;
 .day-head .eyebrow{margin-left:auto}
 .post{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;grid-template-columns:168px 1fr;gap:18px}
 .post.is-done{border-color:var(--done)}
-.post img{width:168px;height:168px;border-radius:8px;display:block}
+.post .cardimg{width:168px;height:auto;border-radius:8px;display:block}
+.post .media{display:flex;flex-direction:column;gap:8px;min-width:0}
 .post-main{display:flex;flex-direction:column;gap:10px;min-width:0}
 .meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .time{font-family:var(--mono);font-size:.85rem;color:var(--muted)}
 .chip{font-size:.8rem;font-weight:700;padding:2px 10px;border-radius:99px;background:var(--brand-soft);color:var(--brand-ink)}
 .chip.outside{background:var(--warn-soft);color:var(--warn)}
+.chip.ig{background:var(--ig-soft);color:var(--ig)}
+.filters{display:flex;flex-wrap:wrap;gap:8px}
+.filters button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.slides{display:flex;gap:6px;overflow-x:auto;max-width:100%;padding-bottom:4px}
+.slides img{width:64px;height:auto;border-radius:4px}
 .chip.type{background:transparent;border:1px solid var(--line);color:var(--muted);font-weight:600}
 pre{margin:0;white-space:pre-wrap;word-break:break-word;font-family:var(--body);font-size:.95rem;background:var(--code);border:1px solid var(--line);border-radius:8px;padding:12px 14px;max-height:340px;overflow:auto}
 pre.comment{font-family:var(--mono);font-size:.8rem}
@@ -77,7 +84,7 @@ a{color:var(--brand-ink)}
 footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap:6px}
 @media (max-width:640px){
   .post{grid-template-columns:1fr}
-  .post img{width:100%;height:auto;max-width:320px}
+  .post .cardimg{width:100%;max-width:320px}
 }
 @media (prefers-reduced-motion:reduce){.meter span{transition:none}}
 </style>
@@ -92,7 +99,13 @@ footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap
     <p class="eyebrow" id="savestate">Tracking loads when the page is opened in Claude.</p>
   </header>
 
+  <div class="filters" role="group" aria-label="Show posts for">
+    <button type="button" data-f="all" aria-pressed="true">All</button>
+    <button type="button" data-f="fb" aria-pressed="false">Facebook</button>
+    <button type="button" data-f="ig" aria-pressed="false">Instagram</button>
+  </div>
   <div id="firstweek" hidden></div>
+  <div id="igsetup"></div>
   <div id="days" style="display:flex;flex-direction:column;gap:28px"></div>
 
   <footer>
@@ -107,7 +120,7 @@ footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap
   var Q = JSON.parse(document.getElementById('queue-data').textContent);
   var DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  var TYPE = {job:'Single job',roundup:'Friday roundup',question:'Question',scam:'Scam check',skills:'Skills thread',welcome:'Welcome (pin it)',intro:'Introduce yourself'};
+  var TYPE = {ig_job:'Job post',ig_story:'Story with link sticker',ig_carousel:'Carousel',ig_scam:'Scam check',job:'Single job',roundup:'Friday roundup',question:'Question',scam:'Scam check',skills:'Skills thread',welcome:'Welcome (pin it)',intro:'Introduce yourself'};
   var state = {};   // post id -> {posted, comments, reactions}
   var db = null;
 
@@ -146,8 +159,8 @@ footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap
 
   document.getElementById('title').textContent = 'Posting queue: week of ' + fmtDay(Q.week);
   document.getElementById('lede').textContent = Q.first_week
-    ? 'Week 1. Set up the group first, then post these in your own group only. In the other groups, just comment this week.'
-    : 'Post each one at roughly the time shown. Put the link in the first comment, never in the post.';
+    ? 'Week 1. Set up the Facebook group first, then post these in your own group and on Instagram. In other people\u2019s Facebook groups, just comment this week.'
+    : 'Post each one at roughly the time shown. On Facebook the link goes in the first comment; on Instagram it goes in the story\u2019s link sticker.';
   document.getElementById('generated').textContent = 'Generated ' + Q.generated.replace('T',' ') + ' from the database snapshot. If a post is more than two days old, open the job link first to check it is still open.';
 
   // ---- first-week setup
@@ -170,6 +183,18 @@ footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap
     ]);
     var d = el('details', {cls:'setup', open:''}, [el('summary', {text:'Before Monday: set up the group'}), body]);
     box.appendChild(d); box.hidden = false;
+  }
+  if (Q.instagram) {
+    var ig = el('details', {cls:'setup'}, [el('summary', {text:'Instagram: set up once'}), el('div', {cls:'setup-body'}, [
+      el('ol', {cls:'steps'}, [
+        el('li', {text:'Put the link below in the @saremotejobs bio (Edit profile > Links). It tells GA4 which visits came from the profile.'}),
+        el('li', {text:'Schedule the week\u2019s feed posts in Meta Business Suite (Planner) with the Facebook Page posts. Carousels take all the slides in order.'}),
+        el('li', {text:'Stories: add a Link sticker with the link shown on each story. If Business Suite doesn\u2019t offer the sticker when you schedule, post the story from the Instagram app on your phone instead.'}),
+        el('li', {text:'Links in Instagram captions and comments can\u2019t be tapped, so the captions point to the story and the bio instead.'})
+      ]),
+      field('Bio link', Q.instagram.bio_link)
+    ])]);
+    document.getElementById('igsetup').appendChild(ig);
   }
   function field(label, text){
     var pre = el('pre', {text:text});
@@ -195,19 +220,27 @@ footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap
 
   function renderPost(p){
     var own = p.group === 'own';
-    var img = el('a', {href:p.card_file, target:'_blank', rel:'noopener', title:'Open the full-size card (save it, then attach it to the post)'},
-      [el('img', {src:p.card_file, alt:'Post image: ' + (p.card && p.card.title || ''), width:'168', height:'168', loading:'lazy'})]);
+    var isIg = p.group.indexOf('ig-') === 0;
+    var files = p.card_files || [p.card_file];
+    var img = el('div', {cls:'media'}, [el('a', {href:files[0], target:'_blank', rel:'noopener', title:'Open the full-size image (save it, then attach it to the post)'},
+      [el('img', {cls:'cardimg', src:files[0], alt:'Post image: ' + (p.card && p.card.title || ''), loading:'lazy'})])]);
+    if (files.length > 1) {
+      img.appendChild(el('span', {cls:'facts', text:files.length + ' slides, in this order:'}));
+      img.appendChild(el('div', {cls:'slides'}, files.map(function(f, i){
+        return el('a', {href:f, target:'_blank', rel:'noopener', title:'Slide ' + (i+1)}, [el('img', {src:f, alt:'Slide ' + (i+1), loading:'lazy'})]);
+      })));
+    }
     var meta = el('div', {cls:'meta'}, [
       el('span', {cls:'time', text:p.time}),
-      el('span', {cls:'chip' + (own ? '' : ' outside'), text:p.group_name}),
+      el('span', {cls:'chip' + (isIg ? ' ig' : (own ? '' : ' outside')), text:p.group_name}),
       el('span', {cls:'chip type', text:TYPE[p.type] || p.type})
     ]);
     var main = el('div', {cls:'post-main'}, [meta,
-      el('div', {cls:'field'}, [el('div', {cls:'field-head'}, [el('span', {cls:'label', text:'Post'}), copyBtn('Copy post', function(){ return p.text; })]), el('pre', {text:p.text})])
+      el('div', {cls:'field'}, [el('div', {cls:'field-head'}, [el('span', {cls:'label', text:(p.type === 'ig_story' ? 'How to post it' : (isIg ? 'Caption' : 'Post'))}), copyBtn(isIg ? 'Copy caption' : 'Copy post', function(){ return p.text; })]), el('pre', {text:p.text})])
     ]);
     if (p.first_comment) {
-      main.appendChild(el('div', {cls:'field'}, [el('div', {cls:'field-head'}, [el('span', {cls:'label', text:'First comment (post it straight after)'}), copyBtn('Copy comment', function(){ return p.first_comment; })]), el('pre', {cls:'comment', text:p.first_comment})]));
-    } else if (!own) {
+      main.appendChild(el('div', {cls:'field'}, [el('div', {cls:'field-head'}, [el('span', {cls:'label', text:p.link_label || 'First comment (post it straight after)'}), copyBtn(p.link_label ? 'Copy link' : 'Copy comment', function(){ return p.first_comment; })]), el('pre', {cls:'comment', text:p.first_comment})]));
+    } else if (!own && !isIg) {
       main.appendChild(el('p', {cls:'facts', text:'No link. This group bans links; answer questions in the comments instead.'}));
     }
     if (p.facts) {
@@ -230,7 +263,7 @@ footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap
       el('label', {}, [document.createTextNode('Comments'), cIn]),
       el('label', {}, [document.createTextNode('Reactions'), rIn]), saved]);
     main.appendChild(track);
-    var card = el('article', {cls:'post', id:'post-' + p.id}, [img, main]);
+    var card = el('article', {cls:'post', id:'post-' + p.id, 'data-platform':isIg ? 'ig' : 'fb'}, [img, main]);
     nodes[p.id] = {card:card, btn:btn, c:cIn, r:rIn, saved:saved};
 
     btn.addEventListener('click', function(){
@@ -267,7 +300,7 @@ footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap
     var comments = Q.posts.reduce(function(a, p){ return a + ((state[p.id] || {}).comments || 0); }, 0);
     var stats = document.getElementById('stats');
     stats.textContent = '';
-    [['Posts', Q.posts.length], ['In your group', own], ['Posted', done], ['Comments logged', comments]].forEach(function(x){
+    [['Posts', Q.posts.length], ['Facebook group', own], ['Instagram', Q.posts.length - own - Q.posts.filter(function(p){ return p.group !== 'own' && p.group.indexOf('ig-') !== 0; }).length], ['Posted', done], ['Comments logged', comments]].forEach(function(x){
       stats.appendChild(el('span', {}, [document.createTextNode(x[0] + ' '), el('b', {text:String(x[1])})]));
     });
     document.getElementById('meter').style.width = (Q.posts.length ? (100 * done / Q.posts.length) : 0) + '%';
@@ -287,6 +320,21 @@ footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap
       nodes[p.id].saved.textContent = (e && e.code === 'invalid_argument') ? 'You can view this queue but not update it' : 'Could not save, try again';
     });
   }
+
+  function applyFilter(f){
+    document.querySelectorAll('.filters button').forEach(function(b){ b.setAttribute('aria-pressed', String(b.getAttribute('data-f') === f)); });
+    document.querySelectorAll('.post').forEach(function(a){ a.hidden = f !== 'all' && a.getAttribute('data-platform') !== f; });
+    document.querySelectorAll('.day').forEach(function(sec){
+      var shown = sec.querySelectorAll('.post:not([hidden])').length;
+      sec.hidden = shown === 0;
+      sec.querySelector('.day-head .eyebrow').textContent = shown + (shown === 1 ? ' post' : ' posts');
+    });
+    try { localStorage.setItem('queue-filter', f); } catch (e) {}
+  }
+  document.querySelectorAll('.filters button').forEach(function(b){ b.addEventListener('click', function(){ applyFilter(b.getAttribute('data-f')); }); });
+  var startFilter = 'all';
+  try { startFilter = localStorage.getItem('queue-filter') || 'all'; } catch (e) {}
+  applyFilter(startFilter);
 
   paint();
   if (window.claude && window.claude.use) {

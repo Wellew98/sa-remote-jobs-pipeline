@@ -1,4 +1,4 @@
-<title>SA Remote Jobs Facebook Queue</title>
+<title>SA Remote Jobs Social Queue</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=IBM+Plex+Mono:wght@500&family=Source+Sans+3:wght@400;600;700&display=swap">
@@ -7,7 +7,7 @@
   --bg:#f7f6fb;--surface:#ffffff;--ink:#14122b;--muted:#5d5a78;--line:#e4e1f0;
   --brand:#5b3df5;--brand-ink:#4527d6;--brand-soft:#efebff;--deep:#191140;
   --done:#1f6e4f;--done-soft:#e7f5ee;--warn:#8a5312;--warn-soft:#fdf3e5;
-  --code:#f3f1fa;
+  --code:#f3f1fa;--ig:#a3265f;--ig-soft:#fbe8f0;
   --display:'Archivo',system-ui,-apple-system,sans-serif;
   --body:'Source Sans 3',system-ui,-apple-system,sans-serif;
   --mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Consolas,monospace;
@@ -15,12 +15,13 @@
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   color-scheme:dark;--bg:#0f0c24;--surface:#17133a;--ink:#eeecfb;--muted:#a7a2c9;--line:#2c2656;
   --brand:#8f7bff;--brand-ink:#b4a7ff;--brand-soft:#241d55;--deep:#0b0820;
-  --done:#6fcfa4;--done-soft:#123325;--warn:#f0b56a;--warn-soft:#3a2810;--code:#120f2e;}}
+  --done:#6fcfa4;--done-soft:#123325;--warn:#f0b56a;--warn-soft:#3a2810;--code:#120f2e;--ig:#f28ab8;--ig-soft:#3a1428;}}
 :root[data-theme="dark"]{
   color-scheme:dark;--bg:#0f0c24;--surface:#17133a;--ink:#eeecfb;--muted:#a7a2c9;--line:#2c2656;
   --brand:#8f7bff;--brand-ink:#b4a7ff;--brand-soft:#241d55;--deep:#0b0820;
-  --done:#6fcfa4;--done-soft:#123325;--warn:#f0b56a;--warn-soft:#3a2810;--code:#120f2e;}
+  --done:#6fcfa4;--done-soft:#123325;--warn:#f0b56a;--warn-soft:#3a2810;--code:#120f2e;--ig:#f28ab8;--ig-soft:#3a1428;}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5;margin:0;padding:0 16px}
 .wrap{max-width:980px;margin:0 auto;padding-block:32px 64px;display:flex;flex-direction:column;gap:28px}
 h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.15}
@@ -50,12 +51,18 @@ ol.steps{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:6px;
 .day-head .eyebrow{margin-left:auto}
 .post{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;grid-template-columns:168px 1fr;gap:18px}
 .post.is-done{border-color:var(--done)}
-.post img{width:168px;height:168px;border-radius:8px;display:block}
+.post .cardimg{width:168px;height:auto;border-radius:8px;display:block}
+.post .media{display:flex;flex-direction:column;gap:8px;min-width:0}
 .post-main{display:flex;flex-direction:column;gap:10px;min-width:0}
 .meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .time{font-family:var(--mono);font-size:.85rem;color:var(--muted)}
 .chip{font-size:.8rem;font-weight:700;padding:2px 10px;border-radius:99px;background:var(--brand-soft);color:var(--brand-ink)}
 .chip.outside{background:var(--warn-soft);color:var(--warn)}
+.chip.ig{background:var(--ig-soft);color:var(--ig)}
+.filters{display:flex;flex-wrap:wrap;gap:8px}
+.filters button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.slides{display:flex;gap:6px;overflow-x:auto;max-width:100%;padding-bottom:4px}
+.slides img{width:64px;height:auto;border-radius:4px}
 .chip.type{background:transparent;border:1px solid var(--line);color:var(--muted);font-weight:600}
 pre{margin:0;white-space:pre-wrap;word-break:break-word;font-family:var(--body);font-size:.95rem;background:var(--code);border:1px solid var(--line);border-radius:8px;padding:12px 14px;max-height:340px;overflow:auto}
 pre.comment{font-family:var(--mono);font-size:.8rem}
@@ -77,7 +84,7 @@ a{color:var(--brand-ink)}
 footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap:6px}
 @media (max-width:640px){
   .post{grid-template-columns:1fr}
-  .post img{width:100%;height:auto;max-width:320px}
+  .post .cardimg{width:100%;max-width:320px}
 }
 @media (prefers-reduced-motion:reduce){.meter span{transition:none}}
 </style>
@@ -92,7 +99,13 @@ footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap
     <p class="eyebrow" id="savestate">Tracking loads when the page is opened in Claude.</p>
   </header>
 
+  <div class="filters" role="group" aria-label="Show posts for">
+    <button type="button" data-f="all" aria-pressed="true">All</button>
+    <button type="button" data-f="fb" aria-pressed="false">Facebook</button>
+    <button type="button" data-f="ig" aria-pressed="false">Instagram</button>
+  </div>
   <div id="firstweek" hidden></div>
+  <div id="igsetup"></div>
   <div id="days" style="display:flex;flex-direction:column;gap:28px"></div>
 
   <footer>
@@ -103,7 +116,7 @@ footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap
 
 <script id="queue-data" type="application/json">{
   "week": "2026-09-28",
-  "generated": "2026-09-26T13:46:44",
+  "generated": "2026-09-26T17:01:59",
   "first_week": true,
   "skipped": {
     "seniority": 49,
@@ -147,6 +160,9 @@ footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap
         "Everyone here is trying to get started."
       ]
     ]
+  },
+  "instagram": {
+    "bio_link": "https://saremotejobs.co.za/?utm_source=instagram&utm_medium=bio&utm_campaign=profile"
   },
   "posts": [
     {
@@ -212,6 +228,58 @@ footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap
       "card_file": "cards/2026-09-28-03.png"
     },
     {
+      "type": "ig_job",
+      "group": "ig-feed",
+      "text": "Can you work from home as a Business Development Representative (BDR) for $1,200–$1,400 a month? 👇\n\n📌 Business Development Representative (BDR)\n🏢 Hiring through Somewhere (recruitment agency)\n💰 $1,200–$1,400 a month (pay quoted in US dollars)\n💬 Pay note: Base Salary: $1,200–$1,400 USD/month + commission incentives\n📍 Remote, open to people living in South Africa\n🕘 Hours on the advert: \"Full-time | U.S. Central Time (CST) overlap required\"\n📝 Full-time\n🎓 Entry level\n\nNo fees to apply. If anyone asks you to pay to get a job, it's a scam.\n\n👉 Direct link: see today's story. Every open job: link in bio (saremotejobs.co.za).\n\n#remotejobs #remotejobssouthafrica #workfromhome #southafricajobs #jobsinsa #hiring #salesjobs",
+      "first_comment": null,
+      "card": {
+        "kind": "job",
+        "title": "Business Development Representative",
+        "pay": "$1,200–$1,400 a month",
+        "size": "feed"
+      },
+      "job_slugs": [
+        "business-development-representative-bdr-somewhere-178716"
+      ],
+      "facts": {
+        "company": "Somewhere",
+        "pay": "$1,200–$1,400 a month",
+        "seniority": "Entry",
+        "hours_quote": "Full-time | U.S. Central Time (CST) overlap required",
+        "pay_note": "Base Salary: $1,200–$1,400 USD/month + commission incentives",
+        "requirements_quoted": [],
+        "apply_url": "https://recruitcrm.io/apply/17871637430440075024upw",
+        "apply_status_now": 200,
+        "first_seen": "2026-08-22"
+      },
+      "id": "2026-09-28-04",
+      "day": "2026-09-28",
+      "time": "18:30",
+      "group_name": "Instagram feed",
+      "card_file": "cards/2026-09-28-04.png"
+    },
+    {
+      "type": "ig_story",
+      "group": "ig-story",
+      "text": "Post the image as a story, add a Link sticker with the link below, and set the sticker text to \"Apply here\". Place it in the empty space under the pay.",
+      "first_comment": "https://saremotejobs.co.za/jobs/business-development-representative-bdr-somewhere-178716/?utm_source=instagram&utm_medium=story&utm_campaign=ig-story&utm_content=job-2026-09-28",
+      "link_label": "Link for the sticker",
+      "card": {
+        "kind": "story",
+        "title": "Business Development Representative",
+        "pay": "$1,200–$1,400 a month",
+        "size": "story"
+      },
+      "job_slugs": [
+        "business-development-representative-bdr-somewhere-178716"
+      ],
+      "id": "2026-09-28-05",
+      "day": "2026-09-28",
+      "time": "18:35",
+      "group_name": "Instagram story",
+      "card_file": "cards/2026-09-28-05.png"
+    },
+    {
       "type": "job",
       "group": "own",
       "text": "Can you work from home as an Appointment Setter (Payaca or AirCall Exp) for R20,000–R25,000 a month? 👇\n\n📌 Appointment Setter (Payaca or AirCall Exp)\n🏢 Company: D2B\n💰 R20,000–R25,000 a month (pay quoted in rand)\n📍 Remote, open to people living in South Africa\n🕘 Hours on the advert: \"UK Hours (Monday-Friday)\"\n📝 Full-time\n🎓 Entry level\n\nThe advert asks for:\n- Language Proficiency: Native or near-native (fluent) English language skills with an exceptionally clear, professional, and engaging telephone manner\n- Industry Experience: Prior experience in telesales, telemarketing, customer service, or phone-based sales qualification is essential\n- Regional Availability: Ability to work standard UK business hours (9:00 AM – 5:00 PM GMT/BST) from a quiet, dedicated home office in South Africa or…\n\nNo fees to apply. If anyone asks you to pay to get a job, it's a scam.\n\nLink in comments 👇",
@@ -239,11 +307,67 @@ footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap
         "apply_status_now": 200,
         "first_seen": "2026-08-13"
       },
-      "id": "2026-09-29-04",
+      "id": "2026-09-29-06",
       "day": "2026-09-29",
       "time": "07:30",
       "group_name": "SA Remote Jobs (our group)",
-      "card_file": "cards/2026-09-29-04.png"
+      "card_file": "cards/2026-09-29-06.png"
+    },
+    {
+      "type": "ig_job",
+      "group": "ig-feed",
+      "text": "Can you work from home as an Appointment Setter (Payaca or AirCall Exp) for R20,000–R25,000 a month? 👇\n\n📌 Appointment Setter (Payaca or AirCall Exp)\n🏢 Company: D2B\n💰 R20,000–R25,000 a month (pay quoted in rand)\n📍 Remote, open to people living in South Africa\n🕘 Hours on the advert: \"UK Hours (Monday-Friday)\"\n📝 Full-time\n🎓 Entry level\n\nThe advert asks for:\n- Language Proficiency: Native or near-native (fluent) English language skills with an exceptionally clear, professional, and engaging telephone manner\n- Industry Experience: Prior experience in telesales, telemarketing, customer service, or phone-based sales qualification is essential\n- Regional Availability: Ability to work standard UK business hours (9:00 AM – 5:00 PM GMT/BST) from a quiet, dedicated home office in South Africa or…\n\nNo fees to apply. If anyone asks you to pay to get a job, it's a scam.\n\n👉 Direct link: see today's story. Every open job: link in bio (saremotejobs.co.za).\n\n#remotejobs #remotejobssouthafrica #workfromhome #southafricajobs #jobsinsa #hiring #salesjobs",
+      "first_comment": null,
+      "card": {
+        "kind": "job",
+        "title": "Appointment Setter",
+        "pay": "R20,000–R25,000 a month",
+        "size": "feed"
+      },
+      "job_slugs": [
+        "appointment-setter-payaca-or-aircall-exp-remote-d2b-7db520"
+      ],
+      "facts": {
+        "company": "D2B",
+        "pay": "R20,000–R25,000 a month",
+        "seniority": "Entry",
+        "hours_quote": "UK Hours (Monday-Friday)",
+        "pay_note": null,
+        "requirements_quoted": [
+          "Language Proficiency: Native or near-native (fluent) English language skills with an exceptionally clear, professional, and engaging telephone manner",
+          "Industry Experience: Prior experience in telesales, telemarketing, customer service, or phone-based sales qualification is essential",
+          "Regional Availability: Ability to work standard UK business hours (9:00 AM – 5:00 PM GMT/BST) from a quiet, dedicated home office in South Africa or…"
+        ],
+        "apply_url": "https://jobs.workable.com/view/gwk3bTMhJCbFtbWgJJWUoU/appointment-setter-(payaca-or-aircall-exp)---remote-in-south-africa-at-d2b",
+        "apply_status_now": 200,
+        "first_seen": "2026-08-13"
+      },
+      "id": "2026-09-29-07",
+      "day": "2026-09-29",
+      "time": "18:30",
+      "group_name": "Instagram feed",
+      "card_file": "cards/2026-09-29-07.png"
+    },
+    {
+      "type": "ig_story",
+      "group": "ig-story",
+      "text": "Post the image as a story, add a Link sticker with the link below, and set the sticker text to \"Apply here\". Place it in the empty space under the pay.",
+      "first_comment": "https://saremotejobs.co.za/jobs/appointment-setter-payaca-or-aircall-exp-remote-d2b-7db520/?utm_source=instagram&utm_medium=story&utm_campaign=ig-story&utm_content=job-2026-09-29",
+      "link_label": "Link for the sticker",
+      "card": {
+        "kind": "story",
+        "title": "Appointment Setter",
+        "pay": "R20,000–R25,000 a month",
+        "size": "story"
+      },
+      "job_slugs": [
+        "appointment-setter-payaca-or-aircall-exp-remote-d2b-7db520"
+      ],
+      "id": "2026-09-29-08",
+      "day": "2026-09-29",
+      "time": "18:35",
+      "group_name": "Instagram story",
+      "card_file": "cards/2026-09-29-08.png"
     },
     {
       "type": "question",
@@ -255,11 +379,11 @@ footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap
         "title": "What kind of remote work are you looking for?"
       },
       "job_slugs": [],
-      "id": "2026-09-29-05",
+      "id": "2026-09-29-09",
       "day": "2026-09-29",
       "time": "19:00",
       "group_name": "SA Remote Jobs (our group)",
-      "card_file": "cards/2026-09-29-05.png"
+      "card_file": "cards/2026-09-29-09.png"
     },
     {
       "type": "job",
@@ -289,11 +413,67 @@ footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap
         "apply_status_now": 200,
         "first_seen": "2026-08-20"
       },
-      "id": "2026-09-30-06",
+      "id": "2026-09-30-10",
       "day": "2026-09-30",
       "time": "07:30",
       "group_name": "SA Remote Jobs (our group)",
-      "card_file": "cards/2026-09-30-06.png"
+      "card_file": "cards/2026-09-30-10.png"
+    },
+    {
+      "type": "ig_job",
+      "group": "ig-feed",
+      "text": "Can you work from home as an SDR /Appointment Setter for $1,000–$1,500 a month? 👇\n\n📌 SDR /Appointment Setter\n🏢 Hiring through Somewhere (recruitment agency)\n💰 $1,000–$1,500 a month (pay quoted in US dollars)\n💬 Pay note: Plus commission\n📍 Remote, open to people living in South Africa\n🕘 Hours on the advert: \"9:00 AM – 5:00 PM Eastern Time (EST/EDT) (40 hours/week)\" = 15:00–23:00 SA time\n📝 Full-time\n🎓 Entry level\n\nThe advert asks for:\n- Language Mastery: Flawless written and spoken English, paired with excellent phone communication skills and a naturally warm, professional demeanor\n- Administrative Rigor: Sharp, uncompromising attention to detail and strong day-to-day organizational habits\n- Tech Literacy: High comfort level working inside database spreadsheets (Microsoft Excel / Google Sheets), digital CRM platforms, and online research…\n\nNo fees to apply. If anyone asks you to pay to get a job, it's a scam.\n\n👉 Direct link: see today's story. Every open job: link in bio (saremotejobs.co.za).\n\n#remotejobs #remotejobssouthafrica #workfromhome #southafricajobs #jobsinsa #hiring #salesjobs",
+      "first_comment": null,
+      "card": {
+        "kind": "job",
+        "title": "SDR /Appointment Setter",
+        "pay": "$1,000–$1,500 a month",
+        "size": "feed"
+      },
+      "job_slugs": [
+        "sdr-appointment-setter-sa-60995752253-somewhere-178111"
+      ],
+      "facts": {
+        "company": "Somewhere",
+        "pay": "$1,000–$1,500 a month",
+        "seniority": "Entry",
+        "hours_quote": "9:00 AM – 5:00 PM Eastern Time (EST/EDT) (40 hours/week)",
+        "pay_note": "Plus commission",
+        "requirements_quoted": [
+          "Language Mastery: Flawless written and spoken English, paired with excellent phone communication skills and a naturally warm, professional demeanor",
+          "Administrative Rigor: Sharp, uncompromising attention to detail and strong day-to-day organizational habits",
+          "Tech Literacy: High comfort level working inside database spreadsheets (Microsoft Excel / Google Sheets), digital CRM platforms, and online research…"
+        ],
+        "apply_url": "https://recruitcrm.io/apply/17811182618140072484Vse",
+        "apply_status_now": 200,
+        "first_seen": "2026-08-20"
+      },
+      "id": "2026-09-30-11",
+      "day": "2026-09-30",
+      "time": "18:30",
+      "group_name": "Instagram feed",
+      "card_file": "cards/2026-09-30-11.png"
+    },
+    {
+      "type": "ig_story",
+      "group": "ig-story",
+      "text": "Post the image as a story, add a Link sticker with the link below, and set the sticker text to \"Apply here\". Place it in the empty space under the pay.",
+      "first_comment": "https://saremotejobs.co.za/jobs/sdr-appointment-setter-sa-60995752253-somewhere-178111/?utm_source=instagram&utm_medium=story&utm_campaign=ig-story&utm_content=job-2026-09-30",
+      "link_label": "Link for the sticker",
+      "card": {
+        "kind": "story",
+        "title": "SDR /Appointment Setter",
+        "pay": "$1,000–$1,500 a month",
+        "size": "story"
+      },
+      "job_slugs": [
+        "sdr-appointment-setter-sa-60995752253-somewhere-178111"
+      ],
+      "id": "2026-09-30-12",
+      "day": "2026-09-30",
+      "time": "18:35",
+      "group_name": "Instagram story",
+      "card_file": "cards/2026-09-30-12.png"
     },
     {
       "type": "job",
@@ -319,11 +499,80 @@ footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap
         "apply_status_now": 200,
         "first_seen": "2026-08-13"
       },
-      "id": "2026-10-01-07",
+      "id": "2026-10-01-13",
       "day": "2026-10-01",
       "time": "07:30",
       "group_name": "SA Remote Jobs (our group)",
-      "card_file": "cards/2026-10-01-07.png"
+      "card_file": "cards/2026-10-01-13.png"
+    },
+    {
+      "type": "ig_scam",
+      "group": "ig-feed",
+      "text": "Before you apply for any \"remote job\" this week, 3 quick checks 👇\n\n1. You never pay to get a job. No \"registration fee\", \"training fee\" or \"starter kit\".\n2. Google the company name + \"careers\". The job should be on their own website or a real hiring site (Greenhouse, Lever, Workable, LinkedIn).\n3. A real company doesn't interview you only on WhatsApp or Telegram.\n\nSave this, and send it to someone who's job hunting 🙏\n\n#remotejobs #remotejobssouthafrica #workfromhome #southafricajobs #jobsinsa #hiring #jobscams #staysafe",
+      "first_comment": null,
+      "card": {
+        "kind": "scam",
+        "title": "3 checks before you apply for any remote job",
+        "size": "feed"
+      },
+      "job_slugs": [],
+      "id": "2026-10-01-14",
+      "day": "2026-10-01",
+      "time": "12:00",
+      "group_name": "Instagram feed",
+      "card_file": "cards/2026-10-01-14.png"
+    },
+    {
+      "type": "ig_job",
+      "group": "ig-feed",
+      "text": "Can you work from home as an Online English Teacher - Young Learners for $6.50 an hour? 👇\n\n📌 Online English Teacher - Young Learners\n🏢 Company: The Really Great Teacher Company\n💰 $6.50 an hour (pay quoted in US dollars)\n💬 Pay note: US$6.50 per hour, paid in USD\n📍 Remote, open to people living in South Africa\n📝 Part-time\n🎓 Entry level\n\nNo fees to apply. If anyone asks you to pay to get a job, it's a scam.\n\n👉 Direct link: see today's story. Every open job: link in bio (saremotejobs.co.za).\n\n#remotejobs #remotejobssouthafrica #workfromhome #southafricajobs #jobsinsa #hiring",
+      "first_comment": null,
+      "card": {
+        "kind": "job",
+        "title": "Online English Teacher",
+        "pay": "$6.50 an hour",
+        "size": "feed"
+      },
+      "job_slugs": [
+        "online-english-teacher-young-learners-remote-south-africa-the-really-great-teacher-company-20dc44"
+      ],
+      "facts": {
+        "company": "The Really Great Teacher Company",
+        "pay": "$6.50 an hour",
+        "seniority": "Entry",
+        "hours_quote": null,
+        "pay_note": "US$6.50 per hour, paid in USD",
+        "requirements_quoted": [],
+        "apply_url": "https://jobs.workable.com/view/54mfEogcsMRCFo7P74i5xz/online-english-teacher---young-learners-%7C-remote-%7C-south-africa-in-cape-town-at-the-really-great-teacher-company",
+        "apply_status_now": 200,
+        "first_seen": "2026-08-13"
+      },
+      "id": "2026-10-01-15",
+      "day": "2026-10-01",
+      "time": "18:30",
+      "group_name": "Instagram feed",
+      "card_file": "cards/2026-10-01-15.png"
+    },
+    {
+      "type": "ig_story",
+      "group": "ig-story",
+      "text": "Post the image as a story, add a Link sticker with the link below, and set the sticker text to \"Apply here\". Place it in the empty space under the pay.",
+      "first_comment": "https://saremotejobs.co.za/jobs/online-english-teacher-young-learners-remote-south-africa-the-really-great-teacher-company-20dc44/?utm_source=instagram&utm_medium=story&utm_campaign=ig-story&utm_content=job-2026-10-01",
+      "link_label": "Link for the sticker",
+      "card": {
+        "kind": "story",
+        "title": "Online English Teacher",
+        "pay": "$6.50 an hour",
+        "size": "story"
+      },
+      "job_slugs": [
+        "online-english-teacher-young-learners-remote-south-africa-the-really-great-teacher-company-20dc44"
+      ],
+      "id": "2026-10-01-16",
+      "day": "2026-10-01",
+      "time": "18:35",
+      "group_name": "Instagram story",
+      "card_file": "cards/2026-10-01-16.png"
     },
     {
       "type": "scam",
@@ -335,11 +584,11 @@ footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap
         "title": "3 checks before you apply for any remote job"
       },
       "job_slugs": [],
-      "id": "2026-10-01-08",
+      "id": "2026-10-01-17",
       "day": "2026-10-01",
       "time": "19:00",
       "group_name": "SA Remote Jobs (our group)",
-      "card_file": "cards/2026-10-01-08.png"
+      "card_file": "cards/2026-10-01-17.png"
     },
     {
       "type": "roundup",
@@ -357,11 +606,92 @@ footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap
         "mental-health-admin-assistant-virtual-cherry-assistant-mental",
         "finance-executive-remote-south-africa-optimal-group-c7d4ac"
       ],
-      "id": "2026-10-02-09",
+      "id": "2026-10-02-18",
       "day": "2026-10-02",
       "time": "12:00",
       "group_name": "SA Remote Jobs (our group)",
-      "card_file": "cards/2026-10-02-09.png"
+      "card_file": "cards/2026-10-02-18.png"
+    },
+    {
+      "type": "ig_carousel",
+      "group": "ig-feed",
+      "text": "5 remote jobs open to South Africans this week 👇\n\n1. Admin Assistant: $1,500–$1,900 a month\n2. Customer Success Coordinator: $1,000–$1,500 a month\n3. Sales Development Representative (SDR) - B2B Tech / ERP Background: $500 a month\n4. Mental Health Admin Assistant (Virtual): R6,000–R9,000 a month\n5. Finance Executive - Remote South Africa: R20,000–R28,000 a month\n\nAll remote, all open to people in South Africa. No fees to apply. If anyone asks you to pay to get a job, it's a scam.\n\n👉 Find them all: link in bio (saremotejobs.co.za).\nSave this post so you can come back to it.\n\n#remotejobs #remotejobssouthafrica #workfromhome #southafricajobs #jobsinsa #hiring #jobsearch",
+      "first_comment": null,
+      "slides": [
+        {
+          "kind": "roundup",
+          "size": "feed",
+          "title": "5 remote jobs open to South Africans this week",
+          "eyebrow": "SWIPE  →"
+        },
+        {
+          "kind": "job",
+          "size": "feed",
+          "title": "Admin Assistant",
+          "pay": "$1,500–$1,900 a month",
+          "eyebrow": "JOB 1 OF 5  ·  OPEN TO SOUTH AFRICA"
+        },
+        {
+          "kind": "job",
+          "size": "feed",
+          "title": "Customer Success Coordinator",
+          "pay": "$1,000–$1,500 a month",
+          "eyebrow": "JOB 2 OF 5  ·  OPEN TO SOUTH AFRICA"
+        },
+        {
+          "kind": "job",
+          "size": "feed",
+          "title": "Sales Development Representative",
+          "pay": "$500 a month",
+          "eyebrow": "JOB 3 OF 5  ·  OPEN TO SOUTH AFRICA"
+        },
+        {
+          "kind": "job",
+          "size": "feed",
+          "title": "Mental Health Admin Assistant",
+          "pay": "R6,000–R9,000 a month",
+          "eyebrow": "JOB 4 OF 5  ·  OPEN TO SOUTH AFRICA"
+        },
+        {
+          "kind": "job",
+          "size": "feed",
+          "title": "Finance Executive",
+          "pay": "R20,000–R28,000 a month",
+          "eyebrow": "JOB 5 OF 5  ·  OPEN TO SOUTH AFRICA"
+        },
+        {
+          "kind": "ig_end",
+          "size": "feed",
+          "title": "All 5 are on our site. Tap the link in our bio."
+        }
+      ],
+      "card": {
+        "kind": "roundup",
+        "size": "feed",
+        "title": "5 remote jobs open to South Africans this week",
+        "eyebrow": "SWIPE  →"
+      },
+      "job_slugs": [
+        "admin-assistant-60256628876-somewhere-177879",
+        "customer-success-coordinator-cherry-assistant-custom",
+        "sales-development-representative-sdr-b2b-tech-erp-background-division50-faf433",
+        "mental-health-admin-assistant-virtual-cherry-assistant-mental",
+        "finance-executive-remote-south-africa-optimal-group-c7d4ac"
+      ],
+      "id": "2026-10-02-19",
+      "day": "2026-10-02",
+      "time": "18:30",
+      "group_name": "Instagram feed",
+      "card_files": [
+        "cards/2026-10-02-19-1.png",
+        "cards/2026-10-02-19-2.png",
+        "cards/2026-10-02-19-3.png",
+        "cards/2026-10-02-19-4.png",
+        "cards/2026-10-02-19-5.png",
+        "cards/2026-10-02-19-6.png",
+        "cards/2026-10-02-19-7.png"
+      ],
+      "card_file": "cards/2026-10-02-19-1.png"
     },
     {
       "type": "job",
@@ -387,11 +717,63 @@ footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap
         "apply_status_now": 200,
         "first_seen": "2026-08-20"
       },
-      "id": "2026-10-03-10",
+      "id": "2026-10-03-20",
       "day": "2026-10-03",
       "time": "07:30",
       "group_name": "SA Remote Jobs (our group)",
-      "card_file": "cards/2026-10-03-10.png"
+      "card_file": "cards/2026-10-03-20.png"
+    },
+    {
+      "type": "ig_job",
+      "group": "ig-feed",
+      "text": "Can you work from home as a Sales Dev Representative for $1,300–$1,800 a month? 👇\n\n📌 Sales Dev Representative\n🏢 Hiring through Somewhere (recruitment agency)\n💰 $1,300–$1,800 a month (pay quoted in US dollars)\n📍 Remote, open to people living in South Africa\n🕘 Hours on the advert: \"Flexible / aligned with US Eastern Time (EST) business hours\"\n📝 Full-time\n🎓 Entry level\n\nNo fees to apply. If anyone asks you to pay to get a job, it's a scam.\n\n👉 Direct link: see today's story. Every open job: link in bio (saremotejobs.co.za).\n\n#remotejobs #remotejobssouthafrica #workfromhome #southafricajobs #jobsinsa #hiring #salesjobs",
+      "first_comment": null,
+      "card": {
+        "kind": "job",
+        "title": "Sales Dev Representative",
+        "pay": "$1,300–$1,800 a month",
+        "size": "feed"
+      },
+      "job_slugs": [
+        "sales-dev-representative-60670720610-somewhere-177990"
+      ],
+      "facts": {
+        "company": "Somewhere",
+        "pay": "$1,300–$1,800 a month",
+        "seniority": "Entry",
+        "hours_quote": "Flexible / aligned with US Eastern Time (EST) business hours",
+        "pay_note": null,
+        "requirements_quoted": [],
+        "apply_url": "https://recruitcrm.io/apply/17799082083660062909Ojg",
+        "apply_status_now": 200,
+        "first_seen": "2026-08-20"
+      },
+      "id": "2026-10-03-21",
+      "day": "2026-10-03",
+      "time": "18:30",
+      "group_name": "Instagram feed",
+      "card_file": "cards/2026-10-03-21.png"
+    },
+    {
+      "type": "ig_story",
+      "group": "ig-story",
+      "text": "Post the image as a story, add a Link sticker with the link below, and set the sticker text to \"Apply here\". Place it in the empty space under the pay.",
+      "first_comment": "https://saremotejobs.co.za/jobs/sales-dev-representative-60670720610-somewhere-177990/?utm_source=instagram&utm_medium=story&utm_campaign=ig-story&utm_content=job-2026-10-03",
+      "link_label": "Link for the sticker",
+      "card": {
+        "kind": "story",
+        "title": "Sales Dev Representative",
+        "pay": "$1,300–$1,800 a month",
+        "size": "story"
+      },
+      "job_slugs": [
+        "sales-dev-representative-60670720610-somewhere-177990"
+      ],
+      "id": "2026-10-03-22",
+      "day": "2026-10-03",
+      "time": "18:35",
+      "group_name": "Instagram story",
+      "card_file": "cards/2026-10-03-22.png"
     },
     {
       "type": "question",
@@ -403,11 +785,11 @@ footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap
         "title": "Your best tip for a first remote job?"
       },
       "job_slugs": [],
-      "id": "2026-10-03-11",
+      "id": "2026-10-03-23",
       "day": "2026-10-03",
       "time": "19:00",
       "group_name": "SA Remote Jobs (our group)",
-      "card_file": "cards/2026-10-03-11.png"
+      "card_file": "cards/2026-10-03-23.png"
     },
     {
       "type": "job",
@@ -437,11 +819,67 @@ footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap
         "apply_status_now": 200,
         "first_seen": "2026-08-13"
       },
-      "id": "2026-10-04-12",
+      "id": "2026-10-04-24",
       "day": "2026-10-04",
       "time": "07:30",
       "group_name": "SA Remote Jobs (our group)",
-      "card_file": "cards/2026-10-04-12.png"
+      "card_file": "cards/2026-10-04-24.png"
+    },
+    {
+      "type": "ig_job",
+      "group": "ig-feed",
+      "text": "Can you work from home as a Remote English Teacher Position in Cape Town (Guaranteed Hours) for $6 an hour? 👇\n\n📌 Remote English Teacher Position in Cape Town (Guaranteed Hours)\n🏢 Company: The Really Great Teacher Company\n💰 $6 an hour (pay quoted in US dollars)\n💬 Pay note: Base rate of $6 USD per hour\n📍 Remote, open to people living in South Africa\n📝 Contract\n🎓 Entry level\n\nThe advert asks for:\n- Bachelor's degree (any field)\n- Accredited TEFL/TESOL/CELTA certification (120+ hours)\n- 6 months teaching or tutoring experience\n\nNo fees to apply. If anyone asks you to pay to get a job, it's a scam.\n\n👉 Direct link: see today's story. Every open job: link in bio (saremotejobs.co.za).\n\n#remotejobs #remotejobssouthafrica #workfromhome #southafricajobs #jobsinsa #hiring",
+      "first_comment": null,
+      "card": {
+        "kind": "job",
+        "title": "Remote English Teacher Position in Cape Town",
+        "pay": "$6 an hour",
+        "size": "feed"
+      },
+      "job_slugs": [
+        "remote-english-teacher-position-in-cape-town-guaranteed-hours-the-really-great-teacher-company-171c8f"
+      ],
+      "facts": {
+        "company": "The Really Great Teacher Company",
+        "pay": "$6 an hour",
+        "seniority": "Entry",
+        "hours_quote": null,
+        "pay_note": "Base rate of $6 USD per hour",
+        "requirements_quoted": [
+          "Bachelor's degree (any field)",
+          "Accredited TEFL/TESOL/CELTA certification (120+ hours)",
+          "6 months teaching or tutoring experience"
+        ],
+        "apply_url": "https://jobs.workable.com/view/3Rwz4eBcKstRgJ1S1oP4Bu/remote-english-teacher-position-in-cape-town-(guaranteed-hours)-in-johannesburg-at-the-really-great-teacher-company",
+        "apply_status_now": 200,
+        "first_seen": "2026-08-13"
+      },
+      "id": "2026-10-04-25",
+      "day": "2026-10-04",
+      "time": "18:30",
+      "group_name": "Instagram feed",
+      "card_file": "cards/2026-10-04-25.png"
+    },
+    {
+      "type": "ig_story",
+      "group": "ig-story",
+      "text": "Post the image as a story, add a Link sticker with the link below, and set the sticker text to \"Apply here\". Place it in the empty space under the pay.",
+      "first_comment": "https://saremotejobs.co.za/jobs/remote-english-teacher-position-in-cape-town-guaranteed-hours-the-really-great-teacher-company-171c8f/?utm_source=instagram&utm_medium=story&utm_campaign=ig-story&utm_content=job-2026-10-04",
+      "link_label": "Link for the sticker",
+      "card": {
+        "kind": "story",
+        "title": "Remote English Teacher Position in Cape Town",
+        "pay": "$6 an hour",
+        "size": "story"
+      },
+      "job_slugs": [
+        "remote-english-teacher-position-in-cape-town-guaranteed-hours-the-really-great-teacher-company-171c8f"
+      ],
+      "id": "2026-10-04-26",
+      "day": "2026-10-04",
+      "time": "18:35",
+      "group_name": "Instagram story",
+      "card_file": "cards/2026-10-04-26.png"
     }
   ]
 }</script>
@@ -450,7 +888,7 @@ footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap
   var Q = JSON.parse(document.getElementById('queue-data').textContent);
   var DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  var TYPE = {job:'Single job',roundup:'Friday roundup',question:'Question',scam:'Scam check',skills:'Skills thread',welcome:'Welcome (pin it)',intro:'Introduce yourself'};
+  var TYPE = {ig_job:'Job post',ig_story:'Story with link sticker',ig_carousel:'Carousel',ig_scam:'Scam check',job:'Single job',roundup:'Friday roundup',question:'Question',scam:'Scam check',skills:'Skills thread',welcome:'Welcome (pin it)',intro:'Introduce yourself'};
   var state = {};   // post id -> {posted, comments, reactions}
   var db = null;
 
@@ -489,8 +927,8 @@ footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap
 
   document.getElementById('title').textContent = 'Posting queue: week of ' + fmtDay(Q.week);
   document.getElementById('lede').textContent = Q.first_week
-    ? 'Week 1. Set up the group first, then post these in your own group only. In the other groups, just comment this week.'
-    : 'Post each one at roughly the time shown. Put the link in the first comment, never in the post.';
+    ? 'Week 1. Set up the Facebook group first, then post these in your own group and on Instagram. In other people\u2019s Facebook groups, just comment this week.'
+    : 'Post each one at roughly the time shown. On Facebook the link goes in the first comment; on Instagram it goes in the story\u2019s link sticker.';
   document.getElementById('generated').textContent = 'Generated ' + Q.generated.replace('T',' ') + ' from the database snapshot. If a post is more than two days old, open the job link first to check it is still open.';
 
   // ---- first-week setup
@@ -513,6 +951,18 @@ footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap
     ]);
     var d = el('details', {cls:'setup', open:''}, [el('summary', {text:'Before Monday: set up the group'}), body]);
     box.appendChild(d); box.hidden = false;
+  }
+  if (Q.instagram) {
+    var ig = el('details', {cls:'setup'}, [el('summary', {text:'Instagram: set up once'}), el('div', {cls:'setup-body'}, [
+      el('ol', {cls:'steps'}, [
+        el('li', {text:'Put the link below in the @saremotejobs bio (Edit profile > Links). It tells GA4 which visits came from the profile.'}),
+        el('li', {text:'Schedule the week\u2019s feed posts in Meta Business Suite (Planner) with the Facebook Page posts. Carousels take all the slides in order.'}),
+        el('li', {text:'Stories: add a Link sticker with the link shown on each story. If Business Suite doesn\u2019t offer the sticker when you schedule, post the story from the Instagram app on your phone instead.'}),
+        el('li', {text:'Links in Instagram captions and comments can\u2019t be tapped, so the captions point to the story and the bio instead.'})
+      ]),
+      field('Bio link', Q.instagram.bio_link)
+    ])]);
+    document.getElementById('igsetup').appendChild(ig);
   }
   function field(label, text){
     var pre = el('pre', {text:text});
@@ -538,19 +988,27 @@ footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap
 
   function renderPost(p){
     var own = p.group === 'own';
-    var img = el('a', {href:p.card_file, target:'_blank', rel:'noopener', title:'Open the full-size card (save it, then attach it to the post)'},
-      [el('img', {src:p.card_file, alt:'Post image: ' + (p.card && p.card.title || ''), width:'168', height:'168', loading:'lazy'})]);
+    var isIg = p.group.indexOf('ig-') === 0;
+    var files = p.card_files || [p.card_file];
+    var img = el('div', {cls:'media'}, [el('a', {href:files[0], target:'_blank', rel:'noopener', title:'Open the full-size image (save it, then attach it to the post)'},
+      [el('img', {cls:'cardimg', src:files[0], alt:'Post image: ' + (p.card && p.card.title || ''), loading:'lazy'})])]);
+    if (files.length > 1) {
+      img.appendChild(el('span', {cls:'facts', text:files.length + ' slides, in this order:'}));
+      img.appendChild(el('div', {cls:'slides'}, files.map(function(f, i){
+        return el('a', {href:f, target:'_blank', rel:'noopener', title:'Slide ' + (i+1)}, [el('img', {src:f, alt:'Slide ' + (i+1), loading:'lazy'})]);
+      })));
+    }
     var meta = el('div', {cls:'meta'}, [
       el('span', {cls:'time', text:p.time}),
-      el('span', {cls:'chip' + (own ? '' : ' outside'), text:p.group_name}),
+      el('span', {cls:'chip' + (isIg ? ' ig' : (own ? '' : ' outside')), text:p.group_name}),
       el('span', {cls:'chip type', text:TYPE[p.type] || p.type})
     ]);
     var main = el('div', {cls:'post-main'}, [meta,
-      el('div', {cls:'field'}, [el('div', {cls:'field-head'}, [el('span', {cls:'label', text:'Post'}), copyBtn('Copy post', function(){ return p.text; })]), el('pre', {text:p.text})])
+      el('div', {cls:'field'}, [el('div', {cls:'field-head'}, [el('span', {cls:'label', text:(p.type === 'ig_story' ? 'How to post it' : (isIg ? 'Caption' : 'Post'))}), copyBtn(isIg ? 'Copy caption' : 'Copy post', function(){ return p.text; })]), el('pre', {text:p.text})])
     ]);
     if (p.first_comment) {
-      main.appendChild(el('div', {cls:'field'}, [el('div', {cls:'field-head'}, [el('span', {cls:'label', text:'First comment (post it straight after)'}), copyBtn('Copy comment', function(){ return p.first_comment; })]), el('pre', {cls:'comment', text:p.first_comment})]));
-    } else if (!own) {
+      main.appendChild(el('div', {cls:'field'}, [el('div', {cls:'field-head'}, [el('span', {cls:'label', text:p.link_label || 'First comment (post it straight after)'}), copyBtn(p.link_label ? 'Copy link' : 'Copy comment', function(){ return p.first_comment; })]), el('pre', {cls:'comment', text:p.first_comment})]));
+    } else if (!own && !isIg) {
       main.appendChild(el('p', {cls:'facts', text:'No link. This group bans links; answer questions in the comments instead.'}));
     }
     if (p.facts) {
@@ -573,7 +1031,7 @@ footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap
       el('label', {}, [document.createTextNode('Comments'), cIn]),
       el('label', {}, [document.createTextNode('Reactions'), rIn]), saved]);
     main.appendChild(track);
-    var card = el('article', {cls:'post', id:'post-' + p.id}, [img, main]);
+    var card = el('article', {cls:'post', id:'post-' + p.id, 'data-platform':isIg ? 'ig' : 'fb'}, [img, main]);
     nodes[p.id] = {card:card, btn:btn, c:cIn, r:rIn, saved:saved};
 
     btn.addEventListener('click', function(){
@@ -610,7 +1068,7 @@ footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap
     var comments = Q.posts.reduce(function(a, p){ return a + ((state[p.id] || {}).comments || 0); }, 0);
     var stats = document.getElementById('stats');
     stats.textContent = '';
-    [['Posts', Q.posts.length], ['In your group', own], ['Posted', done], ['Comments logged', comments]].forEach(function(x){
+    [['Posts', Q.posts.length], ['Facebook group', own], ['Instagram', Q.posts.length - own - Q.posts.filter(function(p){ return p.group !== 'own' && p.group.indexOf('ig-') !== 0; }).length], ['Posted', done], ['Comments logged', comments]].forEach(function(x){
       stats.appendChild(el('span', {}, [document.createTextNode(x[0] + ' '), el('b', {text:String(x[1])})]));
     });
     document.getElementById('meter').style.width = (Q.posts.length ? (100 * done / Q.posts.length) : 0) + '%';
@@ -630,6 +1088,21 @@ footer{color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap
       nodes[p.id].saved.textContent = (e && e.code === 'invalid_argument') ? 'You can view this queue but not update it' : 'Could not save, try again';
     });
   }
+
+  function applyFilter(f){
+    document.querySelectorAll('.filters button').forEach(function(b){ b.setAttribute('aria-pressed', String(b.getAttribute('data-f') === f)); });
+    document.querySelectorAll('.post').forEach(function(a){ a.hidden = f !== 'all' && a.getAttribute('data-platform') !== f; });
+    document.querySelectorAll('.day').forEach(function(sec){
+      var shown = sec.querySelectorAll('.post:not([hidden])').length;
+      sec.hidden = shown === 0;
+      sec.querySelector('.day-head .eyebrow').textContent = shown + (shown === 1 ? ' post' : ' posts');
+    });
+    try { localStorage.setItem('queue-filter', f); } catch (e) {}
+  }
+  document.querySelectorAll('.filters button').forEach(function(b){ b.addEventListener('click', function(){ applyFilter(b.getAttribute('data-f')); }); });
+  var startFilter = 'all';
+  try { startFilter = localStorage.getItem('queue-filter') || 'all'; } catch (e) {}
+  applyFilter(startFilter);
 
   paint();
   if (window.claude && window.claude.use) {

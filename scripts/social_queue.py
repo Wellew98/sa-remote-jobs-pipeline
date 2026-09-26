@@ -85,7 +85,29 @@ GROUPS = {
                                             "design-creative"}},
     "sa-career-opps": {"name": "South African Career Opportunities",
                        "medium": "group", "no_links": True},
+    # Instagram (@saremotejobs, a Business account linked to the Page). Links
+    # in captions and comments are not clickable there: a story's link
+    # sticker and the profile's bio link are the only ways out.
+    "ig-feed": {"name": "Instagram feed", "medium": "feed",
+                "source": "instagram"},
+    "ig-story": {"name": "Instagram story", "medium": "story",
+                 "source": "instagram"},
 }
+
+IG_BIO_LINK = SITE + "/?utm_source=instagram&utm_medium=bio&utm_campaign=profile"
+IG_TAGS_BASE = ["#remotejobs", "#remotejobssouthafrica", "#workfromhome",
+                "#southafricajobs", "#jobsinsa", "#hiring"]
+IG_TAGS_CATEGORY = {
+    "sales-business-development": "#salesjobs",
+    "admin-virtual-assistance": "#virtualassistant",
+    "customer-support": "#customerservicejobs",
+    "marketing-content": "#digitalmarketingjobs",
+    "design-creative": "#graphicdesignjobs",
+    "software-it": "#itjobs",
+    "finance-accounting": "#accountingjobs",
+    "ai-data-training": "#aitrainingjobs",
+}
+IG_SIZE = {"feed": (1080, 1350), "story": (1080, 1920)}
 
 SENIORITY_OK = {"Entry", "Mid", None}
 # Editorial filters for the GROUP audience only - these jobs stay on the site.
@@ -392,7 +414,8 @@ def pay_phrase(j):
 
 def utm(url, group, kind, day):
     q = urllib.parse.urlencode({
-        "utm_source": "facebook", "utm_medium": GROUPS[group]["medium"],
+        "utm_source": GROUPS[group].get("source", "facebook"),
+        "utm_medium": GROUPS[group]["medium"],
         "utm_campaign": group, "utm_content": "%s-%s" % (kind, day)})
     return url + ("&" if "?" in url else "?") + q
 
@@ -649,6 +672,76 @@ def roundup_post(jobs, group, day):
             "job_slugs": [j["slug"] for j in jobs]}
 
 
+def ig_tags(category=None, extra=()):
+    tags = list(IG_TAGS_BASE)
+    if category in IG_TAGS_CATEGORY:
+        tags.append(IG_TAGS_CATEGORY[category])
+    return " ".join(tags + list(extra))
+
+
+def ig_job_posts(fb, j, day):
+    """A feed post and a same-day story for a job already chosen for the
+    Facebook group. The caption reuses the Facebook body line for line (same
+    facts, same sources) minus the 'link in comments' ending, which does
+    nothing on Instagram."""
+    body = fb["text"].split("\n")
+    body = [ln for ln in body if ln.strip() != "Link in comments 👇"]
+    while body and not body[-1].strip():
+        body.pop()
+    body += ["", "👉 Direct link: see today's story. Every open job: link in bio "
+                 "(saremotejobs.co.za).", "", ig_tags(j["category"])]
+    feed = {"type": "ig_job", "group": "ig-feed", "text": "\n".join(body),
+            "first_comment": None,
+            "card": dict(fb["card"], size="feed"),
+            "job_slugs": fb["job_slugs"], "facts": fb["facts"]}
+    url = utm("%s/jobs/%s/" % (SITE, j["slug"]), "ig-story", "job", day)
+    story = {"type": "ig_story", "group": "ig-story",
+             "text": "Post the image as a story, add a Link sticker with the "
+                     "link below, and set the sticker text to \"Apply here\". "
+                     "Place it in the empty space under the pay.",
+             "first_comment": url, "link_label": "Link for the sticker",
+             "card": dict(fb["card"], kind="story", size="story"),
+             "job_slugs": fb["job_slugs"]}
+    return feed, story
+
+
+def ig_carousel(jobs, day):
+    n = len(jobs)
+    slides = [{"kind": "roundup", "size": "feed",
+               "title": "%d remote jobs open to South Africans this week" % n,
+               "eyebrow": "SWIPE  →"}]
+    lines_ = ["%d remote jobs open to South Africans this week 👇" % n, ""]
+    for i, j in enumerate(jobs, 1):
+        amount, per = pay_phrase(j)
+        slides.append({"kind": "job", "size": "feed",
+                       "title": card_title(j["title"]),
+                       "pay": amount + (" " + per if per else ""),
+                       "eyebrow": "JOB %d OF %d  ·  OPEN TO SOUTH AFRICA" % (i, n)})
+        lines_.append("%d. %s: %s%s" % (i, clean_title(j["title"]), amount,
+                                        (" " + per) if per else ""))
+    slides.append({"kind": "ig_end", "size": "feed",
+                   "title": "All %d are on our site. Tap the link in our bio." % n})
+    lines_ += ["", "All remote, all open to people in South Africa. " + NO_FEES,
+               "", "👉 Find them all: link in bio (saremotejobs.co.za).",
+               "Save this post so you can come back to it.", "",
+               ig_tags(extra=("#jobsearch",))]
+    return {"type": "ig_carousel", "group": "ig-feed", "text": "\n".join(lines_),
+            "first_comment": None, "slides": slides,
+            "card": slides[0], "job_slugs": [j["slug"] for j in jobs]}
+
+
+def ig_scam(item):
+    text = item["text"].replace("Save this, and share it with someone who's "
+                                "job hunting 🙏",
+                                "Save this, and send it to someone who's job "
+                                "hunting 🙏")
+    return {"type": "ig_scam", "group": "ig-feed",
+            "text": text + "\n\n" + ig_tags(extra=("#jobscams", "#staysafe")),
+            "first_comment": None,
+            "card": {"kind": "scam", "title": item["card"], "size": "feed"},
+            "job_slugs": []}
+
+
 def build_week(pool, week_start, first_week):
     iso = week_start.isocalendar()[1]
     q1, q2 = QUESTIONS[(2 * iso) % len(QUESTIONS)], QUESTIONS[(2 * iso + 1) % len(QUESTIONS)]
@@ -670,11 +763,16 @@ def build_week(pool, week_start, first_week):
     for i in (0, 1, 2, 3, 5, 6):
         j = pk.take(own=True)
         if j:
-            plan.append((i, "07:30", job_post(j, "own", d[i])))
+            fb = job_post(j, "own", d[i])
+            plan.append((i, "07:30", fb))
+            feed, story = ig_job_posts(fb, j, d[i])
+            plan.append((i, "18:30", feed))
+            plan.append((i, "18:35", story))
         else:
             print("  WARNING: no job left for own-group %s" % d[i])
     plan.append((1, "19:00", text_post("question", q1, "own", d[1])))
     plan.append((3, "19:00", text_post("scam", scam, "own", d[3])))
+    plan.append((3, "12:00", ig_scam(scam)))
     plan.append((5, "19:00", text_post("question", q2, "own", d[5])))
     round_jobs = []
     for _ in range(5):
@@ -683,6 +781,7 @@ def build_week(pool, week_start, first_week):
             round_jobs.append(j)
     if round_jobs:
         plan.append((4, "12:00", roundup_post(round_jobs, "own", d[4])))
+        plan.append((4, "18:30", ig_carousel(round_jobs, d[4])))
 
     if not first_week:
         # Max one post per outside group per week, on different days.
@@ -756,7 +855,8 @@ def fit(draw, text, width, max_h, start, weight=800, min_size=44):
     while size >= min_size:
         f = font(size, weight)
         ls = wrap(draw, text, f, width)
-        if len(ls) * size * 1.12 <= max_h:
+        too_wide = any(draw.textlength(ln, font=f) > width for ln in ls)
+        if len(ls) * size * 1.12 <= max_h and not too_wide:
             return f, ls, size
         size -= 4
     f = font(min_size, weight)
@@ -764,36 +864,49 @@ def fit(draw, text, width, max_h, start, weight=800, min_size=44):
 
 
 def render_card(card, out_path):
+    """Square 1080 for Facebook, 1080x1350 (4:5) for the Instagram feed,
+    1080x1920 for stories. Stories keep clear of Instagram's own UI (about
+    250px at the top, 340px at the bottom) and leave an empty band under the
+    pay for the link sticker."""
     from PIL import Image, ImageDraw
-    W = H = 1080
+    W, H = IG_SIZE.get(card.get("size"), (1080, 1080))
     pad = 84
-    job = card["kind"] == "job"
+    story = card["kind"] == "story"
+    job = card["kind"] in ("job", "story")
     img = Image.new("RGB", (W, H), BRAND if job else DEEP)
     dr = ImageDraw.Draw(img)
-    eyebrow = {"job": "REMOTE JOB  ·  OPEN TO SOUTH AFRICA",
-               "roundup": "THIS WEEK'S REMOTE JOBS",
-               "scam": "STAY SAFE",
-               "question": "QUESTION FOR THE GROUP",
-               "skills": "THIS WEEK",
-               "welcome": "SA REMOTE JOBS",
-               "intro": "SA REMOTE JOBS"}.get(card["kind"], "SA REMOTE JOBS")
-    dr.text((pad, pad), eyebrow, font=font(34, 700, "Source"), fill=LIGHT)
-    top, bottom = pad + 110, H - pad - 110   # the space between eyebrow/footer
+    eyebrow = card.get("eyebrow") or {
+        "job": "REMOTE JOB  ·  OPEN TO SOUTH AFRICA",
+        "story": "REMOTE JOB  ·  OPEN TO SOUTH AFRICA",
+        "roundup": "THIS WEEK'S REMOTE JOBS",
+        "scam": "STAY SAFE",
+        "question": "QUESTION FOR THE GROUP",
+        "skills": "THIS WEEK",
+        "welcome": "SA REMOTE JOBS",
+        "intro": "SA REMOTE JOBS",
+        "ig_end": "SA REMOTE JOBS"}.get(card["kind"], "SA REMOTE JOBS")
+    y0 = 250 if story else pad
+    yb = H - 340 if story else H - pad
+    dr.text((pad, y0), eyebrow, font=font(34, 700, "Source"), fill=LIGHT)
+    top, bottom = y0 + 110, yb - 110       # the space between eyebrow/footer
+    if story:
+        bottom -= 300                       # the link sticker's band
     inner = W - 2 * pad
-    title = re.sub(r"[^\u0000-⿿]", "", card["title"]).strip()  # no emoji
+    title = re.sub(r"[^\u0000-\u2FFF]", "", card["title"]).strip()  # no emoji
     if job:
         # The pay is the hook (engagement notes, pattern 2), so it gets the
         # biggest type on the card; the question sits above it.
         amount, _, per = card["pay"].partition(" ")
         q = "Can you work from home as %s %s for" % (article(title), title)
-        f, ls, size = fit(dr, q, inner, 330, 76, min_size=48)
-        asize = 124
+        f, ls, size = fit(dr, q, inner, 330 if H == 1080 else 440,
+                          76 if H == 1080 else 84, min_size=48)
+        asize = 124 if H == 1080 else 136
         while asize > 56:
             af = font(asize, 900)
             if dr.textlength(amount, font=af) <= inner - 64:
                 break
             asize -= 6
-        per_f = font(64, 800)
+        per_f = font(64 if H == 1080 else 72, 800)
         box_h = int(asize * 1.35)
         block = len(ls) * int(size * 1.12) + 30 + box_h + 18 + 72
         y = top + max(0, (bottom - top - block) // 2)
@@ -808,6 +921,9 @@ def render_card(card, out_path):
                 anchor="lm")
         y += box_h + 18
         dr.text((pad, y), (per + "?") if per else "?", font=per_f, fill=LIGHT)
+        if story:
+            dr.text((pad, bottom + 40), "Tap the link below to apply",
+                    font=font(44, 700, "Source"), fill=WHITE)
     else:
         f, ls, size = fit(dr, title, inner, bottom - top - 40, 116, min_size=56)
         block = 14 + 36 + len(ls) * int(size * 1.12)
@@ -818,10 +934,10 @@ def render_card(card, out_path):
             dr.text((pad, y), ln, font=f, fill=WHITE)
             y += int(size * 1.12)
     foot = font(34, 600, "Source")
-    dr.line((pad, H - pad - 70, W - pad, H - pad - 70), fill=LIGHT, width=2)
-    dr.text((pad, H - pad - 44), "No fees to apply. Ever.", font=foot, fill=WHITE)
+    dr.line((pad, yb - 70, W - pad, yb - 70), fill=LIGHT, width=2)
+    dr.text((pad, yb - 44), "No fees to apply. Ever.", font=foot, fill=WHITE)
     site = "saremotejobs.co.za"
-    dr.text((W - pad - dr.textlength(site, font=foot), H - pad - 44), site,
+    dr.text((W - pad - dr.textlength(site, font=foot), yb - 44), site,
             font=foot, fill=LIGHT)
     img.save(out_path, optimize=True)
 
@@ -829,7 +945,7 @@ def render_card(card, out_path):
 # ---------------------------------------------------------------- output
 
 def write_md(posts, skipped, out, week_start, first_week):
-    L = ["# Facebook queue: week of %s" % week_start.isoformat(), "",
+    L = ["# Facebook + Instagram queue: week of %s" % week_start.isoformat(), "",
          "Generated %s by scripts/social_queue.py. Every job fact is a DB field "
          "or a verbatim quote from the advert. **Re-open the job before "
          "posting** if it's more than a day or two after generation."
@@ -841,9 +957,12 @@ def write_md(posts, skipped, out, week_start, first_week):
     for p in posts:
         L += ["## %s %s  |  %s  |  %s" % (p["day"], p["time"], p["group_name"],
                                           p["type"]), "",
-              "Card: `cards/%s.png`" % p["id"], "", "```", p["text"], "```", ""]
+              "Image: %s" % ", ".join("`%s`" % c for c in
+                                      p.get("card_files") or [p["card_file"]]),
+              "", "```", p["text"], "```", ""]
         if p["first_comment"]:
-            L += ["First comment:", "```", p["first_comment"], "```", ""]
+            L += [p.get("link_label", "First comment") + ":", "```",
+                  p["first_comment"], "```", ""]
     (out / "queue.md").write_text("\n".join(L), encoding="utf-8")
 
 
@@ -876,12 +995,21 @@ def main():
     out = QUEUE_DIR / week_start.isoformat()
     (out / "cards").mkdir(parents=True, exist_ok=True)
     for p in posts:
-        render_card(p["card"], out / "cards" / (p["id"] + ".png"))
-        p["card_file"] = "cards/%s.png" % p["id"]
+        if p.get("slides"):
+            p["card_files"] = []
+            for k, sl in enumerate(p["slides"], 1):
+                name = "cards/%s-%d.png" % (p["id"], k)
+                render_card(sl, out / name)
+                p["card_files"].append(name)
+            p["card_file"] = p["card_files"][0]
+        else:
+            render_card(p["card"], out / "cards" / (p["id"] + ".png"))
+            p["card_file"] = "cards/%s.png" % p["id"]
     (out / "queue.json").write_text(json.dumps(
         {"week": week_start.isoformat(), "generated": datetime.now().isoformat(
             timespec="seconds"), "first_week": a.first_week,
          "skipped": skipped, "group_setup": GROUP_SETUP if a.first_week else None,
+         "instagram": {"bio_link": IG_BIO_LINK},
          "posts": posts}, indent=2, ensure_ascii=False), encoding="utf-8")
     write_md(posts, skipped, out, week_start, a.first_week)
     write_page(out)
