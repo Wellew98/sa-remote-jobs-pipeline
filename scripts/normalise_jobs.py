@@ -67,7 +67,7 @@ SCHEMA:
   "salary_period": "hr"|"mo"|"yr"|null,
   "salary_note": string|null,
   "skills": [string],
-  "countries": [string],
+  "countries": [string],          // where an applicant may LIVE - see rule 5
   "sa_eligibility": "explicit"|"global"|"unknown"|"excluded",
   "sa_evidence": string
 }
@@ -94,8 +94,20 @@ RULES:
    what the body says.
 4. A named non-SA work location means "excluded", even alongside the word
    "remote". "Remote - New York" is excluded.
-5. "countries" may ONLY contain countries explicitly listed in the posting.
-   Never infer. Empty array if none are named.
+5. "countries" is WHERE AN APPLICANT MAY BE LOCATED, and may ONLY contain
+   countries the posting explicitly names as open. Never infer. Empty array if
+   none are named. It is NOT a list of every country the posting mentions:
+   - EXCLUDE any country named as ineligible, restricted or sanctioned. A
+     payments or compliance notice listing countries that CANNOT be paid or
+     hired ("we are unable to onboard contractors in Iran, Cuba, North Korea")
+     is the opposite of eligibility. Do not copy that list in.
+   - EXCLUDE the employer's own office, headquarters or place of incorporation
+     when the posting does not say an applicant may live there.
+   - EXCLUDE a country named only as the market served, the client's location,
+     or a time zone to overlap with. Rule 7 applies here too.
+   Use the country's ordinary English name ("South Africa", "United States").
+   Do not return a region ("LATAM", "EMEA", "Europe") - if the posting only
+   names a region, leave the array empty and let sa_evidence carry the quote.
 6. "summary" is 1-2 sentences in your own words. Everything else you return
    must come from the posting.
 7. A TIME ZONE OR WORKING-HOURS REQUIREMENT IS NOT A LOCATION RESTRICTION.
@@ -887,7 +899,12 @@ def main():
                         salary_currency=?, salary_period=?, salary_note=?,
                         sa_eligibility=?, sa_evidence=?, evidence_basis=?,
                         workplace_type=?, apply_url=?,
-                        posted_at=?, last_seen_at=?,
+                        -- The board may stop publishing a date (Somewhere's
+                        -- `created_on` vanished 2026-09-16). NULL keeps the
+                        -- existing date instead of wiping 600+ posted_at
+                        -- values on the re-normalise wave - same pattern as
+                        -- content_changed_at below.
+                        posted_at=COALESCE(?, posted_at), last_seen_at=?,
                         -- Only moves when one of CONTENT_COLS differs from
                         -- what is stored. NULL leaves the existing date in
                         -- place, which is what makes the sitemap's lastmod a

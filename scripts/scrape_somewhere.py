@@ -20,6 +20,24 @@ RULE 1: SA filtering here only decides what DeepSeek gets to see. The full
 `country` list is passed through as location context so the model can judge
 eligibility from what Somewhere actually publishes.
 
+2026-10-10 SHAPE CHANGE (first zero-fetch 2026-09-16, diagnosed 2026-10-10):
+the payload dropped `job_status`, `custom_fields`, `created_on`,
+`application_form_url`, `note_for_candidates` and `city`/`state`/`job_function`
+on every row - verified 100/100 on page 1 and 1909/1909 across the board
+against a live fetch. The envelope (`result.data.json`, cursor paging) is
+unchanged. Adaptations, each verified rather than assumed:
+- listed = open: the board evicts closed postings (110 of our 436 published
+  uids are gone from the live board), so presence is the open signal. If a
+  future payload carries job_status again, a non-"Open" label still excludes.
+- remote gate dropped: the structured Type-of-Job value no longer exists, and
+  all 436 published Somewhere rows normalised to remote. The SA-mention gate
+  stays; the normaliser still requires a verbatim quote before anything
+  publishes, so Rule 1/Rule 2 are untouched.
+- apply URL reconstructed as https://recruitcrm.io/apply/<slug>: matches the
+  stored apply_url on 436/436 published rows, and a reconstructed URL serves
+  HTTP 200 with the row's own title. No invention - same construction the old
+  `application_form_url` carried.
+
 SALARY IS DELIBERATELY NOT IMPORTED. The rows carry min/max_annual_salary and
 a salary_type, but `currency_id` cannot be resolved from this API (2 on ~447
 rows, 108 on 9 with ZAR-looking 20000-80000 monthly ranges, 124 on 3) and the
@@ -99,20 +117,34 @@ def fetch_all():
 
 
 def job_type_of(job):
-    """The platform's own remote/onsite flag."""
+    """The platform's own remote/onsite flag.
+
+    Retired 2026-10-10: the payload no longer carries `custom_fields` on any
+    row, so there is nothing to read. Kept as a function (rather than deleted
+    at the call site) so a future field has one place to land. The SA-mention
+    gate below plus the normaliser's verbatim-quote rule are the filters now.
+    """
     for field in (job.get("custom_fields") or []):
         if str(field.get("field_name", "")).lower().startswith("type of job"):
             return (field.get("value") or "").strip()
     return ""
 
 
+def is_open(job):
+    """Listed = open. The board evicts closed postings (110 of 436 published
+    uids gone from the live board on 2026-10-10), so presence is the signal.
+    `job_status` vanished from the payload 2026-09-16; if it ever returns,
+    a non-"Open" label still excludes the row."""
+    status = job.get("job_status") or {}
+    label = status.get("label")
+    if label is None:
+        return True
+    return label == "Open"
+
+
 def mentions_sa(job):
     blob = " ".join(str(job.get(k) or "") for k in ("country", "city", "state"))
     return "south africa" in blob.lower()
-
-
-def is_open(job):
-    return (job.get("job_status") or {}).get("label") == "Open"
 
 
 def country_label(job):
@@ -148,14 +180,17 @@ def main():
 
     sa = [j for j in jobs if mentions_sa(j)]
     opened = [j for j in sa if is_open(j)]
-    remote = [j for j in opened if job_type_of(j).lower() == "remote"]
+    # 2026-10-10: the structured remote gate is gone with `custom_fields`.
+    # The SA-mention gate stays; the normaliser's verbatim-quote rule decides
+    # what publishes. Every one of the 436 published Somewhere rows normalised
+    # to remote, so this drops no signal the site ever used.
+    kept = opened
     print(f"  South Africa mentioned: {len(sa)}")
     print(f"  ... and Open:           {len(opened)}")
-    print(f"  ... and Remote:         {len(remote)}  (RULE 3, dropped {len(opened) - len(remote)})")
 
     if args.limit:
-        remote = remote[:args.limit]
-        print(f"  --limit: capped to {len(remote)}")
+        kept = kept[:args.limit]
+        print(f"  --limit: capped to {len(kept)}")
 
     db = sqlite3.connect(DB_PATH)
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -167,30 +202,40 @@ def main():
     stored = skipped = no_desc = 0
     desc_lengths = []
 
-    for j in remote:
+    for j in kept:
         desc = html_to_text(j.get("job_description_text") or "")
         if not desc.strip():
             no_desc += 1
         desc_lengths.append(len(desc))
 
+        source_uid = str(j.get("slug") or j.get("id"))
         adapter = {
             "title": j.get("name") or "",
             "description": desc,
-            # The real eligibility sentence where Somewhere provides one, so the
-            # model has something genuine to quote rather than a location line.
-            "requirementsSection": (j.get("note_for_candidates") or "").strip(),
-            "department": [j.get("job_function") or j.get("job_industry") or ""],
+            # `note_for_candidates` vanished from the payload 2026-09-16; the
+            # description carries the eligibility language now, and the model
+            # quotes from that. Never synthesise a replacement (Rule 1).
+            "requirementsSection": "",
+            # `job_function` went with the same shape change; `job_industry`
+            # survives and feeds the same slot.
+            "department": [j.get("job_industry") or ""],
             "location": {"countryName": country_label(j), "city": ""},
             "remote": True,
             "workplace": "remote",
             "employmentType": j.get("job_type"),
-            "published": j.get("created_on"),
+            # `created_on` vanished with the shape change; normalise keeps the
+            # existing posted_at when this is None (COALESCE there), so dates
+            # survive the re-normalise wave below.
+            "published": None,
             "company": {"title": COMPANY_NAME, "website": "somewhere.com", "image": None},
-            "url": j.get("application_form_url") or "",
+            # `application_form_url` vanished too. Reconstructed, not guessed:
+            # recruitcrm.io/apply/<slug> matches the stored apply_url on
+            # 436/436 published rows, and a reconstructed URL serves HTTP 200
+            # with the row's own title (verified 2026-10-10).
+            "url": "https://recruitcrm.io/apply/" + source_uid,
             # salary intentionally absent - see module docstring
         }
 
-        source_uid = str(j.get("slug") or j.get("id"))
         payload = json.dumps(adapter, ensure_ascii=False)
         content_hash = hashlib.sha256(payload.encode()).hexdigest()
 
@@ -216,13 +261,20 @@ def main():
     unpublished = 0
     if not args.dry_run:
         db.commit()
-        live_uids = {str(j.get("slug") or j.get("id")) for j in remote}
+        # Live scope is the WHOLE board, not the SA subset. The SA filter is a
+        # DISCOVERY gate - it decides what is worth storing - but a published
+        # row must refresh whatever the gate says: 13 published rows carry a
+        # non-SA `country` field (one is even titled "(South Africa)(2)") yet
+        # are live vacancies the normaliser verified. Scoping live_uids to the
+        # SA subset unpublished them on the 2026-10-10 catch-up run; restored
+        # by hand against the live board the same day.
+        live_uids = {str(j.get("slug") or j.get("id")) for j in jobs}
         # GUARDED 2026-08-22. This used to unpublish every stored job whose id
         # was absent from the fetch, with no floor - so a 200 carrying an empty
         # list emptied the source. See pipeline_guard.py.
         G.mark_seen(db, SOURCE, live_uids)
         unpublished, guard_status, guard_note = G.guard_unpublish(
-            db, SOURCE, live_uids, len(remote), stored=stored, unchanged=skipped)
+            db, SOURCE, live_uids, len(kept), stored=stored, unchanged=skipped)
         if guard_note:
             print("GUARD: %s" % guard_note)
         db.commit()
