@@ -645,6 +645,45 @@ def faq_block(faqs, heading=None, level=2):
 
 
 
+# Tier-C long tail (CLAUDE.md item 10 / seo audit 08-30). A company page with
+# no researched write-up AND one or two roles is a near-empty grid: the audit
+# scored these ~20/100 for citation readiness against ~85 for a floored page.
+# They are not deleted - some carry a real job, and a few may be landed on
+# directly - they are asked not to compete for crawl attention.
+#
+# platform_category IS the floor: it is only ever set when every floor field is
+# present, and it is also the switch that sends a company to build_platform_page
+# instead. So a floored page can never be thin here, by construction.
+#
+# NO HYSTERESIS, deliberately. Measured across the bot's own 09-08 and 09-13
+# snapshots: 5 of 555 companies crossed this line in five days, and every
+# crossing was real inventory turnover (tydeco 5->2, huble 2->4), not jitter to
+# smooth away. A page that is down to two roles IS thin that day. If the churn
+# ever does become a problem, the cheap fix needs no new column: widen the count
+# to include jobs retired in the last ~30 days, which decays on its own.
+THIN_PAGE_MIN_JOBS = 3
+THIN_COMPANY_PAGES = []  # filled at build time, reported in the run log
+
+
+def thin_company_page(comp, jobs):
+    """Should this company page be noindex,follow?
+
+    THE ONLY PLACE THIS RULE LIVES. Two callers need the same answer -
+    build_company_page() emits the robots tag, and the sitemap loop drops the
+    URL - and a noindex page left in the sitemap is a "Submitted URL marked
+    noindex" error in Search Console, which is a worse signal on a young domain
+    than the thin page was. That is the same reasoning the absorbed-category
+    branch of the sitemap already states: listing a URL you have told Google to
+    ignore is a crawl error.
+
+    `jobs` is the RENDERED list (published + remote), not companies.job_count,
+    which counts every published row including non-remote ones. They agree on
+    today's data; they are not the same query."""
+    if col(comp, "platform_category"):
+        return False
+    return len(jobs) < THIN_PAGE_MIN_JOBS
+
+
 def company_crumbs(comp):
     """Breadcrumb (name, path) pairs for ANY company page - floored or not.
 
@@ -2672,7 +2711,8 @@ def build_company_page(comp, jobs):
                 f"{name} hires South Africans for remote work."
                 f"{f' {len(jobs)} open roles.' if jobs else ''} {'Foreign currency pay.' if salaries else ''}",
                 f"/companies/{comp['slug']}/", body,
-                extra=breadcrumb_ld(company_crumbs(comp)))
+                extra=breadcrumb_ld(company_crumbs(comp)),
+                robots="noindex,follow" if thin_company_page(comp, jobs) else None)
 
 # Three sections, named for what they actually are to a visitor — not a
 # trust ranking. "Verified" is the only one that makes a claim; the other
@@ -4239,6 +4279,12 @@ def main():
         comp_jobs = [j for j in jobs if j["company_slug"] == comp["slug"]]
         os.makedirs(os.path.join(OUT_DIR, "companies", comp["slug"]), exist_ok=True)
         pages[f"companies/{comp['slug']}/index.html"] = build_company_page(comp, comp_jobs)
+        # A thin page is still BUILT and still linked from /companies/ - it is
+        # noindex,follow, not gone. It just leaves the sitemap, because
+        # submitting a URL we have told Google not to index is a crawl error.
+        if thin_company_page(comp, comp_jobs):
+            THIN_COMPANY_PAGES.append(comp["slug"])
+            continue
         sitemap_slugs.append((f"/companies/{comp['slug']}/", "0.7", company_lastmod[comp["slug"]]))
 
     # Category pages
@@ -4351,6 +4397,8 @@ def main():
 
     print(f"Built {len(pages)} files ({html_count} HTML pages)")
     print(f"  Home: 1 | Job pages: {job_page_count} | Companies: {company_page_count} | Categories: {cat_page_count} | Guides: {guide_page_count}")
+    print(f"  Thin company pages (noindex,follow, out of sitemap): "
+          f"{len(THIN_COMPANY_PAGES)}")
     print(f"  Sitemap: {len(sitemap_slugs)} URLs | _redirects: written | _headers: written | robots.txt: written")
     if IMPLAUSIBLE_PAY:
         seen = sorted(set(IMPLAUSIBLE_PAY))
