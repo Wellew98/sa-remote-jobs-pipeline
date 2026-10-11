@@ -3,6 +3,26 @@
 Newest first, last 30 runs. Written by `update_pipeline.py`.
 `degraded` means a guard refused to act on a fetch that looked broken - see `pipeline_guard.py`.
 
+## 2026-10-11T16:33:31Z
+
+| source | fetched | stored | unchanged | unpublished | status |
+|---|---:|---:|---:|---:|---|
+| assist_world | 125 | 0 | 117 | 0 | ok |
+| cherry_assistant | 20 | 0 | 20 | 0 | ok |
+| greenhouse_5ca | 12 | 0 | 2 | 0 | ok |
+| greenhouse_alxafrica | 13 | 0 | 10 | 0 | ok |
+| greenhouse_infuse | 387 | 0 | 6 | 0 | ok |
+| hire_hangar | 111 | 0 | 85 | 0 | ok |
+| hire_overseas | 489 | 0 | 110 | 0 | ok |
+| lever_lionbridge | 56 | 0 | 1 | 0 | ok |
+| ray_ai | 4 | 0 | 4 | 0 | ok |
+| scalesource | 134 | 0 | 31 | 0 | ok |
+| somewhere | 802 | 802 | 0 | 110 | ok |
+| virtuhire | 111 | 0 | 111 | 0 | ok |
+| welo_data | 528 | 0 | 3 | 0 | ok |
+| workable_search | 1817 | 30 | 765 | 0 | ok |
+| workable_search_bycompany | 637 | 1 | 636 | 0 | ok |
+
 ## 2026-10-10T16:06:09Z   **1 degraded**
 
 | source | fetched | stored | unchanged | unpublished | status |
@@ -620,24 +640,4 @@ Newest first, last 30 runs. Written by `update_pipeline.py`.
 | welo_data | 546 | 0 | 3 | 0 | ok |
 | workable_search | 1907 | 55 | 888 | 0 | ok |
 | workable_search_bycompany | 870 | 13 | 840 | 0 | ok |
-
-## 2026-09-06T13:55:24Z
-
-| source | fetched | stored | unchanged | unpublished | status |
-|---|---:|---:|---:|---:|---|
-| assist_world | 119 | 0 | 111 | 0 | ok |
-| cherry_assistant | 22 | 0 | 22 | 0 | ok |
-| greenhouse_5ca | 14 | 0 | 4 | 0 | ok |
-| greenhouse_alxafrica | 13 | 0 | 10 | 0 | ok |
-| greenhouse_infuse | 411 | 0 | 6 | 0 | ok |
-| hire_hangar | 104 | 0 | 83 | 0 | ok |
-| hire_overseas | 422 | 0 | 68 | 0 | ok |
-| lever_lionbridge | 43 | 0 | 1 | 0 | ok |
-| ray_ai | 5 | 0 | 5 | 0 | ok |
-| scalesource | 155 | 0 | 38 | 0 | ok |
-| somewhere | 461 | 0 | 461 | 0 | ok |
-| virtuhire | 96 | 0 | 96 | 0 | ok |
-| welo_data | 560 | 0 | 3 | 0 | ok |
-| workable_search | 2567 | 4 | 1254 | 0 | ok |
-| workable_search_bycompany | 831 | 2 | 829 | 0 | ok |
 
