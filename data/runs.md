@@ -3,6 +3,26 @@
 Newest first, last 30 runs. Written by `update_pipeline.py`.
 `degraded` means a guard refused to act on a fetch that looked broken - see `pipeline_guard.py`.
 
+## 2026-10-15T15:29:35Z
+
+| source | fetched | stored | unchanged | unpublished | status |
+|---|---:|---:|---:|---:|---|
+| assist_world | 130 | 2 | 120 | 0 | ok |
+| cherry_assistant | 21 | 0 | 21 | 0 | ok |
+| greenhouse_5ca | 14 | 1 | 1 | 0 | ok |
+| greenhouse_alxafrica | 11 | 0 | 8 | 0 | ok |
+| greenhouse_infuse | 355 | 0 | 6 | 0 | ok |
+| hire_hangar | 112 | 0 | 86 | 0 | ok |
+| hire_overseas | 518 | 0 | 111 | 0 | ok |
+| lever_lionbridge | 55 | 0 | 2 | 0 | ok |
+| ray_ai | 4 | 0 | 4 | 0 | ok |
+| scalesource | 133 | 0 | 31 | 0 | ok |
+| somewhere | 762 | 14 | 748 | 29 | ok |
+| virtuhire | 113 | 1 | 112 | 0 | ok |
+| welo_data | 538 | 1 | 2 | 0 | ok |
+| workable_search | 1857 | 12 | 794 | 0 | ok |
+| workable_search_bycompany | 632 | 12 | 617 | 0 | ok |
+
 ## 2026-10-14T15:42:22Z
 
 | source | fetched | stored | unchanged | unpublished | status |
@@ -620,24 +640,4 @@ Newest first, last 30 runs. Written by `update_pipeline.py`.
 | welo_data | 541 | 0 | 3 | 0 | ok |
 | workable_search | 1974 | 54 | 896 | 0 | ok |
 | workable_search_bycompany | 844 | 11 | 833 | 0 | ok |
-
-## 2026-09-09T15:00:39Z
-
-| source | fetched | stored | unchanged | unpublished | status |
-|---|---:|---:|---:|---:|---|
-| assist_world | 125 | 4 | 113 | 0 | ok |
-| cherry_assistant | 23 | 1 | 22 | 1 | ok |
-| greenhouse_5ca | 12 | 0 | 3 | 0 | ok |
-| greenhouse_alxafrica | 16 | 0 | 13 | 0 | ok |
-| greenhouse_infuse | 410 | 0 | 6 | 0 | ok |
-| hire_hangar | 104 | 0 | 83 | 0 | ok |
-| hire_overseas | 368 | 0 | 62 | 1 | ok |
-| lever_lionbridge | 43 | 0 | 1 | 0 | ok |
-| ray_ai | 3 | 0 | 3 | 1 | ok |
-| scalesource | 179 | 1 | 47 | 2 | ok |
-| somewhere | 455 | 10 | 445 | 8 | ok |
-| virtuhire | 99 | 1 | 98 | 0 | ok |
-| welo_data | 553 | 0 | 3 | 0 | ok |
-| workable_search | 2181 | 49 | 1025 | 0 | ok |
-| workable_search_bycompany | 885 | 18 | 856 | 0 | ok |
 
