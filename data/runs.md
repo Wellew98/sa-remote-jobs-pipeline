@@ -3,6 +3,28 @@
 Newest first, last 30 runs. Written by `update_pipeline.py`.
 `degraded` means a guard refused to act on a fetch that looked broken - see `pipeline_guard.py`.
 
+## 2026-10-17T14:03:45Z   **1 degraded**
+
+| source | fetched | stored | unchanged | unpublished | status |
+|---|---:|---:|---:|---:|---|
+| assist_world | 54 | 3 | 50 | 0 | degraded |
+| cherry_assistant | 18 | 4 | 14 | 0 | ok |
+| greenhouse_5ca | 14 | 0 | 2 | 0 | ok |
+| greenhouse_alxafrica | 11 | 0 | 8 | 0 | ok |
+| greenhouse_infuse | 327 | 0 | 6 | 0 | ok |
+| hire_hangar | 113 | 4 | 85 | 0 | ok |
+| hire_overseas | 369 | 0 | 90 | 0 | ok |
+| lever_lionbridge | 55 | 0 | 2 | 0 | ok |
+| ray_ai | 4 | 0 | 4 | 0 | ok |
+| scalesource | 133 | 0 | 31 | 0 | ok |
+| somewhere | 684 | 10 | 674 | 9 | ok |
+| virtuhire | 115 | 0 | 115 | 0 | ok |
+| welo_data | 523 | 0 | 3 | 0 | ok |
+| workable_search | 1886 | 7 | 806 | 0 | ok |
+| workable_search_bycompany | 680 | 8 | 670 | 0 | ok |
+
+- **assist_world**: would unpublish 72 of 117 (62%), over the 40% ceiling; refused
+
 ## 2026-10-16T15:12:27Z   **1 degraded**
 
 | source | fetched | stored | unchanged | unpublished | status |
@@ -622,24 +644,4 @@ Newest first, last 30 runs. Written by `update_pipeline.py`.
 | welo_data | 545 | 0 | 3 | 0 | ok |
 | workable_search | 1994 | 16 | 995 | 0 | ok |
 | workable_search_bycompany | 903 | 43 | 841 | 0 | ok |
-
-## 2026-09-11T14:50:35Z
-
-| source | fetched | stored | unchanged | unpublished | status |
-|---|---:|---:|---:|---:|---|
-| assist_world | 128 | 2 | 119 | 0 | ok |
-| cherry_assistant | 24 | 0 | 24 | 1 | ok |
-| greenhouse_5ca | 14 | 1 | 4 | 0 | ok |
-| greenhouse_alxafrica | 16 | 1 | 12 | 1 | ok |
-| greenhouse_infuse | 376 | 0 | 7 | 0 | ok |
-| hire_hangar | 105 | 0 | 83 | 0 | ok |
-| hire_overseas | 392 | 13 | 61 | 0 | ok |
-| lever_lionbridge | 43 | 0 | 1 | 0 | ok |
-| ray_ai | 3 | 0 | 3 | 0 | ok |
-| scalesource | 217 | 2 | 59 | 0 | ok |
-| somewhere | 461 | 8 | 453 | 10 | ok |
-| virtuhire | 101 | 2 | 99 | 0 | ok |
-| welo_data | 545 | 0 | 3 | 0 | ok |
-| workable_search | 1968 | 23 | 970 | 0 | ok |
-| workable_search_bycompany | 861 | 31 | 817 | 0 | ok |
 
