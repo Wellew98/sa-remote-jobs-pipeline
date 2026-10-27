@@ -3,6 +3,26 @@
 Newest first, last 30 runs. Written by `update_pipeline.py`.
 `degraded` means a guard refused to act on a fetch that looked broken - see `pipeline_guard.py`.
 
+## 2026-10-27T16:11:41Z
+
+| source | fetched | stored | unchanged | unpublished | status |
+|---|---:|---:|---:|---:|---|
+| assist_world | 34 | 1 | 33 | 8 | ok |
+| cherry_assistant | 18 | 0 | 18 | 0 | ok |
+| greenhouse_5ca | 14 | 0 | 2 | 0 | ok |
+| greenhouse_alxafrica | 12 | 0 | 8 | 0 | ok |
+| greenhouse_infuse | 333 | 0 | 7 | 0 | ok |
+| hire_hangar | 112 | 0 | 91 | 0 | ok |
+| hire_overseas | 408 | 2 | 89 | 0 | ok |
+| lever_lionbridge | 55 | 0 | 2 | 0 | ok |
+| ray_ai | 4 | 0 | 4 | 0 | ok |
+| scalesource | 113 | 0 | 29 | 0 | ok |
+| somewhere | 627 | 10 | 617 | 6 | ok |
+| virtuhire | 124 | 2 | 122 | 0 | ok |
+| welo_data | 465 | 0 | 3 | 0 | ok |
+| workable_search | 1948 | 19 | 795 | 0 | ok |
+| workable_search_bycompany | 619 | 20 | 598 | 0 | ok |
+
 ## 2026-10-26T17:07:45Z
 
 | source | fetched | stored | unchanged | unpublished | status |
@@ -615,28 +635,6 @@ Newest first, last 30 runs. Written by `update_pipeline.py`.
 | welo_data | 530 | 0 | 2 | 0 | ok |
 | workable_search | 2057 | 9 | 1036 | 0 | ok |
 | workable_search_bycompany | 779 | 19 | 741 | 0 | ok |
-
-- **somewhere**: fetch returned 0 rows; refused to unpublish 436 live job(s)
-
-## 2026-09-21T16:47:19Z   **1 degraded**
-
-| source | fetched | stored | unchanged | unpublished | status |
-|---|---:|---:|---:|---:|---|
-| assist_world | 134 | 0 | 126 | 0 | ok |
-| cherry_assistant | 22 | 1 | 21 | 0 | ok |
-| greenhouse_5ca | 13 | 0 | 4 | 0 | ok |
-| greenhouse_alxafrica | 14 | 0 | 11 | 0 | ok |
-| greenhouse_infuse | 394 | 0 | 7 | 0 | ok |
-| hire_hangar | 110 | 0 | 88 | 0 | ok |
-| hire_overseas | 381 | 0 | 68 | 0 | ok |
-| lever_lionbridge | 43 | 0 | 1 | 0 | ok |
-| ray_ai | 3 | 0 | 3 | 0 | ok |
-| scalesource | 152 | 0 | 33 | 0 | ok |
-| somewhere | 0 | 0 | 0 | 0 | degraded |
-| virtuhire | 101 | 2 | 99 | 1 | ok |
-| welo_data | 531 | 0 | 2 | 0 | ok |
-| workable_search | 2062 | 3 | 1068 | 0 | ok |
-| workable_search_bycompany | 819 | 18 | 797 | 0 | ok |
 
 - **somewhere**: fetch returned 0 rows; refused to unpublish 436 live job(s)
 
