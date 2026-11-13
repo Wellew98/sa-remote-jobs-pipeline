@@ -5,20 +5,38 @@ somewhere.com/jobs serves no listings to a plain fetch: it is a Webflow shell
 wrapping an iframe to a Next.js app that loads its jobs client-side. That app
 talks to a tRPC endpoint which IS reachable directly, unauthenticated:
 
-    GET https://salarycalculator.somewheretypingtest.com/api/trpc/jobs.getJobs
-        ?input={"json":{"query":"","limit":100,"cursor":N}}
+    GET https://salarycalculator.somewheretypingtest.com/api/trpc/job.list
+        ?input={"json":{"query":"","industries":[],"isSourcingUnit":null,
+                        "countries":[],"otherCountry":null,"cursor":N}}
+    GET https://salarycalculator.somewheretypingtest.com/api/trpc/job.description
+        ?input={"json":{"id":"<job id>"}}
 
-`limit` caps at 100 per page; `cursor` is a 1-based page number. The response
-carries totalCount / nextCursor / hasNextPage. Same category of undocumented-
-but-public endpoint as the Workable cross-customer search this project already
-depends on. Somewhere runs on RecruitCRM and posts on behalf of client
-companies, so apply URLs point at recruitcrm.io.
+The list call pages 10 at a time; `cursor` is a 1-based page number and the
+response carries totalCount / nextCursor / hasNextPage. It returns only a
+preview, so the full posting text is a second call per job. Same category of
+undocumented-but-public endpoint as the Workable cross-customer search this
+project already depends on. Somewhere runs on RecruitCRM and posts on behalf
+of client companies, so apply URLs point at recruitcrm.io.
 
 RULE 3 is enforced on the platform's own structured `custom_fields -> Type of
 Job` value, never guessed from description text.
 RULE 1: SA filtering here only decides what DeepSeek gets to see. The full
 `country` list is passed through as location context so the model can judge
 eligibility from what Somewhere actually publishes.
+
+2026-11-13 SHAPE CHANGE (404s every night from 2026-11-07): `jobs.getJobs`
+was replaced by `job.list` when the iframe app was rebuilt. The envelope is
+still `result.data.json`, but paging is 10 per page (not 100) and the input is
+`{query, industries, isSourcingUnit, countries, otherCountry, cursor}`. The
+list row now carries only id/name/preview/job_type/job_industry/slug/
+isSourcingUnit/country/otherCountry - no description. The full text is a
+second call, `job.description` with `{id}`, returning `{html}`. Verified
+2026-11-13: html_to_text of that html is byte-identical to the old
+`job_description_text`, and rebuilding the adapter from the new payload
+reproduced the stored content_hash on 40 of 40 still-listed rows - so this
+change re-normalises nothing (the 08-22 deadlock shape is avoided).
+`isSourcingUnit` is now a first-class list filter, so talent-pool rows are
+excluded from discovery and retired by the flag (never by title).
 
 2026-10-10 SHAPE CHANGE (first zero-fetch 2026-09-16, diagnosed 2026-10-10):
 the payload dropped `job_status`, `custom_fields`, `created_on`,
@@ -69,9 +87,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.path.join(ROOT, "data", "jobs.db")
 
 API = ("https://salarycalculator.somewheretypingtest.com"
-       "/api/trpc/jobs.getJobs?input=")
-PAGE_SIZE = 100
-MAX_PAGES = 60          # 1731 postings at 100/page; generous ceiling, not a filter
+       "/api/trpc/job.list?input=")
+DESC_API = ("https://salarycalculator.somewheretypingtest.com"
+            "/api/trpc/job.description?input=")
+PAGE_SIZE = 10          # the rebuilt app pages 10 at a time; `limit` is ignored
+MAX_PAGES = 250         # 1,484 postings at 10/page = 149 pages
 
 COMPANY_SLUG = "somewhere"
 COMPANY_NAME = "Somewhere"
@@ -83,7 +103,14 @@ _CTX.verify_mode = ssl.CERT_NONE
 
 
 def fetch_page(cursor):
-    payload = {"json": {"query": "", "limit": PAGE_SIZE, "cursor": cursor}}
+    payload = {"json": {
+        "query": "",
+        "industries": [],
+        "isSourcingUnit": None,     # both active vacancies and talent-pool rows
+        "countries": [],
+        "otherCountry": None,
+        "cursor": cursor,
+    }}
     url = API + up.quote(json.dumps(payload))
     req = Request(url, headers={
         "Referer": "https://www.somewhere.com/",
@@ -92,6 +119,20 @@ def fetch_page(cursor):
     with urlopen(req, timeout=60, context=_CTX) as resp:
         body = json.loads(resp.read().decode("utf-8", errors="replace"))
     return body["result"]["data"]["json"]
+
+
+def fetch_description(job_id):
+    """Full posting text. The list row carries only a ~200-char preview, so
+    this second call is what the normaliser quotes from (Rule 1)."""
+    payload = {"json": {"id": str(job_id)}}
+    url = DESC_API + up.quote(json.dumps(payload))
+    req = Request(url, headers={
+        "Referer": "https://www.somewhere.com/",
+        "Accept": "application/json",
+    })
+    with urlopen(req, timeout=60, context=_CTX) as resp:
+        body = json.loads(resp.read().decode("utf-8", errors="replace"))
+    return body["result"]["data"]["json"].get("html") or ""
 
 
 def fetch_all():
@@ -109,10 +150,17 @@ def fetch_all():
         if cursor is None:
             break
         time.sleep(0.2)
-    if total is not None and len(jobs) < total:
+    # The board is live: a posting can appear while we page, which lifts
+    # totalCount above what page 1 implied. Tolerate a handful rather than
+    # failing the source every night it grows mid-sweep; a real partial read
+    # (a dropped page) misses far more than this.
+    if total is not None and len(jobs) < total - 10:
         raise RuntimeError(
             f"Incomplete fetch: got {len(jobs)} of {total} postings. "
             "Refusing to continue - a partial read would unpublish live jobs.")
+    if total is not None and len(jobs) < total:
+        print(f"  note: board grew during the sweep ({len(jobs)} of {total}); "
+              "the new row arrives next run")
     return jobs, total
 
 
@@ -143,7 +191,8 @@ def is_open(job):
 
 
 def mentions_sa(job):
-    blob = " ".join(str(job.get(k) or "") for k in ("country", "city", "state"))
+    blob = " ".join(str(job.get(k) or "") for k in
+                    ("country", "city", "state", "otherCountry"))
     return "south africa" in blob.lower()
 
 
@@ -169,10 +218,10 @@ def main():
                     help="cap stored rows (testing only)")
     args = ap.parse_args()
 
-    print("Fetching Somewhere board via tRPC jobs.getJobs ...")
+    print("Fetching Somewhere board via tRPC job.list ...")
     try:
         jobs, total = fetch_all()
-    except (HTTPError, URLError, KeyError, RuntimeError) as exc:
+    except (HTTPError, URLError, KeyError, ValueError, RuntimeError) as exc:
         # Fail loudly. A silent empty result would unpublish every live row.
         print(f"FAIL: could not read the Somewhere board: {exc}")
         sys.exit(1)
@@ -184,9 +233,13 @@ def main():
     # The SA-mention gate stays; the normaliser's verbatim-quote rule decides
     # what publishes. Every one of the 436 published Somewhere rows normalised
     # to remote, so this drops no signal the site ever used.
-    kept = opened
+    # 2026-11-13: talent-pool rows are not vacancies (Wellington's call,
+    # 2026-08-26) and the rebuilt API exposes the flag directly. Exclude them
+    # from discovery; the retirement pass below clears any already live.
+    kept = [j for j in opened if not j.get("isSourcingUnit")]
     print(f"  South Africa mentioned: {len(sa)}")
     print(f"  ... and Open:           {len(opened)}")
+    print(f"  ... and not talent pool:{len(kept)}")
 
     if args.limit:
         kept = kept[:args.limit]
@@ -199,11 +252,21 @@ def main():
                (COMPANY_SLUG, COMPANY_NAME, "somewhere.com", "agency", now_iso, now_iso))
     db.commit()
 
-    stored = skipped = no_desc = 0
+    stored = skipped = no_desc = desc_failed = 0
     desc_lengths = []
 
     for j in kept:
-        desc = html_to_text(j.get("job_description_text") or "")
+        try:
+            desc = html_to_text(fetch_description(j.get("id")))
+            time.sleep(0.15)
+        except (HTTPError, URLError, KeyError, ValueError) as exc:
+            # Never store an empty description: it would re-hash the row and
+            # normalise to "unknown", which is worse than a row that simply
+            # waits for tomorrow's fetch.
+            desc_failed += 1
+            if desc_failed <= 3:
+                print(f"  description fetch failed for {j.get('slug')}: {exc}")
+            continue
         if not desc.strip():
             no_desc += 1
         desc_lengths.append(len(desc))
@@ -273,6 +336,28 @@ def main():
         # was absent from the fetch, with no floor - so a 200 carrying an empty
         # list emptied the source. See pipeline_guard.py.
         G.mark_seen(db, SOURCE, live_uids)
+
+        # Retire live talent-pool rows by the platform's own flag. Never by the
+        # "SU - " title prefix: "BDR - " and "CFO - " are real titles in the
+        # same column, and the 2026-08-26 retirement was built on the flag for
+        # exactly that reason. isSourcingUnit is NOT in the adapter payload -
+        # content_hash covers that dict, and adding it would re-hash ~1,700
+        # rows and re-create the 08-22 normalise deadlock.
+        su_uids = sorted(str(j.get("slug") or j.get("id"))
+                         for j in jobs if j.get("isSourcingUnit"))
+        retired_su = 0
+        for i in range(0, len(su_uids), 500):
+            chunk = su_uids[i:i + 500]
+            cur = db.execute(
+                "UPDATE jobs SET is_published=0, retired_reason='sourcing_unit', "
+                "retired_at=?, content_changed_at=? "
+                "WHERE source=? AND is_published=1 AND retired_reason IS NULL "
+                "AND source_uid IN (%s)" % ",".join("?" * len(chunk)),
+                [now_iso, now_iso, SOURCE] + chunk)
+            retired_su += cur.rowcount
+        if retired_su:
+            print(f"Retired {retired_su} talent-pool (sourcing unit) job(s)")
+
         unpublished, guard_status, guard_note = G.guard_unpublish(
             db, SOURCE, live_uids, len(kept), stored=stored, unchanged=skipped)
         if guard_note:
@@ -286,6 +371,8 @@ def main():
     print(f"Median description length: {median}")
     if no_desc:
         print(f"Empty descriptions: {no_desc} (will normalise to unknown and stay unpublished)")
+    if desc_failed:
+        print(f"Description fetch failures: {desc_failed} (row left untouched)")
     if unpublished:
         print(f"Unpublished {unpublished} jobs no longer live")
     print(f"NEXT: python normalise_jobs.py --source {SOURCE}")

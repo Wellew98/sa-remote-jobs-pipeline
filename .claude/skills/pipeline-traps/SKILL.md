@@ -24,9 +24,21 @@ thing to check.
 - **Lever runs regional instances with no cross-region fallback.** Lionbridge is
   EU-hosted (`jobs.eu.lever.co/lionbridge/...`); every guess at `api.lever.co`
   404s. `scrape_lever_company.py` takes `--base-url` for this.
+- **Somewhere's tRPC endpoint moved (2026-11-07), and a dead source is
+  INVISIBLE in `runs.md`.** `jobs.getJobs` 404s; the rebuilt iframe app serves
+  `job.list`, which pages **10** at a time (not 100) and carries no
+  description - the full text is a second call, `job.description` with `{id}`.
+  Rebuilding the adapter from the new payload reproduced the stored
+  `content_hash` on 40/40 still-listed rows, so the fix re-normalises nothing.
+  `isSourcingUnit` is a list filter now, which is how live talent-pool rows are
+  retired by the flag (never by title). **The tell is a source MISSING from the
+  `runs.md` table, not a failed row in it** - 7 nights read as if Somewhere had
+  never existed while `gh run view <id> --log | grep "failed this run"` said
+  otherwise. It cost 617 frozen jobs, which would have expired 21 days after
+  their last `last_seen_at` (2026-11-06 -> 2026-11-27).
 - **Somewhere's jobs are not on somewhere.com.** That page is a Webflow shell
   iframing a Next.js app. Data lives at
-  `salarycalculator.somewheretypingtest.com/api/trpc/jobs.getJobs?input={"json":{"query":"","limit":100,"cursor":N}}`
+  `salarycalculator.somewheretypingtest.com/api/trpc/job.list?input={"json":{"query":"","industries":[],"isSourcingUnit":null,"countries":[],"otherCountry":null,"cursor":N}}`
   — undocumented, unauthenticated, can vanish. **A 400 rather than 404 from a
   tRPC endpoint means the procedure exists and the input is wrong** — the Zod
   error names the missing fields.

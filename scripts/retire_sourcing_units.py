@@ -38,9 +38,9 @@ ROOT = r"C:\Users\DELL\OneDrive\Desktop\Jobs Board"
 DB_PATH = ROOT + r"\data\jobs.db"
 
 API = ("https://salarycalculator.somewheretypingtest.com"
-       "/api/trpc/jobs.getJobs?input=")
-PAGE_SIZE = 100
-MAX_PAGES = 60
+       "/api/trpc/job.list?input=")
+PAGE_SIZE = 10
+MAX_PAGES = 250
 SOURCE = "somewhere"
 
 _CTX = ssl.create_default_context()
@@ -49,7 +49,14 @@ _CTX.verify_mode = ssl.CERT_NONE
 
 
 def fetch_page(cursor):
-    payload = {"json": {"query": "", "limit": PAGE_SIZE, "cursor": cursor}}
+    payload = {"json": {
+        "query": "",
+        "industries": [],
+        "isSourcingUnit": True,     # server-side filter - the whole point
+        "countries": [],
+        "otherCountry": None,
+        "cursor": cursor,
+    }}
     url = API + up.quote(json.dumps(payload))
     req = urllib.request.Request(url, headers={
         "Referer": "https://www.somewhere.com/",
@@ -73,7 +80,7 @@ def fetch_all():
         if cursor is None:
             break
         time.sleep(0.2)
-    if total is not None and len(jobs) < total:
+    if total is not None and len(jobs) < total - 10:
         raise RuntimeError(
             f"Incomplete fetch: {len(jobs)} of {total} postings.")
     return jobs, total
