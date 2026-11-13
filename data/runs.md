@@ -3,6 +3,26 @@
 Newest first, last 30 runs. Written by `update_pipeline.py`.
 `degraded` means a guard refused to act on a fetch that looked broken - see `pipeline_guard.py`.
 
+## 2026-11-13T18:22:19Z
+
+| source | fetched | stored | unchanged | unpublished | status |
+|---|---:|---:|---:|---:|---|
+| assist_world | 37 | 0 | 36 | 0 | ok |
+| cherry_assistant | 20 | 0 | 20 | 0 | ok |
+| greenhouse_5ca | 10 | 0 | 1 | 0 | ok |
+| greenhouse_alxafrica | 10 | 0 | 8 | 0 | ok |
+| greenhouse_infuse | 269 | 0 | 4 | 0 | ok |
+| hire_hangar | 116 | 0 | 95 | 0 | ok |
+| hire_overseas | 695 | 0 | 112 | 0 | ok |
+| lever_lionbridge | 48 | 0 | 2 | 0 | ok |
+| ray_ai | 5 | 0 | 5 | 0 | ok |
+| scalesource | 119 | 0 | 29 | 0 | ok |
+| somewhere | 540 | 0 | 540 | 2 | ok |
+| virtuhire | 141 | 0 | 141 | 0 | ok |
+| welo_data | 444 | 0 | 3 | 0 | ok |
+| workable_search | 2060 | 0 | 934 | 0 | ok |
+| workable_search_bycompany | 568 | 5 | 563 | 0 | ok |
+
 ## 2026-11-13T15:54:03Z
 
 | source | fetched | stored | unchanged | unpublished | status |
@@ -583,24 +603,4 @@ Newest first, last 30 runs. Written by `update_pipeline.py`.
 | workable_search_bycompany | 645 | 13 | 623 | 0 | ok |
 
 - **assist_world**: would unpublish 73 of 115 (63%), over the 40% ceiling; refused
-
-## 2026-10-15T15:29:35Z
-
-| source | fetched | stored | unchanged | unpublished | status |
-|---|---:|---:|---:|---:|---|
-| assist_world | 130 | 2 | 120 | 0 | ok |
-| cherry_assistant | 21 | 0 | 21 | 0 | ok |
-| greenhouse_5ca | 14 | 1 | 1 | 0 | ok |
-| greenhouse_alxafrica | 11 | 0 | 8 | 0 | ok |
-| greenhouse_infuse | 355 | 0 | 6 | 0 | ok |
-| hire_hangar | 112 | 0 | 86 | 0 | ok |
-| hire_overseas | 518 | 0 | 111 | 0 | ok |
-| lever_lionbridge | 55 | 0 | 2 | 0 | ok |
-| ray_ai | 4 | 0 | 4 | 0 | ok |
-| scalesource | 133 | 0 | 31 | 0 | ok |
-| somewhere | 762 | 14 | 748 | 29 | ok |
-| virtuhire | 113 | 1 | 112 | 0 | ok |
-| welo_data | 538 | 1 | 2 | 0 | ok |
-| workable_search | 1857 | 12 | 794 | 0 | ok |
-| workable_search_bycompany | 632 | 12 | 617 | 0 | ok |
 
