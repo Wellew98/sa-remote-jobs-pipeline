@@ -3,6 +3,26 @@
 Newest first, last 30 runs. Written by `update_pipeline.py`.
 `degraded` means a guard refused to act on a fetch that looked broken - see `pipeline_guard.py`.
 
+## 2026-11-14T16:50:57Z
+
+| source | fetched | stored | unchanged | unpublished | status |
+|---|---:|---:|---:|---:|---|
+| assist_world | 35 | 0 | 34 | 2 | ok |
+| cherry_assistant | 20 | 6 | 14 | 1 | ok |
+| greenhouse_5ca | 10 | 0 | 1 | 0 | ok |
+| greenhouse_alxafrica | 10 | 0 | 8 | 0 | ok |
+| greenhouse_infuse | 269 | 0 | 4 | 0 | ok |
+| hire_hangar | 116 | 0 | 95 | 0 | ok |
+| hire_overseas | 713 | 0 | 112 | 0 | ok |
+| lever_lionbridge | 48 | 0 | 2 | 0 | ok |
+| ray_ai | 5 | 0 | 5 | 0 | ok |
+| scalesource | 119 | 0 | 29 | 0 | ok |
+| somewhere | 540 | 3 | 537 | 3 | ok |
+| virtuhire | 141 | 0 | 141 | 0 | ok |
+| welo_data | 444 | 0 | 3 | 0 | ok |
+| workable_search | 2066 | 0 | 937 | 0 | ok |
+| workable_search_bycompany | 565 | 8 | 557 | 0 | ok |
+
 ## 2026-11-13T18:22:19Z
 
 | source | fetched | stored | unchanged | unpublished | status |
@@ -581,26 +601,4 @@ Newest first, last 30 runs. Written by `update_pipeline.py`.
 | workable_search_bycompany | 680 | 8 | 670 | 0 | ok |
 
 - **assist_world**: would unpublish 72 of 117 (62%), over the 40% ceiling; refused
-
-## 2026-10-16T15:12:27Z   **1 degraded**
-
-| source | fetched | stored | unchanged | unpublished | status |
-|---|---:|---:|---:|---:|---|
-| assist_world | 50 | 2 | 47 | 0 | degraded |
-| cherry_assistant | 16 | 1 | 15 | 6 | ok |
-| greenhouse_5ca | 14 | 0 | 2 | 0 | ok |
-| greenhouse_alxafrica | 11 | 0 | 8 | 0 | ok |
-| greenhouse_infuse | 319 | 0 | 6 | 0 | ok |
-| hire_hangar | 112 | 0 | 86 | 0 | ok |
-| hire_overseas | 381 | 1 | 93 | 5 | ok |
-| lever_lionbridge | 55 | 0 | 2 | 0 | ok |
-| ray_ai | 4 | 0 | 4 | 0 | ok |
-| scalesource | 133 | 0 | 31 | 0 | ok |
-| somewhere | 686 | 8 | 678 | 73 | ok |
-| virtuhire | 115 | 2 | 113 | 0 | ok |
-| welo_data | 523 | 0 | 3 | 0 | ok |
-| workable_search | 1885 | 15 | 793 | 0 | ok |
-| workable_search_bycompany | 645 | 13 | 623 | 0 | ok |
-
-- **assist_world**: would unpublish 73 of 115 (63%), over the 40% ceiling; refused
 
