@@ -3738,6 +3738,19 @@ def build_headers():
     short revalidating policy instead. /go/ is the tracked apply redirect -
     caching it would let a stale click get counted against a link that has
     since failed the gate.
+
+    /jobs/* is pinned explicitly because job pages are the only pages this
+    site ever DELETES. Cloudflare Pages caches assets per data centre with a
+    one-week TTL ("assets have a TTL of one week ... if you do a new deploy,
+    the assets could exist in that data center up to one week"), so a page
+    removed by a deploy can keep answering 200 from that cache for days. That
+    is a ghost listing - the exact thing this site promises not to have. On
+    2026-11-14 four pages retired the night before still answered 200 with
+    `Cache-Control: public, s-maxage=604800`, `Age:` and `X-Robots-Tag:
+    noindex`, while the same path on the pages.dev origin was a clean 404.
+    An explicit short s-maxage bounds that to a minute instead of a week. It
+    cannot evict a copy already cached - only the TTL can - so a 200 with
+    those headers is a cache leftover to wait out, not a build failure.
     """
     return """/*
   X-Content-Type-Options: nosniff
@@ -3756,6 +3769,11 @@ def build_headers():
 
 /assets/og-default.jpg
   Cache-Control: public, max-age=86400, must-revalidate
+
+# Job pages are deleted when a posting closes, and Pages' per-data-centre
+# asset cache otherwise keeps serving the removed HTML for up to a week.
+/jobs/*
+  Cache-Control: public, max-age=0, s-maxage=60, must-revalidate
 
 /go/*
   Cache-Control: no-store

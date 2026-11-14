@@ -476,6 +476,23 @@ thing to check.
 - **Cloudflare `_redirects` defaults an unqualified rule to 302, not 301.** The
   status must be explicit or a permanent move tells Google the old URL is still
   canonical. Every rule the site served was a 302 until 2026-08-21.
+- **A retired job page can answer 200 for a week, and that is not a build
+  failure.** Pages caches assets per data centre with a one-week TTL, and a
+  deploy does not evict what it no longer contains. Measured 2026-11-14: 4 of
+  152 pages retired the previous night still returned 200, with `Age:` from 19h
+  to 4.6 days, while the same path on `sa-remote-jobs.pages.dev` was a clean
+  404 `no-store`. **The tell is the header trio `Cache-Control: public,
+  s-maxage=604800` + `Age:` + `X-Robots-Tag: noindex`, and the way to tell a
+  ghost from a real leak is to fetch the path on the `pages.dev` origin** —
+  404 there means the pipeline did its job and only the CDN copy is left.
+  `noindex` is the header Cloudflare adds when an asset is served over a
+  preview URL, and that is the signature all four copies carried — so these
+  were live pages fetched through a preview URL before they were retired.
+  `cf-cache-status` is `DYNAMIC`, so purging the zone does nothing here; the
+  Pages asset cache is not the zone cache. `_headers` now pins `/jobs/*` to
+  `s-maxage=60`, which bounds future ghosts to a minute but cannot evict
+  existing ones — only their TTL can, so do not "fix" it by deleting and
+  recreating files.
 - **Python's `http.server` ignores `_redirects`.** Redirect behaviour is only
   testable against the deployed site — verify after a push, never before.
 - **saremotejobs.co.za 403s the default Python urllib user-agent.** Use curl or
