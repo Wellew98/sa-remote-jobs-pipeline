@@ -3,6 +3,26 @@
 Newest first, last 30 runs. Written by `update_pipeline.py`.
 `degraded` means a guard refused to act on a fetch that looked broken - see `pipeline_guard.py`.
 
+## 2026-11-17T19:37:38Z
+
+| source | fetched | stored | unchanged | unpublished | status |
+|---|---:|---:|---:|---:|---|
+| assist_world | 38 | 0 | 35 | 0 | ok |
+| cherry_assistant | 18 | 1 | 17 | 2 | ok |
+| greenhouse_5ca | 11 | 0 | 1 | 0 | ok |
+| greenhouse_alxafrica | 9 | 0 | 8 | 0 | ok |
+| greenhouse_infuse | 269 | 0 | 4 | 0 | ok |
+| hire_hangar | 117 | 1 | 94 | 0 | ok |
+| hire_overseas | 717 | 1 | 111 | 0 | ok |
+| lever_lionbridge | 47 | 0 | 2 | 0 | ok |
+| ray_ai | 4 | 0 | 4 | 0 | ok |
+| scalesource | 119 | 0 | 29 | 0 | ok |
+| somewhere | 546 | 11 | 535 | 4 | ok |
+| virtuhire | 142 | 1 | 141 | 0 | ok |
+| welo_data | 451 | 0 | 3 | 0 | ok |
+| workable_search | 2074 | 24 | 898 | 0 | ok |
+| workable_search_bycompany | 598 | 15 | 525 | 0 | ok |
+
 ## 2026-11-16T20:48:00Z
 
 | source | fetched | stored | unchanged | unpublished | status |
@@ -575,26 +595,4 @@ Newest first, last 30 runs. Written by `update_pipeline.py`.
 | welo_data | 494 | 0 | 3 | 0 | ok |
 | workable_search | 1912 | 19 | 793 | 0 | ok |
 | workable_search_bycompany | 634 | 15 | 614 | 0 | ok |
-
-## 2026-10-19T17:19:53Z   **1 degraded**
-
-| source | fetched | stored | unchanged | unpublished | status |
-|---|---:|---:|---:|---:|---|
-| assist_world | 48 | 0 | 47 | 0 | degraded |
-| cherry_assistant | 16 | 1 | 15 | 2 | ok |
-| greenhouse_5ca | 14 | 0 | 2 | 0 | ok |
-| greenhouse_alxafrica | 12 | 0 | 8 | 0 | ok |
-| greenhouse_infuse | 327 | 0 | 6 | 0 | ok |
-| hire_hangar | 113 | 0 | 89 | 0 | ok |
-| hire_overseas | 387 | 1 | 95 | 0 | ok |
-| lever_lionbridge | 55 | 0 | 2 | 0 | ok |
-| ray_ai | 4 | 0 | 4 | 0 | ok |
-| scalesource | 133 | 0 | 31 | 0 | ok |
-| somewhere | 683 | 0 | 683 | 0 | ok |
-| virtuhire | 116 | 2 | 114 | 0 | ok |
-| welo_data | 505 | 0 | 3 | 0 | ok |
-| workable_search | 1888 | 16 | 789 | 0 | ok |
-| workable_search_bycompany | 629 | 25 | 602 | 0 | ok |
-
-- **assist_world**: fetch of 48 is under 40% of the 7-run median (125); refused to unpublish 77 job(s)
 
