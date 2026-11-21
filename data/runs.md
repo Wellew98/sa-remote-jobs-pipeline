@@ -3,6 +3,28 @@
 Newest first, last 30 runs. Written by `update_pipeline.py`.
 `degraded` means a guard refused to act on a fetch that looked broken - see `pipeline_guard.py`.
 
+## 2026-11-21T17:52:22Z   **1 degraded**
+
+| source | fetched | stored | unchanged | unpublished | status |
+|---|---:|---:|---:|---:|---|
+| assist_world | 40 | 1 | 36 | 0 | ok |
+| cherry_assistant | 16 | 0 | 16 | 3 | ok |
+| greenhouse_5ca | 11 | 0 | 1 | 0 | ok |
+| greenhouse_alxafrica | 9 | 0 | 8 | 0 | ok |
+| greenhouse_infuse | 274 | 0 | 4 | 0 | ok |
+| hire_hangar | 118 | 0 | 96 | 0 | ok |
+| hire_overseas | 657 | 0 | 83 | 0 | ok |
+| lever_lionbridge | 12 | 0 | 1 | 0 | degraded |
+| ray_ai | 4 | 0 | 4 | 0 | ok |
+| scalesource | 78 | 0 | 16 | 0 | ok |
+| somewhere | 551 | 2 | 549 | 2 | ok |
+| virtuhire | 145 | 0 | 145 | 0 | ok |
+| welo_data | 462 | 0 | 3 | 0 | ok |
+| workable_search | 2046 | 15 | 931 | 0 | ok |
+| workable_search_bycompany | 573 | 17 | 556 | 0 | ok |
+
+- **lever_lionbridge**: fetch of 12 is under 40% of the 7-run median (47); refused to unpublish 0 job(s)
+
 ## 2026-11-20T18:57:44Z   **1 degraded**
 
 | source | fetched | stored | unchanged | unpublished | status |
@@ -580,24 +602,4 @@ Newest first, last 30 runs. Written by `update_pipeline.py`.
 | welo_data | 461 | 0 | 3 | 0 | ok |
 | workable_search | 1955 | 10 | 798 | 0 | ok |
 | workable_search_bycompany | 617 | 13 | 603 | 0 | ok |
-
-## 2026-10-23T15:38:05Z
-
-| source | fetched | stored | unchanged | unpublished | status |
-|---|---:|---:|---:|---:|---|
-| assist_world | 37 | 0 | 36 | 0 | ok |
-| cherry_assistant | 17 | 2 | 15 | 2 | ok |
-| greenhouse_5ca | 14 | 0 | 1 | 0 | ok |
-| greenhouse_alxafrica | 12 | 0 | 8 | 0 | ok |
-| greenhouse_infuse | 360 | 0 | 7 | 0 | ok |
-| hire_hangar | 112 | 4 | 87 | 0 | ok |
-| hire_overseas | 384 | 1 | 86 | 3 | ok |
-| lever_lionbridge | 55 | 0 | 2 | 0 | ok |
-| ray_ai | 4 | 0 | 4 | 0 | ok |
-| scalesource | 121 | 0 | 29 | 0 | ok |
-| somewhere | 632 | 46 | 586 | 30 | ok |
-| virtuhire | 122 | 5 | 117 | 0 | ok |
-| welo_data | 462 | 0 | 3 | 0 | ok |
-| workable_search | 1969 | 3 | 815 | 0 | ok |
-| workable_search_bycompany | 635 | 20 | 602 | 0 | ok |
 
