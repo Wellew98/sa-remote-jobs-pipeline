@@ -3,6 +3,26 @@
 Newest first, last 30 runs. Written by `update_pipeline.py`.
 `degraded` means a guard refused to act on a fetch that looked broken - see `pipeline_guard.py`.
 
+## 2026-11-22T18:13:42Z
+
+| source | fetched | stored | unchanged | unpublished | status |
+|---|---:|---:|---:|---:|---|
+| assist_world | 39 | 0 | 36 | 1 | ok |
+| cherry_assistant | 16 | 0 | 16 | 0 | ok |
+| greenhouse_5ca | 11 | 0 | 1 | 0 | ok |
+| greenhouse_alxafrica | 9 | 0 | 8 | 0 | ok |
+| greenhouse_infuse | 274 | 0 | 4 | 0 | ok |
+| hire_hangar | 118 | 0 | 96 | 0 | ok |
+| hire_overseas | 657 | 0 | 83 | 0 | ok |
+| lever_lionbridge | 12 | 0 | 1 | 0 | ok |
+| ray_ai | 4 | 0 | 4 | 0 | ok |
+| scalesource | 78 | 0 | 16 | 0 | ok |
+| somewhere | 551 | 0 | 551 | 0 | ok |
+| virtuhire | 145 | 0 | 145 | 0 | ok |
+| welo_data | 462 | 0 | 3 | 0 | ok |
+| workable_search | 2048 | 0 | 946 | 0 | ok |
+| workable_search_bycompany | 575 | 0 | 575 | 0 | ok |
+
 ## 2026-11-21T17:52:22Z   **1 degraded**
 
 | source | fetched | stored | unchanged | unpublished | status |
@@ -582,24 +602,4 @@ Newest first, last 30 runs. Written by `update_pipeline.py`.
 | welo_data | 461 | 0 | 3 | 0 | ok |
 | workable_search | 1948 | 0 | 812 | 0 | ok |
 | workable_search_bycompany | 612 | 3 | 609 | 0 | ok |
-
-## 2026-10-24T14:14:59Z
-
-| source | fetched | stored | unchanged | unpublished | status |
-|---|---:|---:|---:|---:|---|
-| assist_world | 38 | 0 | 37 | 0 | ok |
-| cherry_assistant | 17 | 1 | 16 | 0 | ok |
-| greenhouse_5ca | 14 | 0 | 1 | 0 | ok |
-| greenhouse_alxafrica | 12 | 0 | 8 | 0 | ok |
-| greenhouse_infuse | 360 | 0 | 7 | 0 | ok |
-| hire_hangar | 112 | 0 | 91 | 0 | ok |
-| hire_overseas | 396 | 1 | 88 | 0 | ok |
-| lever_lionbridge | 55 | 0 | 2 | 0 | ok |
-| ray_ai | 4 | 0 | 4 | 0 | ok |
-| scalesource | 121 | 0 | 29 | 0 | ok |
-| somewhere | 628 | 17 | 611 | 7 | ok |
-| virtuhire | 122 | 0 | 122 | 0 | ok |
-| welo_data | 461 | 0 | 3 | 0 | ok |
-| workable_search | 1955 | 10 | 798 | 0 | ok |
-| workable_search_bycompany | 617 | 13 | 603 | 0 | ok |
 
