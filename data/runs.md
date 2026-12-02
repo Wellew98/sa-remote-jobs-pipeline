@@ -3,6 +3,26 @@
 Newest first, last 30 runs. Written by `update_pipeline.py`.
 `degraded` means a guard refused to act on a fetch that looked broken - see `pipeline_guard.py`.
 
+## 2026-12-02T08:29:25Z
+
+| source | fetched | stored | unchanged | unpublished | status |
+|---|---:|---:|---:|---:|---|
+| assist_world | 46 | 0 | 42 | 0 | ok |
+| cherry_assistant | 14 | 0 | 14 | 1 | ok |
+| greenhouse_5ca | 9 | 0 | 1 | 0 | ok |
+| greenhouse_alxafrica | 5 | 0 | 4 | 4 | ok |
+| greenhouse_infuse | 280 | 0 | 8 | 0 | ok |
+| hire_hangar | 123 | 0 | 96 | 0 | ok |
+| hire_overseas | 706 | 1 | 82 | 0 | ok |
+| lever_lionbridge | 14 | 0 | 1 | 0 | ok |
+| ray_ai | 4 | 0 | 4 | 0 | ok |
+| scalesource | 78 | 0 | 11 | 0 | ok |
+| somewhere | 538 | 12 | 526 | 6 | ok |
+| virtuhire | 148 | 1 | 147 | 0 | ok |
+| welo_data | 470 | 0 | 3 | 0 | ok |
+| workable_search | 2678 | 34 | 934 | 0 | ok |
+| workable_search_bycompany | 631 | 34 | 587 | 0 | ok |
+
 ## 2026-11-30T23:55:16Z
 
 | source | fetched | stored | unchanged | unpublished | status |
@@ -582,24 +602,4 @@ Newest first, last 30 runs. Written by `update_pipeline.py`.
 | welo_data | 461 | 0 | 3 | 0 | ok |
 | workable_search | 2065 | 13 | 880 | 0 | ok |
 | workable_search_bycompany | 585 | 13 | 568 | 0 | ok |
-
-## 2026-11-02T20:38:01Z
-
-| source | fetched | stored | unchanged | unpublished | status |
-|---|---:|---:|---:|---:|---|
-| assist_world | 41 | 2 | 39 | 0 | ok |
-| cherry_assistant | 18 | 3 | 15 | 2 | ok |
-| greenhouse_5ca | 14 | 0 | 0 | 0 | ok |
-| greenhouse_alxafrica | 12 | 0 | 8 | 0 | ok |
-| greenhouse_infuse | 301 | 0 | 5 | 0 | ok |
-| hire_hangar | 113 | 92 | 0 | 0 | ok |
-| hire_overseas | 497 | 1 | 93 | 1 | ok |
-| lever_lionbridge | 54 | 0 | 2 | 0 | ok |
-| ray_ai | 4 | 1 | 3 | 0 | ok |
-| scalesource | 113 | 0 | 29 | 0 | ok |
-| somewhere | 639 | 10 | 629 | 4 | ok |
-| virtuhire | 131 | 0 | 131 | 0 | ok |
-| welo_data | 458 | 0 | 3 | 0 | ok |
-| workable_search | 2047 | 25 | 852 | 0 | ok |
-| workable_search_bycompany | 642 | 5 | 619 | 0 | ok |
 
