@@ -3,6 +3,30 @@
 Newest first, last 30 runs. Written by `update_pipeline.py`.
 `degraded` means a guard refused to act on a fetch that looked broken - see `pipeline_guard.py`.
 
+## 2026-12-22T17:50:50Z   **2 degraded**
+
+| source | fetched | stored | unchanged | unpublished | status |
+|---|---:|---:|---:|---:|---|
+| assist_world | 46 | 0 | 40 | 0 | ok |
+| cherry_assistant | 16 | 1 | 15 | 0 | ok |
+| greenhouse_5ca | 0 | 0 | 0 | 0 | degraded |
+| greenhouse_alxafrica | 14 | 0 | 4 | 0 | ok |
+| greenhouse_infuse | 307 | 0 | 7 | 0 | ok |
+| hire_hangar | 128 | 0 | 98 | 0 | ok |
+| hire_overseas | 521 | 0 | 68 | 0 | ok |
+| lever_lionbridge | 41 | 0 | 2 | 0 | ok |
+| ray_ai | 4 | 0 | 4 | 0 | ok |
+| scalesource | 78 | 0 | 16 | 0 | ok |
+| somewhere | 554 | 4 | 550 | 7 | ok |
+| virtuhire | 133 | 0 | 133 | 0 | ok |
+| welo_data | 432 | 0 | 3 | 0 | ok |
+| workable_search | 199 | 0 | 55 | 0 | degraded |
+| workable_search_bycompany | 22 | 0 | 22 | 0 | ok |
+
+- **greenhouse_5ca**: fetch returned 0 rows; refused to unpublish 0 live job(s)
+
+- **workable_search**: queries failed to fetch: south africa, remote south africa, work from anywhere, remote worldwide, remote emea
+
 ## 2026-12-21T20:03:13Z   **3 degraded**
 
 | source | fetched | stored | unchanged | unpublished | status |
@@ -596,26 +620,4 @@ Newest first, last 30 runs. Written by `update_pipeline.py`.
 | welo_data | 462 | 0 | 3 | 0 | ok |
 | workable_search | 2048 | 0 | 946 | 0 | ok |
 | workable_search_bycompany | 575 | 0 | 575 | 0 | ok |
-
-## 2026-11-21T17:52:22Z   **1 degraded**
-
-| source | fetched | stored | unchanged | unpublished | status |
-|---|---:|---:|---:|---:|---|
-| assist_world | 40 | 1 | 36 | 0 | ok |
-| cherry_assistant | 16 | 0 | 16 | 3 | ok |
-| greenhouse_5ca | 11 | 0 | 1 | 0 | ok |
-| greenhouse_alxafrica | 9 | 0 | 8 | 0 | ok |
-| greenhouse_infuse | 274 | 0 | 4 | 0 | ok |
-| hire_hangar | 118 | 0 | 96 | 0 | ok |
-| hire_overseas | 657 | 0 | 83 | 0 | ok |
-| lever_lionbridge | 12 | 0 | 1 | 0 | degraded |
-| ray_ai | 4 | 0 | 4 | 0 | ok |
-| scalesource | 78 | 0 | 16 | 0 | ok |
-| somewhere | 551 | 2 | 549 | 2 | ok |
-| virtuhire | 145 | 0 | 145 | 0 | ok |
-| welo_data | 462 | 0 | 3 | 0 | ok |
-| workable_search | 2046 | 15 | 931 | 0 | ok |
-| workable_search_bycompany | 573 | 17 | 556 | 0 | ok |
-
-- **lever_lionbridge**: fetch of 12 is under 40% of the 7-run median (47); refused to unpublish 0 job(s)
 
