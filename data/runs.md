@@ -3,6 +3,32 @@
 Newest first, last 30 runs. Written by `update_pipeline.py`.
 `degraded` means a guard refused to act on a fetch that looked broken - see `pipeline_guard.py`.
 
+## 2026-12-28T21:21:52Z   **3 degraded**
+
+| source | fetched | stored | unchanged | unpublished | status |
+|---|---:|---:|---:|---:|---|
+| assist_world | 47 | 0 | 40 | 0 | ok |
+| cherry_assistant | 0 | 0 | 0 | 0 | degraded |
+| greenhouse_5ca | 0 | 0 | 0 | 0 | degraded |
+| greenhouse_alxafrica | 14 | 0 | 4 | 0 | ok |
+| greenhouse_infuse | 320 | 0 | 7 | 0 | ok |
+| hire_hangar | 128 | 0 | 98 | 0 | ok |
+| hire_overseas | 545 | 3 | 68 | 0 | ok |
+| lever_lionbridge | 38 | 0 | 1 | 0 | ok |
+| ray_ai | 4 | 0 | 4 | 0 | ok |
+| scalesource | 82 | 1 | 19 | 0 | ok |
+| somewhere | 548 | 4 | 544 | 3 | ok |
+| virtuhire | 133 | 0 | 133 | 0 | ok |
+| welo_data | 396 | 0 | 1 | 2 | ok |
+| workable_search | 200 | 0 | 61 | 0 | degraded |
+| workable_search_bycompany | 4 | 0 | 4 | 0 | ok |
+
+- **cherry_assistant**: fetch returned 0 rows; refused to unpublish 16 live job(s)
+
+- **greenhouse_5ca**: fetch returned 0 rows; refused to unpublish 0 live job(s)
+
+- **workable_search**: queries failed to fetch: south africa, remote south africa, work from anywhere, remote worldwide, remote emea
+
 ## 2026-12-27T17:16:12Z   **4 degraded**
 
 | source | fetched | stored | unchanged | unpublished | status |
@@ -622,24 +648,4 @@ Newest first, last 30 runs. Written by `update_pipeline.py`.
 | welo_data | 477 | 1 | 2 | 0 | ok |
 | workable_search | 2096 | 13 | 949 | 0 | ok |
 | workable_search_bycompany | 703 | 9 | 690 | 0 | ok |
-
-## 2026-11-26T19:59:09Z
-
-| source | fetched | stored | unchanged | unpublished | status |
-|---|---:|---:|---:|---:|---|
-| assist_world | 43 | 1 | 39 | 0 | ok |
-| cherry_assistant | 20 | 1 | 19 | 0 | ok |
-| greenhouse_5ca | 9 | 0 | 1 | 0 | ok |
-| greenhouse_alxafrica | 9 | 0 | 8 | 0 | ok |
-| greenhouse_infuse | 280 | 0 | 6 | 0 | ok |
-| hire_hangar | 118 | 0 | 96 | 0 | ok |
-| hire_overseas | 682 | 1 | 80 | 0 | ok |
-| lever_lionbridge | 14 | 0 | 1 | 0 | ok |
-| ray_ai | 4 | 0 | 4 | 0 | ok |
-| scalesource | 78 | 0 | 16 | 0 | ok |
-| somewhere | 540 | 3 | 537 | 0 | ok |
-| virtuhire | 147 | 0 | 147 | 0 | ok |
-| welo_data | 476 | 1 | 2 | 0 | ok |
-| workable_search | 2085 | 11 | 945 | 0 | ok |
-| workable_search_bycompany | 670 | 13 | 645 | 0 | ok |
 
