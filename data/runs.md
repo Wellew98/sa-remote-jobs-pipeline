@@ -3,6 +3,29 @@
 Newest first, last 30 runs. Written by `update_pipeline.py`.
 `degraded` means a guard refused to act on a fetch that looked broken - see `pipeline_guard.py`.
 
+## 2027-01-01T18:44:02Z   **2 degraded**
+
+| source | fetched | stored | unchanged | unpublished | status |
+|---|---:|---:|---:|---:|---|
+| assist_world | 47 | 0 | 40 | 0 | ok |
+| cherry_assistant | 0 | 0 | 0 | 0 | degraded |
+| greenhouse_alxafrica | 14 | 0 | 4 | 0 | ok |
+| greenhouse_infuse | 312 | 0 | 7 | 0 | ok |
+| hire_hangar | 128 | 0 | 98 | 0 | ok |
+| hire_overseas | 551 | 0 | 69 | 0 | ok |
+| lever_lionbridge | 38 | 0 | 1 | 0 | ok |
+| ray_ai | 4 | 0 | 4 | 0 | ok |
+| scalesource | 148 | 0 | 38 | 0 | ok |
+| somewhere | 541 | 2 | 539 | 0 | ok |
+| virtuhire | 133 | 0 | 133 | 0 | ok |
+| welo_data | 382 | 0 | 1 | 0 | ok |
+| workable_search | 200 | 0 | 53 | 0 | degraded |
+| workable_search_bycompany | 7 | 0 | 7 | 0 | ok |
+
+- **cherry_assistant**: fetch returned 0 rows; refused to unpublish 16 live job(s)
+
+- **workable_search**: queries failed to fetch: south africa, remote south africa, work from anywhere, remote worldwide, remote emea
+
 ## 2026-12-31T18:23:42Z   **2 degraded**
 
 | source | fetched | stored | unchanged | unpublished | status |
@@ -643,24 +666,4 @@ Newest first, last 30 runs. Written by `update_pipeline.py`.
 | welo_data | 470 | 0 | 3 | 0 | ok |
 | workable_search | 2678 | 34 | 934 | 0 | ok |
 | workable_search_bycompany | 631 | 34 | 587 | 0 | ok |
-
-## 2026-11-30T23:55:16Z
-
-| source | fetched | stored | unchanged | unpublished | status |
-|---|---:|---:|---:|---:|---|
-| assist_world | 46 | 2 | 40 | 0 | ok |
-| cherry_assistant | 15 | 3 | 12 | 1 | ok |
-| greenhouse_5ca | 9 | 0 | 1 | 0 | ok |
-| greenhouse_alxafrica | 9 | 0 | 8 | 0 | ok |
-| greenhouse_infuse | 280 | 2 | 6 | 0 | ok |
-| hire_hangar | 118 | 0 | 96 | 0 | ok |
-| hire_overseas | 700 | 0 | 81 | 0 | ok |
-| lever_lionbridge | 14 | 0 | 1 | 0 | ok |
-| ray_ai | 4 | 0 | 4 | 0 | ok |
-| scalesource | 78 | 0 | 16 | 0 | ok |
-| somewhere | 537 | 5 | 532 | 8 | ok |
-| virtuhire | 147 | 1 | 146 | 0 | ok |
-| welo_data | 476 | 0 | 3 | 0 | ok |
-| workable_search | 2115 | 2 | 960 | 0 | ok |
-| workable_search_bycompany | 672 | 15 | 655 | 0 | ok |
 
